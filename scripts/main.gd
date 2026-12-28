@@ -2,11 +2,16 @@ extends Node
 ## Runs everything: the start menu, the split screen, the rounds and the pause screen.
 
 enum State { MENU, COUNTDOWN, FIGHT, ROUND_END, MATCH_END }
+enum Mode { VERSUS, COMPUTER, PRACTICE }      # 2 players; 1 player against the computer; targets
 
 const COLOURS := [Color("ffc83d"), Color("5fb4ff")]
+const COMPUTER_COLOUR := Color("e86a5a")
+## The computer's mechs. Plain stand-ins for now, named after the designer's mechs.
+const RIVALS := [["STORMCALLER", Color("b48cff")], ["IRONCLAD", Color("e86a5a")], ["VIPER", Color("4fd0b0")]]
 
 var state := State.MENU
-var solo := false
+var mode := Mode.VERSUS
+var solo := false              # one person playing: one view over the whole screen
 var paused := false
 var time_left := 0.0           # of the round
 var wait := 0.0                # of the countdown or the end-of-round message
@@ -17,7 +22,9 @@ var arena: Arena
 var shots: Shots
 var dust: Dust
 var sound: Sound
-var mechs: Array = []          # player 1, player 2 (or practice targets)
+var mechs: Array = []          # player 1, then player 2, the computer's mechs or the practice targets
+var brains: Array = []         # one for each of the computer's mechs
+var _turn_left := 0.0          # until another computer mech gets the turn to shoot
 var views: Array = []
 var pads: Array = []           # connected controllers, first switched on first
 var _order: Array = []         # every controller seen, so one that sleeps and wakes keeps its place
@@ -46,9 +53,10 @@ func _ready() -> void:
 
 # ---------- a match ----------
 
-func start(one_player: bool) -> void:
+func start(what: Mode) -> void:
 	_clear()
-	solo = one_player
+	mode = what
+	solo = mode != Mode.VERSUS
 	wins = [0, 0]
 	_world = Node.new()
 	_world.process_mode = Node.PROCESS_MODE_PAUSABLE
@@ -62,8 +70,11 @@ func start(one_player: bool) -> void:
 	_world.add_child(dust)
 	if solo:
 		_add_mech("PLAYER 1", 0, COLOURS[0])
-		for i in 3:
-			_add_mech("TARGET %d" % (i + 1), 1, Color("e07a6a")).input.scripted = true
+		for i in (3 if mode == Mode.PRACTICE else Settings.opponents):
+			if mode == Mode.PRACTICE:
+				_add_mech("TARGET %d" % (i + 1), 1, Color("e07a6a")).input.scripted = true
+			else:
+				_add_rival(i)
 		mechs[0].cam = Tuning.CAM_SOLO
 		mechs[0].foes = mechs.slice(1)
 	else:
@@ -90,6 +101,7 @@ func _add_mech(title: String, pid: int, colour: Color) -> Mech:
 	var m := Mech.new()
 	m.name = title
 	m.pid = pid
+	m.team = pid
 	m.colour = colour
 	m.shots = shots
 	m.knocked_out.connect(_on_knocked_out)
@@ -101,12 +113,35 @@ func _add_mech(title: String, pid: int, colour: Color) -> Mech:
 	return m
 
 
+## One of the computer's mechs, with a Brain to press its buttons.
+func _add_rival(i: int) -> void:
+	var m := _add_mech(RIVALS[i][0], 1, RIVALS[i][1])
+	m.max_health = Tuning.AI_HEALTH[Settings.opponents - 1]
+	m.cam = Tuning.CAM_GUN
+	m.foes = [mechs[0]]
+	m.input.scripted = true
+	var b := Brain.new()
+	b.mech = m
+	b.arena = arena
+	b.skill = Tuning.SKILLS[Settings.skill]
+	b.slot = i
+	m.add_child(b)
+	brains.append(b)
+
+
 func _start_round() -> void:
 	shots.clear()
-	if solo:
+	if mode == Mode.PRACTICE:
 		mechs[0].reset(Arena.SPAWNS[0], Mech.CHEST)
 		for i in 3:
 			_reset_target(i + 1)
+	elif mode == Mode.COMPUTER:
+		mechs[0].reset(Arena.SPAWNS[0], Arena.SPAWNS[1] + Mech.CHEST)
+		for i in brains.size():
+			var at: Vector3 = Arena.SPAWNS[1] + Vector3((i - (brains.size() - 1) / 2.0) * 4.0, 0, 0)
+			mechs[i + 1].reset(at, Arena.SPAWNS[0] + Mech.CHEST)
+			brains[i].reset()
+		_turn_left = 0.0
 	else:
 		for i in 2:
 			mechs[i].reset(Arena.SPAWNS[i], Arena.SPAWNS[1 - i] + Mech.CHEST)
@@ -143,14 +178,21 @@ func _process(delta: float) -> void:
 				_let_act(true)
 		State.FIGHT:
 			wait -= delta
-			message = "FIGHT!" if wait > 0.0 and not solo else ""
-			if solo:
+			message = "FIGHT!" if wait > 0.0 and mode != Mode.PRACTICE else ""
+			if mode == Mode.PRACTICE:
 				_run_targets(delta)
 				return
+			_turn_left -= delta
+			if mode == Mode.COMPUTER and _turn_left <= 0.0:
+				_turn_left = Tuning.AI_TURN_TIME
+				Brain.share_turns(brains, Tuning.SKILLS[Settings.skill].shooters)
 			time_left = maxf(time_left - delta, 0.0)
 			if time_left <= 0.0:
-				var a: float = mechs[0].health
-				var b: float = mechs[1].health
+				# the side with the larger part of its health left wins
+				var a: float = mechs[0].health / mechs[0].max_health
+				var b := 0.0
+				for m: Mech in mechs.slice(1):
+					b += m.health / m.max_health / (mechs.size() - 1)
 				end_round(-1 if is_equal_approx(a, b) else (0 if a > b else 1), "TIME UP!  ")
 		State.ROUND_END:
 			wait -= delta
@@ -174,21 +216,31 @@ func end_round(winner: int, why := "") -> void:
 	else:
 		wins[winner] += 1
 		sound.play("round_won")
-		message = why + "%s WINS THE ROUND" % mechs[winner].name
+		message = why + "%s THE ROUND" % _winner_text(winner)
+
+
+func _winner_text(side: int) -> String:
+	if mode == Mode.COMPUTER and side == 1:
+		return "THE COMPUTER WINS"
+	return "%s WINS" % mechs[side].name
 
 
 func _on_knocked_out(m: Mech, _by: Mech) -> void:
-	if solo:
+	if mode == Mode.PRACTICE:
 		m.set_meta("back_in", Tuning.TARGET_RESPAWN)
+	elif m == mechs[0]:
+		end_round(1)
+	elif mechs.slice(1).all(func(x): return not x.alive):
+		end_round(0)
 	else:
-		end_round(1 - mechs.find(m))
+		_turn_left = 0.0       # one of the computer's mechs is down: another takes its turn
 
 
 func _end_match() -> void:
 	state = State.MATCH_END
 	message = ""
-	_show_buttons("%s WINS THE MATCH!" % mechs[0 if wins[0] > wins[1] else 1].name, [
-		["PLAY AGAIN", start.bind(false)], ["MAIN MENU", show_menu]])
+	_show_buttons("%s THE MATCH!" % _winner_text(0 if wins[0] > wins[1] else 1), [
+		["PLAY AGAIN", start.bind(mode)], ["MAIN MENU", show_menu]])
 
 
 ## Practice targets: one stands still, two walk from side to side. They never shoot.
@@ -303,8 +355,10 @@ func show_menu() -> void:
 	_clear()
 	state = State.MENU
 	message = ""
-	_show_buttons("TITAN GUARD", [["2 PLAYERS", start.bind(false)],
-		["1 PLAYER PRACTICE", start.bind(true)], ["QUIT", get_tree().quit]], true)
+	_show_buttons("TITAN GUARD", [["2 PLAYERS", start.bind(Mode.VERSUS)],
+		["1 PLAYER", start.bind(Mode.COMPUTER)],
+		[_opponents_text, _next_opponents], [_skill_text, _next_skill],
+		["PRACTICE", start.bind(Mode.PRACTICE)], ["QUIT", get_tree().quit]], true)
 
 
 func _clear() -> void:
@@ -315,11 +369,14 @@ func _clear() -> void:
 		v.free()
 	views.clear()
 	mechs.clear()
+	brains.clear()
 	if _world:
 		_world.free()
 		_world = null
 
 
+## rows: ["TEXT", what it does] is a big button. [what it says, what changes it] (two
+## functions) is a small button for a choice, which stays on screen and shows the new choice.
 func _show_buttons(title: String, rows: Array, options := false) -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	_title.text = title
@@ -328,6 +385,9 @@ func _show_buttons(title: String, rows: Array, options := false) -> void:
 		_buttons.remove_child(b)
 		b.queue_free()
 	for r in rows:
+		if r[0] is Callable:
+			_choice(r[0], r[1])
+			continue
 		var b := Button.new()
 		b.text = r[0]
 		b.custom_minimum_size = Vector2(460, 70)
@@ -337,32 +397,46 @@ func _show_buttons(title: String, rows: Array, options := false) -> void:
 		_buttons.add_child(b)
 	if options:
 		for i in (1 if solo and state != State.MENU else 2):
-			var b := Button.new()
-			b.text = _invert_text(i)
-			b.custom_minimum_size = Vector2(460, 50)
-			b.add_theme_font_size_override("font_size", 22)
-			b.pressed.connect(func():
-				sound.play("click")
-				_flip_invert(i)
-				b.text = _invert_text(i))
-			_buttons.add_child(b)
-		var vol := Button.new()
-		vol.text = "SOUND: " + Settings.VOLUMES[Settings.volume][0]
-		vol.custom_minimum_size = Vector2(460, 50)
-		vol.add_theme_font_size_override("font_size", 22)
-		vol.pressed.connect(func():
-			_next_volume()
-			vol.text = "SOUND: " + Settings.VOLUMES[Settings.volume][0])
-		_buttons.add_child(vol)
+			_choice(_invert_text.bind(i), _flip_invert.bind(i))
+		_choice(func(): return "SOUND: " + Settings.VOLUMES[Settings.volume][0], _next_volume)
 	_menu.visible = true
 	_buttons.get_child(0).grab_focus()
+
+
+func _choice(says: Callable, change: Callable) -> void:
+	var b := Button.new()
+	b.text = says.call()
+	b.custom_minimum_size = Vector2(460, 50)
+	b.add_theme_font_size_override("font_size", 22)
+	b.pressed.connect(func():
+		change.call()
+		sound.play("click")
+		b.text = says.call())
+	_buttons.add_child(b)
+
+
+func _opponents_text() -> String:
+	return "1 PLAYER AGAINST: %d MECH%s" % [Settings.opponents, "" if Settings.opponents == 1 else "S"]
+
+
+func _next_opponents() -> void:
+	Settings.opponents = Settings.opponents % 3 + 1
+	Settings.write()
+
+
+func _skill_text() -> String:
+	return "COMPUTER SKILL: " + Tuning.SKILLS[Settings.skill].name
+
+
+func _next_skill() -> void:
+	Settings.skill = (Settings.skill + 1) % Tuning.SKILLS.size()
+	Settings.write()
 
 
 func _next_volume() -> void:
 	Settings.volume = (Settings.volume + 1) % Settings.VOLUMES.size()
 	Settings.write()
 	sound.set_volume()
-	sound.play("click")
 
 
 func _invert_text(i: int) -> String:
@@ -448,16 +522,17 @@ func _draw_overlay() -> void:
 	var mid := _overlay.size.x / k / 2.0
 	_overlay.draw_set_transform(Vector2.ZERO, 0.0, Vector2(k, k))
 	var font := ThemeDB.fallback_font
-	if not solo:
+	if mode != Mode.PRACTICE:
+		var colours := [COLOURS[0], COLOURS[1] if mode == Mode.VERSUS else COMPUTER_COLOUR]
 		_overlay.draw_rect(Rect2(mid - 150, 20, 300, 66), Color(0.05, 0.07, 0.12, 0.88))
 		var t := int(ceilf(time_left))
 		_overlay.draw_string(font, Vector2(mid - 60, 69), "%d:%02d" % [t / 60, t % 60], HORIZONTAL_ALIGNMENT_CENTER, 120, 44)
 		for p in 2:
 			for i in Tuning.WINS_NEEDED:
 				var at := Vector2(mid + (-1 if p == 0 else 1) * (84 + i * 34), 53)
-				_overlay.draw_arc(at, 11, 0, TAU, 24, COLOURS[p], 3.0, true)
+				_overlay.draw_arc(at, 11, 0, TAU, 24, colours[p], 3.0, true)
 				if wins[p] > i:
-					_overlay.draw_circle(at, 11, COLOURS[p])
+					_overlay.draw_circle(at, 11, colours[p])
 	if message != "":
 		var c := Color.WHITE
 		_overlay.draw_string_outline(font, Vector2(0, 400), message, HORIZONTAL_ALIGNMENT_CENTER, mid * 2, 84, 18, Color(0, 0, 0, 0.8))

@@ -1,10 +1,10 @@
 # Titan Guard
 
 A 3D mech-versus-mech game made with Godot 4 for a Windows PC. Two players share one
-screen, side by side, with an Xbox controller each.
+screen, side by side, with an Xbox controller each, or one player fights the computer.
 
-This is the first playable test: plain shapes in a plain arena, to find out whether the
-cameras and controls feel right. Proper mechs, weapons, sound and computer opponents come later.
+This is an early playable test: plain shapes in a plain arena, to find out whether the
+cameras, controls and opponents feel right. Proper mechs, weapons and arenas come later.
 
 ## Play it
 1. Open Godot 4.7.2, choose **Import**, and pick `project.godot` in this folder.
@@ -30,4 +30,13 @@ Best of 3 rounds, 90 seconds each, 200 health. Knock the other mech out, or have
 health when the time runs out. Firing heats the gun; if it gets too hot it stops for 2 seconds.
 An orange X shows where cover will stop your shot before it reaches the crosshair.
 
-**1 PLAYER PRACTICE** has three targets that don't shoot back.
+## 1 player
+**1 PLAYER** is a match against the computer, with the same rules. Two buttons under it choose:
+- **1 PLAYER AGAINST: 1, 2 or 3 MECHS.** More of them have less health each (200, 130 or 100).
+  You win the round by knocking them all out.
+- **COMPUTER SKILL: EASY, NORMAL or HARD.** Better ones aim ahead of you, react faster and hide
+  behind cover when hurt. On EASY and NORMAL only one of them fires at a time.
+
+A curve round the crosshair shows which side a shot that hit you came from (top = in front).
+
+**PRACTICE** has three targets that don't shoot back.

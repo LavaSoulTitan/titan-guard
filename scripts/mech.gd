@@ -15,12 +15,14 @@ const GUN_PIVOT := Vector3(1.25, 4.35, 0.1)     # on the hull
 const BARREL := 1.9                              # from the pivot to the end of the barrel
 
 var pid := 0
+var team := 0                      # shots from the same team do nothing
 var colour := Color.WHITE
 var input := PlayerInput.new()
 var foes: Array = []               # the mechs this one fights
 var shots: Shots                   # who draws and moves the bullets
 var cam: Dictionary = Tuning.CAM_SPLIT
 
+var max_health := Tuning.HEALTH
 var health := Tuning.HEALTH
 var alive := true
 var can_act := false               # false during the countdown
@@ -36,6 +38,7 @@ var aim_point := Vector3.ZERO      # where the shots are going
 var on_target := false             # the crosshair is on another mech
 var blocked = null                 # a spot where cover stops the shot early, or null
 var hit_flash := 0.0               # this mech was just hit
+var hit_from := Vector3.ZERO       # where the mech that hit it was standing
 var hit_mark := 0.0                # this mech's shot just hit
 
 var _wind_up := 0.0                # legs bending before a jump
@@ -68,7 +71,7 @@ func _ready() -> void:
 func reset(at: Vector3, look_at_point: Vector3) -> void:
 	position = at
 	velocity = Vector3.ZERO
-	health = Tuning.HEALTH
+	health = max_health
 	alive = true
 	heat = 0.0
 	overheat_left = 0.0
@@ -86,6 +89,14 @@ func reset(at: Vector3, look_at_point: Vector3) -> void:
 
 ## Put the crosshair on a spot. The camera is off to one side, so this takes a few goes.
 func look_towards(spot: Vector3) -> void:
+	var a := angles_to(spot)
+	yaw = a.x
+	pitch = a.y
+
+
+## The yaw and pitch (x and y, degrees) that would put the crosshair on a spot.
+func angles_to(spot: Vector3) -> Vector2:
+	var keep := Vector2(yaw, pitch)
 	var d := spot - global_position
 	yaw = rad_to_deg(atan2(-d.x, -d.z))
 	pitch = Tuning.PITCH_START
@@ -94,6 +105,10 @@ func look_towards(spot: Vector3) -> void:
 		var want := c.basis.inverse() * (spot - c.origin)
 		yaw = wrapf(yaw - rad_to_deg(atan2(want.x, -want.z)), -180.0, 180.0)
 		pitch = clampf(pitch + rad_to_deg(atan2(want.y, -want.z)), Tuning.PITCH_DOWN, Tuning.PITCH_UP)
+	var out := Vector2(yaw, pitch)
+	yaw = keep.x
+	pitch = keep.y
+	return out
 
 
 ## Where this mech's player looks from. Worked out here, not read from the camera, so
@@ -180,10 +195,10 @@ func _aim() -> void:
 	var dir := -c.basis.z
 	# start level with the mech, so cover behind it is ignored
 	var from: Vector3 = c.origin + dir * (cam.offset.z + 2.5)
-	var hit := _ray(from, c.origin + dir * 150.0)
+	var hit := ray(from, c.origin + dir * 150.0)
 	on_target = false
 	aim_point = hit.position if hit else c.origin + dir * 100.0
-	if hit and hit.collider is Mech:
+	if hit and hit.collider in foes:
 		on_target = true
 	elif not input.used_mouse:
 		# light aim help: nearly on a mech counts as partly on it
@@ -192,7 +207,7 @@ func _aim() -> void:
 				continue
 			var chest := f.global_position + CHEST
 			if rad_to_deg(dir.angle_to(chest - c.origin)) < Tuning.HELP_CONE:
-				var see := _ray(gun_pivot(), chest)
+				var see := ray(gun_pivot(), chest)
 				if see and see.collider == f:
 					on_target = true
 					# compare at the same distance, or the floor behind would pull the shot
@@ -200,7 +215,7 @@ func _aim() -> void:
 					aim_point = same.lerp(chest, Tuning.HELP_PULL)
 					break
 	blocked = null
-	var way := _ray(gun_pivot(), aim_point)
+	var way := ray(gun_pivot(), aim_point)
 	if way and not way.collider is Mech and way.position.distance_to(aim_point) > 1.0:
 		blocked = way.position
 
@@ -227,16 +242,19 @@ func _shoot(delta: float, free: bool) -> void:
 	shots.fire(self, gun_pivot(), muzzle(), aim_point)
 
 
-func _ray(from: Vector3, to: Vector3) -> Dictionary:
+## The first thing between two spots (cover or another mech), or nothing.
+func ray(from: Vector3, to: Vector3) -> Dictionary:
 	var q := PhysicsRayQueryParameters3D.create(from, to, Arena.WORLD_LAYER | Arena.MECH_LAYER, [get_rid()])
 	return get_world_3d().direct_space_state.intersect_ray(q)
 
 
 ## A hit makes a mech flinch (flash and rumble) but never stops it moving.
 func take_hit(damage: float, by: Mech) -> void:
-	if not (alive and can_act):
+	if not (alive and can_act) or (by and by.team == team):
 		return
 	health = maxf(health - damage, 0.0)
+	if by:
+		hit_from = by.global_position
 	hit_flash = Tuning.HIT_GLOW
 	input.rumble(0.2, 0.5, 0.12)
 	if by:

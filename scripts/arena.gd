@@ -12,6 +12,10 @@ const SPAWNS := [Vector3(0, 0, 32), Vector3(0, 0, -32)]
 const WORLD_LAYER := 1                 # physics layers
 const MECH_LAYER := 2
 
+var cover: Array = []                  # [middle of its base, size] of every piece of cover
+var grid := AStarGrid2D.new()          # where a mech can walk, for the computer opponents
+var hide_spots: Array = []             # places next to cover tall enough to hide behind
+
 var _solid := {}      # body -> its solid picture
 var _ghost := {}      # body -> its see-through picture
 var _mats := {}
@@ -49,8 +53,76 @@ func _ready() -> void:
 		[Vector3(13, 0, 9), Vector3(4, 1.9, 2.2), crate],
 		[Vector3(-22, 0, 5), Vector3(2.4, 2.4, 2.4), crate],
 	]:
-		_block(c[0], c[1], c[2])
-		_block(Vector3(-c[0].x, 0, -c[0].z), c[1], c[2])
+		for at: Vector3 in [c[0], Vector3(-c[0].x, 0, -c[0].z)]:
+			_block(at, c[1], c[2])
+			cover.append([at, c[1]])
+	_make_grid()
+
+
+# ---------- finding a way round the cover (computer opponents) ----------
+
+const CELL := 2.0          # the floor is cut into squares this big
+const KEEP_OFF := 1.7      # how far a mech's middle stays from cover (it is 1.3 m wide each way)
+
+func _make_grid() -> void:
+	grid.region = Rect2i(0, 0, int(HALF.x * 2.0 / CELL), int(HALF.y * 2.0 / CELL))
+	grid.cell_size = Vector2(CELL, CELL)
+	grid.offset = Vector2(-HALF.x, -HALF.y) + Vector2(CELL, CELL) / 2.0
+	grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
+	grid.update()
+	var tall := {}
+	for x in grid.region.size.x:
+		for z in grid.region.size.y:
+			var id := Vector2i(x, z)
+			var p := grid.get_point_position(id)
+			var shut := x == 0 or z == 0 or x == grid.region.size.x - 1 or z == grid.region.size.y - 1
+			for c in cover:
+				var reach: Vector2 = Vector2(c[1].x, c[1].z) / 2.0 + Vector2(KEEP_OFF, KEEP_OFF)
+				if absf(p.x - c[0].x) < reach.x and absf(p.y - c[0].z) < reach.y:
+					shut = true
+					if c[1].y >= 3.5:
+						tall[id] = true
+			grid.set_point_solid(id, shut)
+	for id: Vector2i in tall:
+		for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+			var n: Vector2i = id + d
+			if grid.is_in_boundsv(n) and not grid.is_point_solid(n):
+				var p := grid.get_point_position(n)
+				var spot := Vector3(p.x, 0, p.y)
+				if not spot in hide_spots:
+					hide_spots.append(spot)
+
+
+func cell_of(at: Vector3) -> Vector2i:
+	var c := Vector2i(((Vector2(at.x, at.z) - grid.offset) / CELL).round())
+	return c.clamp(Vector2i.ZERO, grid.region.size - Vector2i.ONE)
+
+
+## The nearest square a mech can stand on.
+func free_cell(at: Vector3) -> Vector2i:
+	var c := cell_of(at)
+	if not grid.is_point_solid(c):
+		return c
+	var best := c
+	var best_d := INF
+	for x in range(c.x - 4, c.x + 5):
+		for z in range(c.y - 4, c.y + 5):
+			var n := Vector2i(x, z)
+			if grid.is_in_boundsv(n) and not grid.is_point_solid(n):
+				var p := grid.get_point_position(n)
+				var d := Vector2(at.x, at.z).distance_squared_to(p)
+				if d < best_d:
+					best_d = d
+					best = n
+	return best
+
+
+## A way to walk from one spot to another, round the cover. Empty if there is none.
+func path(from: Vector3, to: Vector3) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	for p in grid.get_point_path(free_cell(from), free_cell(to)):
+		out.append(Vector3(p.x, 0, p.y))
+	return out
 
 
 ## Show the pieces in `bodies` see-through to player `pid`, and everything else solid.

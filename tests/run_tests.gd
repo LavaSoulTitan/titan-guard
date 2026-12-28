@@ -24,8 +24,8 @@ func secs(t: float) -> void:
 		await physics_frame
 
 
-func begin(solo: bool) -> void:
-	main.start(solo)
+func begin(mode: int) -> void:
+	main.start(mode)
 	for m in main.mechs:
 		m.input.scripted = true
 	await secs(Tuning.COUNTDOWN + 0.2)
@@ -61,7 +61,7 @@ func _run() -> void:
 	await process_frame
 	check(main.state == main.State.MENU, "starts on the menu")
 
-	main.start(false)
+	main.start(main.Mode.VERSUS)
 	for m in main.mechs:
 		m.input.scripted = true
 	var a: Mech = main.mechs[0]
@@ -198,7 +198,7 @@ func _run() -> void:
 		check(heard.get(s, 0) > 0, "sound played: %s (%d times)" % [s, heard.get(s, 0)])
 	# 9 m walked in a second is about three footsteps
 	main.show_menu()
-	await begin(false)
+	await begin(main.Mode.VERSUS)
 	place(main.mechs[0], Vector3(30, 0, 30), Vector3(30, 3, 0))
 	main.sound.played.clear()
 	main.mechs[0].input.move = Vector2(0, 1)
@@ -208,7 +208,7 @@ func _run() -> void:
 	check(steps >= 5 and steps <= 8, "footsteps match the legs (%d in 2 s)" % steps)
 
 	# draw
-	await begin(false)
+	await begin(main.Mode.VERSUS)
 	main.time_left = 0.05
 	await secs(0.3)
 	check(main.state == main.State.ROUND_END and main.wins == [0, 0], "equal health is a draw and nobody scores")
@@ -217,7 +217,7 @@ func _run() -> void:
 	main.show_menu()
 	main.pads = [3, 5]
 	main._order = [3, 5]
-	main.start(false)
+	main.start(main.Mode.VERSUS)
 	check(main.mechs[0].input.pad == 3 and main.mechs[1].input.pad == 5, "two controllers: one each")
 	main._on_pad(5, false)
 	check(main.paused and main.mechs[1].input.pad == -1, "a controller switching off pauses the game")
@@ -270,12 +270,98 @@ func _run() -> void:
 	check(not main.paused, "A presses CARRY ON")
 
 	main.pads = [4]
-	main.start(false)
+	main.start(main.Mode.VERSUS)
 	check(main.mechs[0].input.pad == -1 and main.mechs[0].input.keyboard and main.mechs[1].input.pad == 4, "one controller: player 2 has it, player 1 the keyboard")
+
+	# 1 player against the computer
+	main.pads = []
+	seed(7)                       # the computer's aim wanders at random: the same every test run
+	Settings.opponents = 1
+	Settings.skill = 1
+	main.start(main.Mode.COMPUTER)
+	var me: Mech = main.mechs[0]
+	var foe: Mech = main.mechs[1]
+	var brain: Brain = main.brains[0]
+	me.input.scripted = true
+	check(main.views.size() == 1 and main.mechs.size() == 2 and me.cam == Tuning.CAM_SOLO, "1 player: one full-screen view and one opponent")
+	check(foe.max_health == Tuning.HEALTH and foe.health == Tuning.HEALTH, "one opponent has the same health as the player")
+	await secs(Tuning.COUNTDOWN - 0.2)
+	check(foe.position.distance_to(Arena.SPAWNS[1]) < 0.3 and main.shots.live_count() == 0, "the computer waits for the countdown")
+	check(not brain.sees, "the start spots are hidden from each other")
+	var took := 0.0
+	var fastest := 0.0
+	var was_yaw := foe.yaw
+	while me.health == me.max_health and took < 20.0:
+		await physics_frame
+		took += 1.0 / 120.0
+		fastest = maxf(fastest, absf(wrapf(foe.yaw - was_yaw, -180.0, 180.0)) * 120.0)
+		was_yaw = foe.yaw
+	check(me.health < me.max_health, "it walks round the cover and hits a player who stands still (%.1f s)" % took)
+	check(fastest <= Tuning.TURN_SPEED.x * brain.skill.turn + 1.0, "it turns no faster than a player can (%d degrees a second)" % fastest)
+	# hurt badly, it goes behind cover
+	foe.take_hit(foe.max_health * Tuning.AI_HIDE_HURT + 1.0, me)
+	took = 0.0
+	while took < 8.0 and not (brain.hide_at != null and foe.position.distance_to(brain.hide_at) < 1.2):
+		await physics_frame
+		took += 1.0 / 120.0
+	check(brain.mode == Brain.Mode.HIDE and brain.hide_at != null and brain.hidden_at(foe.position), "hurt, it goes behind cover (%.1f s)" % took)
+	await secs(Tuning.AI_HIDE_TIME + 4.0)
+	check(brain.mode == Brain.Mode.FIGHT, "then it comes back out to fight")
+	took = 0.0
+	while main.state == main.State.FIGHT and took < 60.0:
+		await physics_frame
+		took += 1.0 / 120.0
+	check(main.wins == [0, 1] and main.message == "THE COMPUTER WINS THE ROUND", "a knocked-out player loses the round")
+	# easy is easier than hard: hits on a player who keeps side-stepping, in 8 seconds
+	var hurt := []
+	for level in [0, 2]:
+		Settings.skill = level
+		await begin(main.Mode.COMPUTER)
+		place(main.mechs[0], Vector3(6, 0, 34), Vector3(6, 3, 0))        # open floor, clear of the walls
+		place(main.mechs[1], Vector3(24, 0, 14), Vector3(6, 3, 34))
+		for i in 960:
+			main.mechs[0].input.move.x = 1.0 if i % 360 < 180 else -1.0
+			await physics_frame
+		hurt.append(main.mechs[0].max_health - main.mechs[0].health)
+	check(hurt[0] < hurt[1], "EASY hurts a side-stepping player less than HARD (%d and %d damage in 8 s)" % hurt)
+	# three opponents: less health each, they take turns to shoot, and can't hurt each other
+	Settings.opponents = 3
+	Settings.skill = 0
+	main.start(main.Mode.COMPUTER)
+	me = main.mechs[0]
+	me.input.scripted = true
+	check(main.mechs.size() == 4 and main.mechs.slice(1).all(func(m): return m.max_health == Tuning.AI_HEALTH[2]), "three opponents have %d health each" % Tuning.AI_HEALTH[2])
+	await secs(Tuning.COUNTDOWN + 0.2)
+	for i in 3:
+		place(main.mechs[i + 1], Vector3(-8.0 + i * 8.0, 0, 34), Vector3(0, 3, 0))
+	place(me, Vector3(24, 0, 36), Vector3(0, 3, 34))
+	var most := 0
+	var fired := 0
+	for i in 1200:
+		await physics_frame
+		var now: int = main.brains.filter(func(b): return b.mech.input.fire).size()
+		most = maxi(most, now)
+		fired += now
+	check(most == 1 and fired > 20, "on EASY only one of them fires at a time")
+	main.mechs[2].take_hit(8.0, main.mechs[1])
+	check(main.mechs[2].health == main.mechs[2].max_health, "they can't hurt each other")
+	main.mechs[1].take_hit(999.0, me)
+	main.mechs[2].take_hit(999.0, me)
+	await secs(0.2)
+	check(main.state == main.State.FIGHT, "the round goes on while one opponent is standing")
+	main.mechs[3].take_hit(999.0, me)
+	await secs(0.2)
+	check(main.wins == [1, 0] and main.message == "PLAYER 1 WINS THE ROUND", "knocking them all out wins the round")
+	Settings.read()
+	check(Settings.opponents == 1 and Settings.skill == 0, "tests don't change the remembered choices unless a button is pressed")
+	main._next_opponents()
+	main._next_skill()
+	Settings.read()
+	check(Settings.opponents == 2 and Settings.skill == 1, "the number of opponents and their skill are remembered")
 
 	# practice
 	main.pads = []
-	await begin(true)
+	await begin(main.Mode.PRACTICE)
 	check(main.views.size() == 1 and main.mechs[0].cam == Tuning.CAM_SOLO, "practice: one full-screen view, camera further back")
 	var t: Mech = main.mechs[1]
 	t.take_hit(999.0, main.mechs[0])

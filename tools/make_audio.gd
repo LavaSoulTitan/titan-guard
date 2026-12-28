@@ -31,14 +31,16 @@ func _initialize() -> void:
 		metal(b, 0.005, 0.8, 95, 0.75, 6.0)
 		metal(b, 0.09, 0.4, 310, 0.18, 12.0)
 		rubble(b, 0.14, 10, 0.16))
-	# a footstep: a thud, a clank and a breath of hydraulics
+	# a footstep: a heavy thud, a dull clank from a thick foot plate, a breath of hydraulics.
+	# (The parent found the first one tinny: keep the clank low and short.)
 	for v in 3:
 		make("step_%d" % (v + 1), 0.34, func(b: Buf):
-			tone(b, 0.0, 0.22, 100 - v * 8, 45, 0.8, 18.0)
-			noise(b, 0.0, 0.12, 1800, 300, 1.6, 26.0)
-			band(b, 0.0, 0.1, 380 + v * 30, 1.3, 1.6, 30.0)
-			metal(b, 0.0, 0.2, 240 + v * 40, 0.4, 20.0)
-			noise(b, 0.08, 0.2, 6000, 3000, 0.12, 14.0, 2000.0))
+			tone(b, 0.0, 0.24, 96 - v * 7, 40, 1.1, 16.0)
+			tone(b, 0.0, 0.08, 230, 90, 0.5, 34.0)
+			noise(b, 0.0, 0.12, 1200, 250, 1.5, 26.0)
+			band(b, 0.0, 0.1, 300 + v * 25, 1.3, 1.3, 30.0)
+			metal(b, 0.0, 0.18, 104 + v * 9, 0.4, 20.0, 5, 1.2)
+			noise(b, 0.08, 0.2, 4500, 2500, 0.07, 16.0, 1500.0))
 	# the blaster: a crack, a hard punch in the chest, a bark, and a short tail
 	for v in 2:
 		make("shot_%d" % (v + 1), 0.42, func(b: Buf):
