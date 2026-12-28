@@ -1,0 +1,116 @@
+class_name PlayerView
+extends SubViewportContainer
+## One player's picture: a camera behind their mech, with their own crosshair, health and heat.
+
+var mech: Mech
+var arena: Arena
+var camera := Camera3D.new()
+var _view := SubViewport.new()
+var _hud := Control.new()
+
+
+func _ready() -> void:
+	stretch = true
+	clip_contents = true
+	_view.msaa_3d = Viewport.MSAA_4X
+	_view.world_3d = get_tree().root.find_world_3d()
+	add_child(_view)
+	camera.fov = mech.cam.fov
+	camera.far = 500.0
+	camera.cull_mask = Arena.camera_mask(mech.pid)
+	_view.add_child(camera)
+	camera.make_current()
+	_hud.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_hud.draw.connect(_draw_hud)
+	_view.add_child(_hud)
+
+
+func _process(_delta: float) -> void:
+	camera.global_transform = mech.camera_transform()
+	_hud.queue_redraw()
+
+
+func _physics_process(_delta: float) -> void:
+	arena.set_ghosts(mech.pid, _in_the_way())
+
+
+## Cover between the camera and the mech's legs, chest or head.
+func _in_the_way() -> Array:
+	var out := []
+	var eye := mech.camera_transform().origin
+	var space := mech.get_world_3d().direct_space_state
+	for h in [0.8, 3.0, 4.8]:
+		var skip: Array[RID] = []
+		for i in 4:
+			var q := PhysicsRayQueryParameters3D.create(eye, mech.global_position + Vector3(0, h, 0), Arena.WORLD_LAYER, skip)
+			q.hit_from_inside = true
+			var hit := space.intersect_ray(q)
+			if not hit:
+				break
+			skip.append(hit.rid)
+			if not hit.collider in out:
+				out.append(hit.collider)
+	return out
+
+
+# ---------- heads-up display ----------
+
+func _draw_hud() -> void:
+	var k := size.y / 1080.0        # drawn for a 1080 high screen, sharp at any size
+	var w := size.x / k
+	_hud.draw_set_transform(Vector2.ZERO, 0.0, Vector2(k, k))
+	var font := ThemeDB.fallback_font
+	var mid := Vector2(w / 2.0, 540.0)
+
+	# the other mech's name and health, only while it can be seen
+	for f: Mech in mech.foes:
+		var top := f.global_position + Vector3(0, 6.0, 0)
+		if not f.alive or camera.is_position_behind(top) or not _sees(f):
+			continue
+		var p := camera.unproject_position(top) / k
+		_hud.draw_rect(Rect2(p.x - 62, p.y - 32, 124, 32), Color(0.05, 0.07, 0.12, 0.7))
+		_hud.draw_string(font, p + Vector2(-56, -13), f.name, HORIZONTAL_ALIGNMENT_LEFT, 112, 16)
+		_bar(Rect2(p.x - 56, p.y - 9, 112, 5), f.health / Tuning.HEALTH, f.colour)
+
+	# crosshair: red on a mech; the hit mark shows a shot landed
+	var c := Color("ff5a4a") if mech.on_target else Color.WHITE
+	for pass_ in 2:
+		var col := Color(0, 0, 0, 0.6) if pass_ == 0 else c
+		var t := 6.0 if pass_ == 0 else 2.5
+		_hud.draw_arc(mid, 20.0, 0, TAU, 40, col, t, true)
+		for d in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
+			_hud.draw_line(mid + d * 14.0, mid + d * 30.0, col, t, true)
+		if mech.hit_mark > 0.0:
+			for d in [Vector2(1, 1), Vector2(-1, 1), Vector2(1, -1), Vector2(-1, -1)]:
+				_hud.draw_line(mid + d * 24.0, mid + d * 38.0, col, t + 1.5, true)
+	# an X where cover will stop the shot before it gets to the crosshair
+	if mech.blocked != null and not camera.is_position_behind(mech.blocked):
+		var b := camera.unproject_position(mech.blocked) / k
+		for d in [Vector2(1, 1), Vector2(-1, 1)]:
+			_hud.draw_line(b - d * 10.0, b + d * 10.0, Color(0, 0, 0, 0.6), 7.0, true)
+			_hud.draw_line(b - d * 10.0, b + d * 10.0, Color("ff9a3d"), 3.0, true)
+
+	# health, bottom left
+	_hud.draw_rect(Rect2(24, 972, 380, 84), Color(0.05, 0.07, 0.12, 0.75))
+	_hud.draw_string(font, Vector2(40, 1008), mech.name, HORIZONTAL_ALIGNMENT_LEFT, 250, 26, mech.colour)
+	_hud.draw_string(font, Vector2(288, 1008), str(int(ceilf(mech.health))), HORIZONTAL_ALIGNMENT_RIGHT, 100, 26)
+	_bar(Rect2(40, 1022, 348, 20), mech.health / Tuning.HEALTH, mech.colour)
+	# gun heat, bottom right
+	var hot := mech.overheat_left > 0.0
+	_hud.draw_rect(Rect2(w - 264, 984, 240, 72), Color(0.05, 0.07, 0.12, 0.75))
+	_hud.draw_string(font, Vector2(w - 248, 1014), "TOO HOT!" if hot else "GUN HEAT", HORIZONTAL_ALIGNMENT_LEFT, 208, 22, Color("ff5a4a") if hot else Color.WHITE)
+	_bar(Rect2(w - 248, 1026, 208, 14), mech.heat / 100.0, Color("ff5a4a") if hot else Color("ff9a3d"))
+	# a soft edge when hit; it fades slowly, so a burst of hits glows instead of flashing
+	if mech.hit_flash > 0.0:
+		_hud.draw_rect(Rect2(7, 7, w - 14, 1066), Color(1, 0.5, 0.35, 0.45 * mech.hit_flash / Tuning.HIT_GLOW), false, 14.0)
+
+
+func _bar(r: Rect2, part: float, c: Color) -> void:
+	_hud.draw_rect(r, Color(1, 1, 1, 0.18))
+	_hud.draw_rect(Rect2(r.position, Vector2(r.size.x * clampf(part, 0.0, 1.0), r.size.y)), c)
+
+
+func _sees(f: Mech) -> bool:
+	var q := PhysicsRayQueryParameters3D.create(camera.global_position, f.global_position + Vector3(0, 4.4, 0), Arena.WORLD_LAYER)
+	var hit := mech.get_world_3d().direct_space_state.intersect_ray(q)
+	return not hit or hit.collider in _in_the_way()

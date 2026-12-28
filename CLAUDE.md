@@ -1,0 +1,48 @@
+# Titan Guard: project context
+
+**Read [AGENTS.md](AGENTS.md) first** for the working practices.
+
+A 3D mech-versus-mech game designed by a child (the designer) and built by the parent with
+Claude's help. It grew out of the PvP mode of Mech Brawler, a separate 2D game that stays as it is
+and is only a reference for mechs, weapons and rules.
+
+## Decided (2026-12-28)
+- Godot 4 (standard build, GDScript, Forward+), Windows PC first, offline.
+- Two players on one PC, split screen SIDE BY SIDE (concept A).
+- One player, full screen, camera further back with the whole mech in view (concept C), against
+  computer opponents. Those are not built yet: 1 PLAYER PRACTICE has targets that don't shoot.
+- First playtest (2026-12-28): turning, aiming and camera distance feel right, leave them. Aim is inverted up/down by
+  default. Jumps must feel like massive metal: explosive take-off, hard landing, never floaty.
+- Open: the licence and the final name.
+
+## Lessons kept from Mech Brawler
+- Shots go where they look like they go: one straight line in full 3D from the gun barrel.
+- Aim help stays light, so a side-step dodges a shot. There is a test for it.
+- A hit makes a mech flinch (flash, rumble) but never stuns or slows it.
+- No rapid flashing: hit effects fade slowly (photosensitive safety).
+- Cover that hides a player's own mech turns see-through, on that player's half only.
+- Cover is mirrored so it is fair. Floors read as flat ground.
+- Guns sit on the shoulder, never in the hands. The first controller switched on is player 1.
+- Don't copy Mech Brawler's weapon damage: it was tuned for robots.
+
+## Code (scripts/)
+- tuning.gd: every feel number in one place (speed, jump, aim, camera, gun, match). All guesses until playtested.
+- main.gd: menu, split screen, rounds, pause, who has which controller, the clock.
+- mech.gd: walking, jumping, aiming, gun heat, health, and the plain-shapes look. `camera_transform()` is
+  the one source of truth for the camera, so the crosshair and the shots always agree.
+- settings.gd: remembered choices (inverted aim per player, default on) in user://settings.cfg; tests use another file.
+- dust.gd: dust thrown out by take-offs and landings.
+- shots.gd: pooled bullets and sparks. player_input.gd: one player's buttons (`scripted` lets tests press them).
+- player_view.gd: one player's camera and heads-up display.
+- arena.gd: floor, walls, mirrored cover, and the see-through pictures (one set of layers per player).
+- Forward is -Z, 1 unit is 1 metre, a mech is about 5 m tall. Physics runs at 120 ticks a second.
+- Window stretch is off on purpose: 3D is drawn at the screen's own size, and the display scales itself.
+
+## Tests
+`godot --headless --path . --import`, then
+`godot --headless --path . --fixed-fps 60 --quit-after 30000 -s tests/run_tests.gd`
+
+## Next
+1. The parent and the designer playtest the cameras and controls; tune the numbers.
+2. Computer opponents for one player.
+3. The Rustback model with a walk animation, then more mechs, weapons and arenas one at a time.
