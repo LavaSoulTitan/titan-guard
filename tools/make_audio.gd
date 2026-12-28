@@ -39,22 +39,25 @@ func _initialize() -> void:
 			band(b, 0.0, 0.1, 380 + v * 30, 1.3, 1.6, 30.0)
 			metal(b, 0.0, 0.2, 240 + v * 40, 0.4, 20.0)
 			noise(b, 0.08, 0.2, 6000, 3000, 0.12, 14.0, 2000.0))
-	# the blaster: a crack, a punch in the chest, a bark, and a short tail
+	# the blaster: a crack, a hard punch in the chest, a bark, and a short tail
 	for v in 2:
-		make("shot_%d" % (v + 1), 0.36, func(b: Buf):
-			noise(b, 0.0, 0.03, 12000, 6000, 1.2, 90.0)
-			tone(b, 0.0, 0.12, 150, 55, 0.8, 22.0)
-			band(b, 0.0, 0.14, 700 + v * 60, 1.5, 3.0, 26.0)
-			tone(b, 0.0, 0.07, 420, 180, 0.8, 34.0)
-			metal(b, 0.0, 0.08, 900 + v * 70, 0.15, 45.0)       # the breech
-			noise(b, 0.0, 0.22, 7000, 2500, 0.3, 14.0, 2500.0)  # hot air
-			noise(b, 0.02, 0.33, 1500, 300, 0.35, 12.0))
-	# a shot landing on armour
-	make("hit", 0.55, func(b: Buf):
-		noise(b, 0.0, 0.03, 10000, 4000, 1.0, 80.0)
-		metal(b, 0.0, 0.5, 330, 0.7, 9.0, 11)
-		tone(b, 0.0, 0.12, 200, 80, 0.8, 25.0)
-		noise(b, 0.01, 0.25, 9000, 4000, 0.3, 18.0, 3000.0))  # sparks
+		make("shot_%d" % (v + 1), 0.42, func(b: Buf):
+			noise(b, 0.0, 0.03, 12000, 6000, 1.4, 90.0)
+			tone(b, 0.0, 0.16, 190, 50, 1.5, 17.0)              # the punch
+			tone(b, 0.0, 0.08, 480, 150, 1.0, 30.0)             # its knock
+			band(b, 0.0, 0.16, 620 + v * 50, 1.5, 3.4, 22.0)    # the bark
+			metal(b, 0.0, 0.08, 800 + v * 60, 0.15, 45.0)       # the breech
+			noise(b, 0.0, 0.22, 7000, 2500, 0.25, 14.0, 2500.0) # hot air
+			noise(b, 0.02, 0.38, 1300, 250, 0.6, 10.0))
+	# a shot landing on armour: a slam first, then a deep, short ring from a thick plate.
+	# (The parent found the first one tinny: keep the ring low and let the high notes die at once.)
+	make("hit", 0.6, func(b: Buf):
+		noise(b, 0.0, 0.03, 9000, 3500, 0.9, 80.0)
+		tone(b, 0.0, 0.22, 170, 48, 1.6, 13.0)                # the slam
+		tone(b, 0.0, 0.1, 380, 130, 0.9, 26.0)
+		noise(b, 0.0, 0.2, 1800, 300, 1.5, 16.0)              # crunch
+		metal(b, 0.0, 0.45, 118, 0.6, 9.0, 6, 1.1)            # thick plate
+		noise(b, 0.01, 0.2, 7000, 3000, 0.18, 22.0, 2500.0))  # sparks
 	# a shot landing on cover: dull, with grit
 	make("hit_cover", 0.25, func(b: Buf):
 		noise(b, 0.0, 0.2, 2200, 400, 1.0, 22.0)
@@ -177,7 +180,8 @@ func band(b: Buf, at: float, dur: float, f: float, sharp: float, vol: float, dec
 
 
 ## Struck metal: many notes that don't agree with each other, the high ones dying first.
-func metal(b: Buf, at: float, dur: float, base: float, vol: float, decay: float, parts := 9) -> void:
+## dull: bigger = the high notes die sooner (a thick plate rather than a thin sheet).
+func metal(b: Buf, at: float, dur: float, base: float, vol: float, decay: float, parts := 9, dull := 0.35) -> void:
 	var start := int(at * RATE)
 	var ratio := 1.0
 	for p in parts:
@@ -185,7 +189,7 @@ func metal(b: Buf, at: float, dur: float, base: float, vol: float, decay: float,
 		ratio *= _r.randf_range(1.22, 1.58)
 		if f > 15000.0:
 			break
-		var own := decay * (0.7 + 0.35 * p)
+		var own := decay * (0.7 + dull * p)
 		var gain := vol / (1.0 + 0.45 * p)
 		var phase := _r.randf() * TAU
 		var step := TAU * f / RATE

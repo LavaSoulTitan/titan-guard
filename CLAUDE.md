@@ -14,7 +14,7 @@ and is only a reference for mechs, weapons and rules.
 - First playtest (2026-12-28): turning, aiming and camera distance feel right, leave them. Aim is inverted up/down by
   default. Jumps must feel like massive metal: explosive take-off, hard landing, never floaty (they do now: leave them).
 - Sound brief from the parent: NOT arcade-like. Sounds convey feel, energy and impact: thumps, struck metal, air and grit.
-  No beeps, zaps or jingles.
+  No beeps, zaps or jingles. After listening (2026-12-28): good overall; metal rings must be deep and short, never tinny.
 - Open: the licence and the final name.
 
 ## Lessons kept from Mech Brawler

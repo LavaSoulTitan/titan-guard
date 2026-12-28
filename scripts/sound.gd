@@ -6,7 +6,7 @@ extends Node
 
 const VOICES := 20
 const NEAR := 10.0          # full loudness up to this many metres
-const LEVELS := {"jump": -5.0, "land": -2.0, "step": -15.0, "shot": -10.0, "hit": -5.0,
+const LEVELS := {"jump": -5.0, "land": -2.0, "step": -15.0, "shot": -8.5, "hit": -3.0,
 	"hit_cover": -15.0, "too_hot": -9.0, "knock_out": 0.0, "count": -8.0, "go": -8.0,
 	"round_won": -8.0, "draw": -8.0, "click": -12.0}
 const TAKES := {"step": 3, "shot": 2}      # these have more than one recording
