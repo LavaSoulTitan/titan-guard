@@ -11,6 +11,8 @@ and is only a reference for mechs, weapons and rules.
 - Two players on one PC, split screen SIDE BY SIDE (concept A).
 - One player, full screen, camera further back with the whole mech in view (concept C), against
   computer opponents. Those are not built yet: 1 PLAYER PRACTICE has targets that don't shoot.
+- First playtest (2026-12-28): turning, aiming and camera distance feel right, leave them. Aim is inverted up/down by
+  default. Jumps must feel like massive metal: explosive take-off, hard landing, never floaty.
 - Open: the licence and the final name.
 
 ## Lessons kept from Mech Brawler
@@ -28,6 +30,8 @@ and is only a reference for mechs, weapons and rules.
 - main.gd: menu, split screen, rounds, pause, who has which controller, the clock.
 - mech.gd: walking, jumping, aiming, gun heat, health, and the plain-shapes look. `camera_transform()` is
   the one source of truth for the camera, so the crosshair and the shots always agree.
+- settings.gd: remembered choices (inverted aim per player, default on) in user://settings.cfg; tests use another file.
+- dust.gd: dust thrown out by take-offs and landings.
 - shots.gd: pooled bullets and sparks. player_input.gd: one player's buttons (`scripted` lets tests press them).
 - player_view.gd: one player's camera and heads-up display.
 - arena.gd: floor, walls, mirrored cover, and the see-through pictures (one set of layers per player).

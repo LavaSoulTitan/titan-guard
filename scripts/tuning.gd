@@ -6,8 +6,17 @@ class_name Tuning
 const WALK_SPEED := 9.0
 const ACCEL := 45.0            # how fast a mech gets up to speed and stops
 const AIR_CONTROL := 0.4       # how much of that it keeps while in the air
-const JUMP_SPEED := 12.4       # gives a jump about 3.2 m high (a barrier is 2 m)
-const GRAVITY := 24.0
+
+# Jumping: tons of metal, so a hard shove up, a fast drop and a heavy landing. No floating.
+const JUMP_CROUCH := 0.07      # seconds the legs bend before the push
+const JUMP_SPEED := 17.0       # gives a jump about 3.2 m high (a barrier is 2 m)
+const GRAVITY_UP := 45.0
+const GRAVITY_DOWN := 80.0     # it comes down faster than it went up
+const LAND_HARD := 22.0        # hitting the floor at this speed is a full-strength landing
+const LAND_TIME := 0.28        # how long the legs take to straighten after landing
+const LAND_SLOW := 0.35        # walking speed just after a full-strength landing (1 = not slowed)
+const CAM_LAG := 0.07          # the camera follows a jump this much later, so the mech leaps up the screen
+const CAM_DIP := 0.7           # metres the camera drops on a full-strength landing
 
 # Looking
 const STICK_DEADZONE := 0.18

@@ -8,6 +8,7 @@ const NO_PAD := -1
 
 var pad := NO_PAD              # controller number
 var keyboard := false
+var invert_y := false          # pushing up looks down
 var scripted := false          # tests set the values below themselves
 
 var move := Vector2.ZERO       # x = right, y = forward
@@ -54,7 +55,7 @@ func look(delta: float, slow: float) -> Vector2:
 		used_mouse = true
 		out += Vector2(mouse.x, -mouse.y) * Tuning.MOUSE_SPEED
 		mouse = Vector2.ZERO
-	return out
+	return Vector2(out.x, -out.y) if invert_y else out
 
 
 func rumble(weak: float, strong: float, time: float) -> void:

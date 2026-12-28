@@ -5,8 +5,10 @@ extends CharacterBody3D
 ## The gun sits on the right shoulder, and shots leave from its barrel.
 
 signal was_hit(mech: Mech, by: Mech, damage: float)
+signal stomped(at: Vector3, strength: float)     # took off or landed
 signal knocked_out(mech: Mech, by: Mech)
 
+const HIP := 2.6                                 # height of the hips
 const CHEST := Vector3(0, 3.1, 0)
 const GUN_PIVOT := Vector3(1.25, 4.35, 0.1)     # on the hull
 const BARREL := 1.9                              # from the pivot to the end of the barrel
@@ -34,6 +36,11 @@ var on_target := false             # the crosshair is on another mech
 var blocked = null                 # a spot where cover stops the shot early, or null
 var hit_flash := 0.0               # this mech was just hit
 var hit_mark := 0.0                # this mech's shot just hit
+
+var _wind_up := 0.0                # legs bending before a jump
+var _landed := 0.0                 # how hard the last landing was (0 to 1), fading out
+var _crouch := 0.0                 # how much shorter the legs are (0 to 1)
+var _cam_y := 0.0                  # the height the camera follows
 
 var _hull: Node3D
 var _legs: Node3D
@@ -68,6 +75,10 @@ func reset(at: Vector3, look_at_point: Vector3) -> void:
 	hit_flash = 0.0
 	hit_mark = 0.0
 	_fall = 0.0
+	_wind_up = 0.0
+	_landed = 0.0
+	_crouch = 0.0
+	_cam_y = at.y
 	look_towards(look_at_point)
 	_legs.rotation.y = deg_to_rad(yaw)
 
@@ -88,7 +99,8 @@ func look_towards(spot: Vector3) -> void:
 ## the crosshair and the shots always agree.
 func camera_transform() -> Transform3D:
 	var b := Basis.from_euler(Vector3(deg_to_rad(pitch), deg_to_rad(yaw), 0))
-	var at: Vector3 = global_position + Vector3(0, Tuning.CAM_PIVOT, 0) + b * cam.offset
+	var dip := Tuning.CAM_DIP * _landed * _landed
+	var at: Vector3 = Vector3(global_position.x, _cam_y + Tuning.CAM_PIVOT - dip, global_position.z) + b * cam.offset
 	at.y = maxf(at.y, 0.6)
 	return Transform3D(b, at)
 
@@ -111,21 +123,48 @@ func _physics_process(delta: float) -> void:
 	var free := alive and can_act
 	var want := Vector3.ZERO
 	if free:
-		want = Basis(Vector3.UP, deg_to_rad(yaw)) * Vector3(input.move.x, 0, -input.move.y) * Tuning.WALK_SPEED
+		want = Basis(Vector3.UP, deg_to_rad(yaw)) * Vector3(input.move.x, 0, -input.move.y) * Tuning.WALK_SPEED * lerpf(1.0, Tuning.LAND_SLOW, _landed)
 	var grip := Tuning.ACCEL * delta * (1.0 if is_on_floor() else Tuning.AIR_CONTROL)
 	var flat := Vector3(velocity.x, 0, velocity.z).move_toward(want, grip)
-	velocity = Vector3(flat.x, velocity.y - Tuning.GRAVITY * delta, flat.z)
-	if free and input.jump and is_on_floor():
-		velocity.y = Tuning.JUMP_SPEED
+	var pull := Tuning.GRAVITY_UP if velocity.y > 0.0 else Tuning.GRAVITY_DOWN
+	velocity = Vector3(flat.x, velocity.y - pull * delta, flat.z)
+	_jump(delta, free)
+	var was_up := not is_on_floor()
+	var drop := -velocity.y
 	move_and_slide()
+	if was_up and is_on_floor() and drop > 5.0:
+		_landed = clampf(drop / Tuning.LAND_HARD, 0.0, 1.0)
+		input.rumble(0.4 * _landed, _landed, 0.18)
+		stomped.emit(global_position, _landed)
+	_landed = maxf(_landed - delta / Tuning.LAND_TIME, 0.0)
+	_cam_y = lerpf(_cam_y, global_position.y, 1.0 - exp(-delta / Tuning.CAM_LAG))
 	_aim()
 	_shoot(delta, free)
+
+
+## The legs bend for a moment, then push off all at once.
+func _jump(delta: float, free: bool) -> void:
+	if free and input.jump and is_on_floor() and _wind_up <= 0.0:
+		_wind_up = Tuning.JUMP_CROUCH
+	elif _wind_up > 0.0:
+		_wind_up -= delta
+		if _wind_up <= 0.0 and free and is_on_floor():
+			velocity.y = Tuning.JUMP_SPEED
+			input.rumble(0.5, 0.4, 0.1)
+			stomped.emit(global_position, 0.5)
+	var bend := 0.32 * _landed
+	if _wind_up > 0.0:
+		bend = 0.28
+	elif not is_on_floor():
+		bend = 0.1 if velocity.y < 0.0 else -0.04      # legs at full stretch on the way up
+	# down fast, up a bit slower
+	_crouch = move_toward(_crouch, bend, delta * (6.0 if bend > _crouch else 3.5))
 
 
 # ---------- aiming and shooting ----------
 
 func gun_pivot() -> Vector3:
-	return global_position + Basis(Vector3.UP, deg_to_rad(yaw)) * GUN_PIVOT
+	return global_position + Basis(Vector3.UP, deg_to_rad(yaw)) * GUN_PIVOT - Vector3(0, _crouch * HIP, 0)
 
 
 func muzzle() -> Vector3:
@@ -235,9 +274,11 @@ func _pose(delta: float) -> void:
 	for n: Node3D in [_hull, _legs]:
 		n.position = axis * Vector3(0, 0, tip * 0.2)
 	_hull.rotation.x = -tip * 0.55
-	_hull.position.y = 2.6 - _fall * 1.7
+	var hip := HIP * (1.0 - _crouch) - _fall * 1.7
+	_hull.position.y = hip
 	_legs.rotation.x = tip * 0.6
-	_legs.position.y = 2.6 - _fall * 1.7
+	_legs.position.y = hip
+	_legs.scale.y = 1.0 - _crouch      # shorter legs, feet still on the floor
 
 
 func _build() -> void:
@@ -245,7 +286,7 @@ func _build() -> void:
 	var dark := _mat(Color("2d3038"))
 	var steel := _mat(Color("8d949f"))
 	_legs = Node3D.new()
-	_legs.position.y = 2.6
+	_legs.position.y = HIP
 	add_child(_legs)
 	_box(_legs, Vector3(1.6, 0.6, 0.9), Vector3.ZERO, dark)
 	for s in [-1.0, 1.0]:
@@ -257,7 +298,7 @@ func _build() -> void:
 		_box(leg, Vector3(0.5, 1.2, 0.6), Vector3(0, -1.7, 0.1), dark)
 		_box(leg, Vector3(0.8, 0.35, 1.5), Vector3(0, -2.4, -0.15), steel)
 	_hull = Node3D.new()
-	_hull.position.y = 2.6
+	_hull.position.y = HIP
 	add_child(_hull)
 	_box(_hull, Vector3(2.0, 1.7, 2.1), Vector3(0, 1.15, 0), _body_mat)
 	_box(_hull, Vector3(1.4, 0.55, 0.2), Vector3(0, 1.45, -1.1), _mat(Color("16181f")))     # window: shows which way it faces
@@ -267,7 +308,7 @@ func _build() -> void:
 		_box(_hull, Vector3(0.45, 0.45, 1.3), Vector3(s * 1.3, 0.35, -0.5), _body_mat)
 	_gun = Node3D.new()
 	_hull.add_child(_gun)
-	_gun.position = GUN_PIVOT - Vector3(0, 2.6, 0)
+	_gun.position = GUN_PIVOT - Vector3(0, HIP, 0)
 	_box(_gun, Vector3(0.6, 0.6, 1.2), Vector3.ZERO, steel)
 	_box(_gun, Vector3(0.26, 0.26, 1.5), Vector3(0, 0, -1.15), dark)
 

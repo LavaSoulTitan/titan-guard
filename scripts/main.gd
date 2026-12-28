@@ -15,6 +15,7 @@ var message := ""
 
 var arena: Arena
 var shots: Shots
+var dust: Dust
 var mechs: Array = []          # player 1, player 2 (or practice targets)
 var views: Array = []
 var pads: Array = []           # connected controllers, first switched on first
@@ -31,6 +32,7 @@ var _note: Label
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	Settings.read()
 	pads = Input.get_connected_joypads()
 	pads.sort()
 	_order = pads.duplicate()
@@ -52,6 +54,8 @@ func start(one_player: bool) -> void:
 	_world.add_child(arena)
 	shots = Shots.new()
 	_world.add_child(shots)
+	dust = Dust.new()
+	_world.add_child(dust)
 	if solo:
 		_add_mech("PLAYER 1", 0, COLOURS[0])
 		for i in 3:
@@ -84,6 +88,8 @@ func _add_mech(title: String, pid: int, colour: Color) -> Mech:
 	m.colour = colour
 	m.shots = shots
 	m.knocked_out.connect(_on_knocked_out)
+	m.stomped.connect(dust.burst)
+	m.input.invert_y = Settings.invert_y[pid]
 	_world.add_child(m)
 	mechs.append(m)
 	return m
@@ -267,7 +273,7 @@ func _notification(what: int) -> void:
 
 func pause(why := "PAUSED") -> void:
 	_set_paused(true)
-	_show_buttons(why, [["CARRY ON", resume], ["MAIN MENU", show_menu]])
+	_show_buttons(why, [["CARRY ON", resume], ["MAIN MENU", show_menu]], true)
 
 
 func resume() -> void:
@@ -286,7 +292,7 @@ func show_menu() -> void:
 	state = State.MENU
 	message = ""
 	_show_buttons("TITAN GUARD", [["2 PLAYERS", start.bind(false)],
-		["1 PLAYER PRACTICE", start.bind(true)], ["QUIT", get_tree().quit]])
+		["1 PLAYER PRACTICE", start.bind(true)], ["QUIT", get_tree().quit]], true)
 
 
 func _clear() -> void:
@@ -301,7 +307,7 @@ func _clear() -> void:
 		_world = null
 
 
-func _show_buttons(title: String, rows: Array) -> void:
+func _show_buttons(title: String, rows: Array, options := false) -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	_title.text = title
 	_note.text = _pad_note()
@@ -315,8 +321,29 @@ func _show_buttons(title: String, rows: Array) -> void:
 		b.add_theme_font_size_override("font_size", 30)
 		b.pressed.connect(r[1], CONNECT_DEFERRED)
 		_buttons.add_child(b)
+	if options:
+		for i in (1 if solo and state != State.MENU else 2):
+			var b := Button.new()
+			b.text = _invert_text(i)
+			b.custom_minimum_size = Vector2(460, 50)
+			b.add_theme_font_size_override("font_size", 22)
+			b.pressed.connect(func():
+				_flip_invert(i)
+				b.text = _invert_text(i))
+			_buttons.add_child(b)
 	_menu.visible = true
 	_buttons.get_child(0).grab_focus()
+
+
+func _invert_text(i: int) -> String:
+	return "PLAYER %d UP/DOWN AIM: %s" % [i + 1, "INVERTED" if Settings.invert_y[i] else "NORMAL"]
+
+
+func _flip_invert(i: int) -> void:
+	Settings.invert_y[i] = not Settings.invert_y[i]
+	Settings.write()
+	if i < mechs.size():
+		mechs[i].input.invert_y = Settings.invert_y[i]
 
 
 func _build_ui() -> void:

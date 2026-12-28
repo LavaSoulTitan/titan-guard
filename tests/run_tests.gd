@@ -54,6 +54,8 @@ func button(pad: int, which: JoyButton, down: bool) -> void:
 
 
 func _run() -> void:
+	Settings.path = "user://test_settings.cfg"       # never the real one
+	DirAccess.remove_absolute(Settings.path)
 	main = load("res://main.tscn").instantiate()
 	root.add_child(main)
 	await process_frame
@@ -88,11 +90,17 @@ func _run() -> void:
 	await physics_frame
 	a.input.jump = false
 	var top := 0.0
+	var air := 0.0
+	var dip := 0.0
 	for i in 150:
 		await physics_frame
 		top = maxf(top, a.position.y)
+		air += 0.0 if a.is_on_floor() else 1.0 / 120.0
+		dip = maxf(dip, a._landed)
 	check(top > 2.4 and top < 3.7, "a jump clears a 2 m barrier but not a container (%.1f m)" % top)
-	check(a.is_on_floor(), "it lands again")
+	check(air > 0.4 and air < 0.8, "it is quick, not floaty (%.2f s in the air)" % air)
+	check(a.is_on_floor() and dip > 0.8, "it lands hard")
+	check(a._landed == 0.0 and absf(a._crouch) < 0.01, "and stands up straight again")
 	a.input.move = Vector2(1, 0)
 	await secs(4.0)
 	a.input.move = Vector2.ZERO
@@ -215,12 +223,24 @@ func _run() -> void:
 	await secs(0.5)
 	check(main.mechs[1].velocity.length() > 5.0 and main.mechs[0].velocity.length() < 0.1, "left stick walks player 2 only")
 	check(angle_difference(deg_to_rad(was), deg_to_rad(main.mechs[1].yaw)) < -0.5, "right stick to the right turns right")
+	axis(5, JOY_AXIS_RIGHT_X, 0.0)
+	axis(5, JOY_AXIS_RIGHT_Y, -1.0)
+	var tilt: float = main.mechs[1].pitch
+	await secs(0.1)
+	check(main.mechs[1].pitch < tilt, "inverted: stick up looks down")
+	main._flip_invert(1)
+	tilt = main.mechs[1].pitch
+	await secs(0.1)
+	check(main.mechs[1].pitch > tilt, "normal: stick up looks up")
+	axis(5, JOY_AXIS_RIGHT_Y, 0.0)
+	Settings.read()
+	check(Settings.invert_y == [true, false], "each player's choice is remembered")
 	check(main.shots.live_count() > 0 and main.mechs[0].heat == 0.0, "RT fires")
 	for x in [JOY_AXIS_LEFT_Y, JOY_AXIS_RIGHT_X, JOY_AXIS_TRIGGER_RIGHT]:
 		axis(5, x, 0.0)
 	await secs(0.5)
 	button(3, JOY_BUTTON_A, true)
-	await secs(0.1)
+	await secs(0.15)
 	check(main.mechs[0].velocity.y > 1.0, "A jumps")
 	button(3, JOY_BUTTON_A, false)
 	button(3, JOY_BUTTON_START, true)
