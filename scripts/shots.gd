@@ -3,6 +3,8 @@ extends Node3D
 ## All the bullets. Each flies one straight line from the gun barrel, in full 3D, and stops
 ## at the first thing in its way. Bullets and sparks are reused, never made during a fight.
 
+signal made_sound(what: String, at: Vector3, strength: float)
+
 const COUNT := 80
 
 var _shots := []        # {node, live, vel, left, by}
@@ -73,7 +75,10 @@ func _physics_process(delta: float) -> void:
 
 func _land(hit: Dictionary, by: Mech) -> void:
 	if hit.collider is Mech:
+		made_sound.emit("hit", hit.position, 1.0)
 		hit.collider.take_hit(Tuning.SHOT_DAMAGE, by)
+	else:
+		made_sound.emit("hit_cover", hit.position, 1.0)
 	for k in _sparks:
 		if k.left <= 0.0:
 			k.left = 0.12

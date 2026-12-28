@@ -193,6 +193,20 @@ func _run() -> void:
 	await secs(Tuning.ROUND_END_TIME + 0.2)
 	check(main.state == main.State.MATCH_END, "two rounds win the match")
 
+	var heard: Dictionary = main.sound.played
+	for s in ["jump", "land", "step", "shot", "hit", "hit_cover", "too_hot", "knock_out", "count", "go", "round_won"]:
+		check(heard.get(s, 0) > 0, "sound played: %s (%d times)" % [s, heard.get(s, 0)])
+	# 9 m walked in a second is about three footsteps
+	main.show_menu()
+	await begin(false)
+	place(main.mechs[0], Vector3(30, 0, 30), Vector3(30, 3, 0))
+	main.sound.played.clear()
+	main.mechs[0].input.move = Vector2(0, 1)
+	await secs(2.0)
+	main.mechs[0].input.move = Vector2.ZERO
+	var steps: int = main.sound.played.get("step", 0)
+	check(steps >= 5 and steps <= 8, "footsteps match the legs (%d in 2 s)" % steps)
+
 	# draw
 	await begin(false)
 	main.time_left = 0.05
@@ -271,6 +285,18 @@ func _run() -> void:
 	check(t.alive, "and comes back")
 	main.pause()
 	check(paused, "pause stops the game")
+	# sound
+	main.sound.played.clear()
+	main.sound.listeners = [main.mechs[0]]
+	main.sound.play_at("land", main.mechs[0].global_position + Vector3(500, 0, 0))
+	check(main.sound.played.is_empty(), "a sound very far away is not played")
+	Settings.volume = 2
+	main._next_volume()
+	check(AudioServer.is_bus_mute(0), "SOUND: OFF is silent")
+	Settings.read()
+	check(Settings.volume == 3, "the sound setting is remembered")
+	main._next_volume()
+	check(not AudioServer.is_bus_mute(0), "and it comes back on")
 	main.show_menu()
 	check(not paused and main.mechs.is_empty(), "back to the menu")
 	print("%d of %d checks passed" % [checks - fails, checks])

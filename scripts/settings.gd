@@ -2,15 +2,20 @@ class_name Settings
 extends RefCounted
 ## Choices the players make that are remembered next time. Tests point `path` at a test file.
 
+const VOLUMES := [["LOUD", 1.0], ["MEDIUM", 0.5], ["QUIET", 0.2], ["OFF", 0.0]]
+
 static var path := "user://settings.cfg"
 static var invert_y := [true, true]     # per player: pushing the stick up looks down
+static var volume := 0                  # a row of VOLUMES
 
 
 static func read() -> void:
 	invert_y = [true, true]
+	volume = 0
 	var f := ConfigFile.new()
 	if f.load(path) != OK:
 		return
+	volume = clampi(int(f.get_value("sound", "volume", 0)), 0, VOLUMES.size() - 1)
 	for i in 2:
 		invert_y[i] = bool(f.get_value("aim", "invert_y_p%d" % (i + 1), true))
 
@@ -19,4 +24,5 @@ static func write() -> void:
 	var f := ConfigFile.new()
 	for i in 2:
 		f.set_value("aim", "invert_y_p%d" % (i + 1), invert_y[i])
+	f.set_value("sound", "volume", volume)
 	f.save(path)

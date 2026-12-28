@@ -21,6 +21,8 @@ cameras and controls feel right. Proper mechs, weapons, sound and computer oppon
 
 Up/down aiming is inverted (stick up looks down). Each player can change it on the main menu or the pause screen.
 
+**SOUND** on the same screens switches between loud, medium, quiet and off.
+
 With one controller, player 2 has it and player 1 uses the keyboard and mouse.
 
 ## Rules
