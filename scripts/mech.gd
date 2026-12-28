@@ -6,6 +6,7 @@ extends CharacterBody3D
 
 signal was_hit(mech: Mech, by: Mech, damage: float)
 signal stomped(at: Vector3, strength: float)     # took off or landed
+signal made_sound(what: String, at: Vector3, strength: float)
 signal knocked_out(mech: Mech, by: Mech)
 
 const HIP := 2.6                                 # height of the hips
@@ -136,6 +137,7 @@ func _physics_process(delta: float) -> void:
 		_landed = clampf(drop / Tuning.LAND_HARD, 0.0, 1.0)
 		input.rumble(0.4 * _landed, _landed, 0.18)
 		stomped.emit(global_position, _landed)
+		made_sound.emit("land", global_position, _landed)
 	_landed = maxf(_landed - delta / Tuning.LAND_TIME, 0.0)
 	_cam_y = lerpf(_cam_y, global_position.y, 1.0 - exp(-delta / Tuning.CAM_LAG))
 	_aim()
@@ -152,6 +154,7 @@ func _jump(delta: float, free: bool) -> void:
 			velocity.y = Tuning.JUMP_SPEED
 			input.rumble(0.5, 0.4, 0.1)
 			stomped.emit(global_position, 0.5)
+			made_sound.emit("jump", global_position, 1.0)
 	var bend := 0.32 * _landed
 	if _wind_up > 0.0:
 		bend = 0.28
@@ -218,7 +221,9 @@ func _shoot(delta: float, free: bool) -> void:
 	heat += Tuning.HEAT_PER_SHOT
 	if heat >= 100.0:
 		overheat_left = Tuning.OVERHEAT_TIME
+		made_sound.emit("too_hot", muzzle(), 1.0)
 	# if the barrel pokes into cover, the shot starts (and stops) at that cover
+	made_sound.emit("shot", muzzle(), 1.0)
 	shots.fire(self, gun_pivot(), muzzle(), aim_point)
 
 
@@ -240,6 +245,7 @@ func take_hit(damage: float, by: Mech) -> void:
 	if health <= 0.0:
 		alive = false
 		input.rumble(0.6, 1.0, 0.5)
+		made_sound.emit("knock_out", global_position, 1.0)
 		knocked_out.emit(self, by)
 
 
@@ -261,7 +267,11 @@ func _pose(delta: float) -> void:
 		_legs.rotation.y = lerp_angle(_legs.rotation.y, to, minf(delta * 10.0, 1.0))
 	else:
 		_legs.rotation.y = lerp_angle(_legs.rotation.y, _hull.rotation.y, minf(delta * 4.0, 1.0))
+	var before := floori(_stride / PI + 0.5)
 	_stride += speed * delta * 1.1
+	# a foot comes down each time the legs are furthest apart
+	if floori(_stride / PI + 0.5) != before and is_on_floor() and alive and absf(speed) > 1.5:
+		made_sound.emit("step", global_position, absf(speed) / Tuning.WALK_SPEED)
 	var swing := clampf(absf(speed) / Tuning.WALK_SPEED, 0.0, 1.0) * 0.55
 	if not is_on_floor():
 		swing = 0.25

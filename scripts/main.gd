@@ -16,6 +16,7 @@ var message := ""
 var arena: Arena
 var shots: Shots
 var dust: Dust
+var sound: Sound
 var mechs: Array = []          # player 1, player 2 (or practice targets)
 var views: Array = []
 var pads: Array = []           # connected controllers, first switched on first
@@ -36,6 +37,8 @@ func _ready() -> void:
 	pads = Input.get_connected_joypads()
 	pads.sort()
 	_order = pads.duplicate()
+	sound = Sound.new()
+	add_child(sound)
 	Input.joy_connection_changed.connect(_on_pad)
 	_build_ui()
 	show_menu()
@@ -54,6 +57,7 @@ func start(one_player: bool) -> void:
 	_world.add_child(arena)
 	shots = Shots.new()
 	_world.add_child(shots)
+	shots.made_sound.connect(sound.play_at)
 	dust = Dust.new()
 	_world.add_child(dust)
 	if solo:
@@ -68,6 +72,7 @@ func start(one_player: bool) -> void:
 		mechs[0].foes = [mechs[1]]
 		mechs[1].foes = [mechs[0]]
 	assign_pads()
+	sound.listeners = [mechs[0]] if solo else mechs.duplicate()
 	for i in (1 if solo else 2):
 		var v := PlayerView.new()
 		v.mech = mechs[i]
@@ -89,6 +94,7 @@ func _add_mech(title: String, pid: int, colour: Color) -> Mech:
 	m.shots = shots
 	m.knocked_out.connect(_on_knocked_out)
 	m.stomped.connect(dust.burst)
+	m.made_sound.connect(sound.play_at)
 	m.input.invert_y = Settings.invert_y[pid]
 	_world.add_child(m)
 	mechs.append(m)
@@ -126,8 +132,12 @@ func _process(delta: float) -> void:
 	match state:
 		State.COUNTDOWN:
 			wait -= delta
-			message = str(int(ceilf(wait)))
+			var n := str(int(ceilf(wait)))
+			if n != message and wait > 0.0:
+				sound.play("count")
+			message = n
 			if wait <= 0.0:
+				sound.play("go")
 				state = State.FIGHT
 				wait = 0.8
 				_let_act(true)
@@ -159,9 +169,11 @@ func end_round(winner: int, why := "") -> void:
 	state = State.ROUND_END
 	wait = Tuning.ROUND_END_TIME
 	if winner < 0:
+		sound.play("draw")
 		message = why + "DRAW, PLAY IT AGAIN"
 	else:
 		wins[winner] += 1
+		sound.play("round_won")
 		message = why + "%s WINS THE ROUND" % mechs[winner].name
 
 
@@ -298,6 +310,7 @@ func show_menu() -> void:
 func _clear() -> void:
 	get_tree().paused = false
 	paused = false
+	sound.listeners = []
 	for v in views:
 		v.free()
 	views.clear()
@@ -319,6 +332,7 @@ func _show_buttons(title: String, rows: Array, options := false) -> void:
 		b.text = r[0]
 		b.custom_minimum_size = Vector2(460, 70)
 		b.add_theme_font_size_override("font_size", 30)
+		b.pressed.connect(sound.play.bind("click"))
 		b.pressed.connect(r[1], CONNECT_DEFERRED)
 		_buttons.add_child(b)
 	if options:
@@ -328,11 +342,27 @@ func _show_buttons(title: String, rows: Array, options := false) -> void:
 			b.custom_minimum_size = Vector2(460, 50)
 			b.add_theme_font_size_override("font_size", 22)
 			b.pressed.connect(func():
+				sound.play("click")
 				_flip_invert(i)
 				b.text = _invert_text(i))
 			_buttons.add_child(b)
+		var vol := Button.new()
+		vol.text = "SOUND: " + Settings.VOLUMES[Settings.volume][0]
+		vol.custom_minimum_size = Vector2(460, 50)
+		vol.add_theme_font_size_override("font_size", 22)
+		vol.pressed.connect(func():
+			_next_volume()
+			vol.text = "SOUND: " + Settings.VOLUMES[Settings.volume][0])
+		_buttons.add_child(vol)
 	_menu.visible = true
 	_buttons.get_child(0).grab_focus()
+
+
+func _next_volume() -> void:
+	Settings.volume = (Settings.volume + 1) % Settings.VOLUMES.size()
+	Settings.write()
+	sound.set_volume()
+	sound.play("click")
 
 
 func _invert_text(i: int) -> String:

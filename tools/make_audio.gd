@@ -1,0 +1,224 @@
+extends SceneTree
+## Makes every sound effect in audio/ from maths, so all of them are our own. Run:
+##   godot --headless --path . --quit-after 600 -s tools/make_audio.gd
+##   godot --headless --path . --import
+## Change a recipe here and run it again; never edit the .wav files by hand.
+
+const RATE := 44100
+
+var _r := RandomNumberGenerator.new()
+
+
+func _initialize() -> void:
+	DirAccess.make_dir_recursive_absolute("res://audio")
+	# The brief from the parent: not arcade-like. Feel, energy and impact. So no beeps, zaps or
+	# tunes: every sound is built from thumps, struck metal, air and grit.
+
+	# take-off: the legs shove tons of metal off the floor
+	make("jump", 0.7, func(b: Buf):
+		tone(b, 0.0, 0.3, 110, 42, 0.8, 10.0)             # the shove
+		metal(b, 0.0, 0.25, 140, 0.5, 16.0)               # pistons slamming out
+		noise(b, 0.0, 0.5, 5000, 1200, 1.0, 9.0, 800.0)   # a blast of air
+		band(b, 0.0, 0.3, 450, 1.2, 2.4, 12.0)            # feet scraping
+		tone(b, 0.0, 0.14, 330, 130, 0.7, 20.0))
+	# landing: a deep boom, plates clanging, rubble settling
+	make("land", 1.2, func(b: Buf):
+		tone(b, 0.0, 0.9, 80, 30, 1.2, 5.5)
+		tone(b, 0.0, 0.2, 300, 110, 1.0, 14.0)
+		band(b, 0.0, 0.3, 520, 1.3, 2.4, 11.0)
+		noise(b, 0.0, 0.05, 9000, 3000, 0.9, 50.0)
+		noise(b, 0.0, 0.5, 2600, 300, 1.6, 8.0)
+		metal(b, 0.005, 0.8, 95, 0.75, 6.0)
+		metal(b, 0.09, 0.4, 310, 0.18, 12.0)
+		rubble(b, 0.14, 10, 0.16))
+	# a footstep: a thud, a clank and a breath of hydraulics
+	for v in 3:
+		make("step_%d" % (v + 1), 0.34, func(b: Buf):
+			tone(b, 0.0, 0.22, 100 - v * 8, 45, 0.8, 18.0)
+			noise(b, 0.0, 0.12, 1800, 300, 1.6, 26.0)
+			band(b, 0.0, 0.1, 380 + v * 30, 1.3, 1.6, 30.0)
+			metal(b, 0.0, 0.2, 240 + v * 40, 0.4, 20.0)
+			noise(b, 0.08, 0.2, 6000, 3000, 0.12, 14.0, 2000.0))
+	# the blaster: a crack, a hard punch in the chest, a bark, and a short tail
+	for v in 2:
+		make("shot_%d" % (v + 1), 0.42, func(b: Buf):
+			noise(b, 0.0, 0.03, 12000, 6000, 1.4, 90.0)
+			tone(b, 0.0, 0.16, 190, 50, 1.5, 17.0)              # the punch
+			tone(b, 0.0, 0.08, 480, 150, 1.0, 30.0)             # its knock
+			band(b, 0.0, 0.16, 620 + v * 50, 1.5, 3.4, 22.0)    # the bark
+			metal(b, 0.0, 0.08, 800 + v * 60, 0.15, 45.0)       # the breech
+			noise(b, 0.0, 0.22, 7000, 2500, 0.25, 14.0, 2500.0) # hot air
+			noise(b, 0.02, 0.38, 1300, 250, 0.6, 10.0))
+	# a shot landing on armour: a slam first, then a deep, short ring from a thick plate.
+	# (The parent found the first one tinny: keep the ring low and let the high notes die at once.)
+	make("hit", 0.6, func(b: Buf):
+		noise(b, 0.0, 0.03, 9000, 3500, 0.9, 80.0)
+		tone(b, 0.0, 0.22, 170, 48, 1.6, 13.0)                # the slam
+		tone(b, 0.0, 0.1, 380, 130, 0.9, 26.0)
+		noise(b, 0.0, 0.2, 1800, 300, 1.5, 16.0)              # crunch
+		metal(b, 0.0, 0.45, 118, 0.6, 9.0, 6, 1.1)            # thick plate
+		noise(b, 0.01, 0.2, 7000, 3000, 0.18, 22.0, 2500.0))  # sparks
+	# a shot landing on cover: dull, with grit
+	make("hit_cover", 0.25, func(b: Buf):
+		noise(b, 0.0, 0.2, 2200, 400, 1.0, 22.0)
+		tone(b, 0.0, 0.1, 140, 70, 0.7, 28.0)
+		band(b, 0.02, 0.2, 1200, 2.0, 0.3, 20.0))
+	# the gun is too hot: a valve clunks open, steam vents, metal ticks as it cools
+	make("too_hot", 1.1, func(b: Buf):
+		tone(b, 0.0, 0.08, 160, 70, 0.9, 30.0)
+		metal(b, 0.0, 0.15, 500, 0.3, 25.0)
+		noise(b, 0.02, 1.0, 8000, 3000, 0.8, 3.5, 1500.0)
+		for i in 5:
+			metal(b, 0.3 + i * 0.14 + _r.randf() * 0.06, 0.08, 2000 + _r.randf() * 900, 0.1, 50.0, 4))
+	# knocked out: a blast, the frame groans, then it crashes to the floor
+	make("knock_out", 2.2, func(b: Buf):
+		noise(b, 0.0, 0.04, 10000, 3000, 1.0, 60.0)
+		tone(b, 0.0, 1.0, 90, 28, 1.3, 4.0)
+		noise(b, 0.0, 1.0, 3000, 150, 1.4, 4.5)
+		metal(b, 0.15, 0.9, 60, 0.8, 3.5)
+		band(b, 0.0, 0.6, 400, 1.2, 2.0, 6.0)
+		tone(b, 0.6, 0.8, 75, 30, 1.1, 5.5)
+		metal(b, 0.6, 1.2, 120, 0.9, 4.5)
+		noise(b, 0.6, 0.5, 2500, 300, 1.2, 8.0)
+		rubble(b, 0.85, 14, 0.16))
+	# the countdown: a heavy lock dropping into place, then the arena horn
+	make("count", 0.25, func(b: Buf):
+		tone(b, 0.0, 0.12, 120, 60, 0.9, 28.0)
+		metal(b, 0.0, 0.2, 420, 0.35, 22.0)
+		noise(b, 0.0, 0.03, 5000, 2000, 0.6, 80.0))
+	make("go", 0.9, func(b: Buf):
+		tone(b, 0.0, 0.2, 110, 45, 0.8, 16.0)
+		horn(b, 0.0, 0.8, 110, 0.9)
+		horn(b, 0.0, 0.8, 165, 0.45))
+	make("round_won", 1.4, func(b: Buf):
+		tone(b, 0.0, 0.3, 100, 40, 0.9, 12.0)
+		horn(b, 0.0, 0.45, 110, 0.8)
+		horn(b, 0.42, 0.95, 146.8, 0.9)
+		horn(b, 0.42, 0.95, 220, 0.35))
+	make("draw", 0.9, func(b: Buf):
+		horn(b, 0.0, 0.35, 98, 0.8)
+		horn(b, 0.4, 0.5, 87.3, 0.8))
+	# a menu button: a small switch
+	make("click", 0.07, func(b: Buf):
+		noise(b, 0.0, 0.02, 4000, 1500, 0.7, 120.0)
+		tone(b, 0.0, 0.05, 180, 110, 0.5, 60.0))
+	quit()
+
+
+func make(title: String, seconds: float, recipe: Callable) -> void:
+	_r.seed = hash(title)
+	var made := Buf.new()
+	made.d.resize(int(seconds * RATE))
+	recipe.call(made)
+	var b := made.d
+	var peak := 0.001
+	for i in b.size():
+		b[i] = tanh(b[i] * 1.3)          # a little squash makes it hit harder
+		peak = maxf(peak, absf(b[i]))
+	var out := PackedByteArray()
+	out.resize(b.size() * 2)
+	var fade := int(0.01 * RATE)
+	for i in b.size():
+		var tail := minf(float(b.size() - 1 - i) / fade, 1.0)
+		out.encode_s16(i * 2, int(b[i] / peak * 0.85 * tail * 32767.0))
+	var w := AudioStreamWAV.new()
+	w.format = AudioStreamWAV.FORMAT_16_BITS
+	w.mix_rate = RATE
+	w.data = out
+	w.save_to_wav("res://audio/%s.wav" % title)
+	print("%-10s %.2f s" % [title, seconds])
+
+
+## Holds the sound while a recipe adds to it (a packed array on its own would be copied).
+class Buf:
+	var d := PackedFloat32Array()
+
+
+## A low sine that drops and dies away: the weight under an impact (decay: bigger = shorter).
+func tone(b: Buf, at: float, dur: float, f0: float, f1: float, vol: float, decay: float) -> void:
+	var phase := 0.0
+	var start := int(at * RATE)
+	for i in int(dur * RATE):
+		if start + i >= b.d.size():
+			return
+		var t := float(i) / RATE
+		phase += TAU * f0 * pow(f1 / f0, t / dur) / RATE
+		b.d[start + i] += sin(phase) * vol * exp(-decay * t) * minf(t / 0.002, 1.0)
+
+
+## Noise through a low-pass filter that slides from f0 to f1. cut: also remove everything below this.
+func noise(b: Buf, at: float, dur: float, f0: float, f1: float, vol: float, decay: float, cut := 0.0) -> void:
+	var a := 0.0
+	var c := 0.0
+	var low := 0.0
+	var kc := 1.0 - exp(-TAU * cut / RATE)
+	var start := int(at * RATE)
+	for i in int(dur * RATE):
+		if start + i >= b.d.size():
+			return
+		var t := float(i) / RATE
+		var k := 1.0 - exp(-TAU * f0 * pow(f1 / f0, t / dur) / RATE)
+		a += (_r.randf_range(-1, 1) - a) * k
+		c += (a - c) * k
+		low += (c - low) * kc
+		b.d[start + i] += (c - low) * 2.2 * vol * exp(-decay * t) * minf(t / 0.001, 1.0)
+
+
+## Noise squeezed round one pitch (sharp: bigger = more of a ring): grit, scrapes, a gun's bark.
+func band(b: Buf, at: float, dur: float, f: float, sharp: float, vol: float, decay: float) -> void:
+	var lo := 0.0
+	var mid := 0.0
+	var k := 2.0 * sin(PI * f / RATE)
+	var start := int(at * RATE)
+	for i in int(dur * RATE):
+		if start + i >= b.d.size():
+			return
+		var t := float(i) / RATE
+		lo += k * mid
+		mid += k * (_r.randf_range(-1, 1) - lo - mid / sharp)
+		b.d[start + i] += mid * vol * exp(-decay * t) * minf(t / 0.001, 1.0)
+
+
+## Struck metal: many notes that don't agree with each other, the high ones dying first.
+## dull: bigger = the high notes die sooner (a thick plate rather than a thin sheet).
+func metal(b: Buf, at: float, dur: float, base: float, vol: float, decay: float, parts := 9, dull := 0.35) -> void:
+	var start := int(at * RATE)
+	var ratio := 1.0
+	for p in parts:
+		var f := base * ratio
+		ratio *= _r.randf_range(1.22, 1.58)
+		if f > 15000.0:
+			break
+		var own := decay * (0.7 + dull * p)
+		var gain := vol / (1.0 + 0.45 * p)
+		var phase := _r.randf() * TAU
+		var step := TAU * f / RATE
+		for i in int(dur * RATE):
+			if start + i >= b.d.size():
+				break
+			var t := float(i) / RATE
+			b.d[start + i] += sin(phase + step * i) * gain * exp(-own * t) * minf(t / 0.0008, 1.0)
+
+
+## Bits of rubble pattering down after a crash.
+func rubble(b: Buf, at: float, count: int, vol: float) -> void:
+	for i in count:
+		var t := at + i * 0.06 + _r.randf() * 0.04
+		noise(b, t, 0.05, 2200, 800, vol * (1.0 - float(i) / (count + 1)), 50.0)
+
+
+## A big air horn: two slightly different notes, rich and rough, that swell in and stop.
+func horn(b: Buf, at: float, dur: float, f: float, vol: float) -> void:
+	var start := int(at * RATE)
+	for voice in [0.994, 1.006]:
+		for n in range(1, 15):
+			var fn: float = f * voice * n
+			var gain := vol * 0.5 / n / (1.0 + pow(fn / 1100.0, 2.0))
+			var phase := _r.randf() * TAU
+			for i in int(dur * RATE):
+				if start + i >= b.d.size():
+					break
+				var t := float(i) / RATE
+				var env := minf(t / 0.04, 1.0) * minf((dur - t) / 0.12, 1.0)
+				b.d[start + i] += sin(phase + TAU * fn * t) * gain * env
+	noise(b, at, dur, 1800, 1200, vol * 0.08, 1.0, 400.0)
