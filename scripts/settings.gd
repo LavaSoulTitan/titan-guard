@@ -7,15 +7,21 @@ const VOLUMES := [["LOUD", 1.0], ["MEDIUM", 0.5], ["QUIET", 0.2], ["OFF", 0.0]]
 static var path := "user://settings.cfg"
 static var invert_y := [true, true]     # per player: pushing the stick up looks down
 static var volume := 0                  # a row of VOLUMES
+static var opponents := 1               # computer mechs in a 1 player match (1 to 3)
+static var skill := 0                   # a row of Tuning.SKILLS
 
 
 static func read() -> void:
 	invert_y = [true, true]
 	volume = 0
+	opponents = 1
+	skill = 0
 	var f := ConfigFile.new()
 	if f.load(path) != OK:
 		return
 	volume = clampi(int(f.get_value("sound", "volume", 0)), 0, VOLUMES.size() - 1)
+	opponents = clampi(int(f.get_value("computer", "opponents", 1)), 1, 3)
+	skill = clampi(int(f.get_value("computer", "skill", 0)), 0, Tuning.SKILLS.size() - 1)
 	for i in 2:
 		invert_y[i] = bool(f.get_value("aim", "invert_y_p%d" % (i + 1), true))
 
@@ -25,4 +31,6 @@ static func write() -> void:
 	for i in 2:
 		f.set_value("aim", "invert_y_p%d" % (i + 1), invert_y[i])
 	f.set_value("sound", "volume", volume)
+	f.set_value("computer", "opponents", opponents)
+	f.set_value("computer", "skill", skill)
 	f.save(path)

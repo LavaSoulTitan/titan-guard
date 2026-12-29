@@ -10,11 +10,11 @@ and is only a reference for mechs, weapons and rules.
 - Godot 4 (standard build, GDScript, Forward+), Windows PC first, offline.
 - Two players on one PC, split screen SIDE BY SIDE (concept A).
 - One player, full screen, camera further back with the whole mech in view (concept C), against
-  computer opponents. Those are not built yet: 1 PLAYER PRACTICE has targets that don't shoot.
+  computer opponents (1 PLAYER, built 2026-12-28, not playtested). PRACTICE has targets that don't shoot.
 - First playtest (2026-12-28): turning, aiming and camera distance feel right, leave them. Aim is inverted up/down by
   default. Jumps must feel like massive metal: explosive take-off, hard landing, never floaty (they do now: leave them).
 - Sound brief from the parent: NOT arcade-like. Sounds convey feel, energy and impact: thumps, struck metal, air and grit.
-  No beeps, zaps or jingles. After listening (2026-12-28): good overall; metal rings must be deep and short, never tinny.
+  No beeps, zaps or jingles. After listening (2026-12-28): good overall; metal rings must be deep and short, never tinny (hit ring and footsteps were redone for this).
 - Open: the licence and the final name.
 
 ## Lessons kept from Mech Brawler
@@ -33,6 +33,16 @@ and is only a reference for mechs, weapons and rules.
 - mech.gd: walking, jumping, aiming, gun heat, health, and the plain-shapes look. `camera_transform()` is
   the one source of truth for the camera, so the crosshair and the shots always agree.
 - settings.gd: remembered choices (inverted aim per player, default on; sound volume) in user://settings.cfg; tests use another file.
+- brain.gd: plays one mech for the computer. It only presses a player's buttons and turns no faster than a stick; its
+  skill is one row of Tuning.SKILLS. Each is dealt a different tactic at random every round and changes it now and then
+  (Tuning.TACTICS, Brain.deal; the parent asked for this after they all swarmed together), and they steer apart (AI_APART),
+  side-step until they are spread round the player (AI_SPREAD) and come round different sides of the arena (Brain.lane).
+  All its dice are Brain.rng: tests seed it, so a fight is the same every run. Never use the shared randf() for game
+  rules: the sound uses it too, and how often depends on the real clock.
+  Opponents take turns to shoot (Brain.share_turns). arena.gd has the walking grid
+  (`grid`, `path()`, `hide_spots`) it uses to get round cover. A computer mech looks along its gun (Tuning.CAM_GUN).
+  Mechs have a `team`; shots from the same team do nothing. The computer's mechs are plain stand-ins with the designer's
+  mech names (main.RIVALS).
 - dust.gd: dust thrown out by take-offs and landings.
 - sound.gd: plays audio/*.wav, quieter the further it is from the nearest player; LEVELS sets the mix. The files are made by
   tools/make_audio.gd (run it, then `--import`); never edit them by hand.
@@ -47,6 +57,8 @@ and is only a reference for mechs, weapons and rules.
 `godot --headless --path . --fixed-fps 60 --quit-after 30000 -s tests/run_tests.gd`
 
 ## Next
-1. The parent and the designer playtest the cameras and controls; tune the numbers.
-2. Computer opponents for one player.
+1. The parent and the designer playtest 1 PLAYER; tune Tuning.SKILLS, AI_HEALTH and the rest (all guesses).
+2. For the parent to check when playing: leading a moving mech. A shot aimed beside a mech now crosses the crosshair at
+   that mech's distance (Tuning.MEET_CONE, mech._aim); before, it crossed far behind and passed up to a metre to one side.
+   The coordinator asked for this, not the parent.
 3. The Rustback model with a walk animation, then more mechs, weapons and arenas one at a time.

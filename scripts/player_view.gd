@@ -68,9 +68,9 @@ func _draw_hud() -> void:
 		if not f.alive or camera.is_position_behind(top) or not _sees(f):
 			continue
 		var p := camera.unproject_position(top) / k
-		_hud.draw_rect(Rect2(p.x - 62, p.y - 32, 124, 32), Color(0.05, 0.07, 0.12, 0.7))
-		_hud.draw_string(font, p + Vector2(-56, -13), f.name, HORIZONTAL_ALIGNMENT_LEFT, 112, 16)
-		_bar(Rect2(p.x - 56, p.y - 9, 112, 5), f.health / Tuning.HEALTH, f.colour)
+		_hud.draw_rect(Rect2(p.x - 80, p.y - 32, 160, 32), Color(0.05, 0.07, 0.12, 0.7))
+		_hud.draw_string(font, p + Vector2(-74, -13), f.name, HORIZONTAL_ALIGNMENT_CENTER, 148, 16)
+		_bar(Rect2(p.x - 74, p.y - 9, 148, 5), f.health / f.max_health, f.colour)
 
 	# crosshair: red on a mech; the hit mark shows a shot landed
 	var c := Color("ff5a4a") if mech.on_target else Color.WHITE
@@ -94,7 +94,7 @@ func _draw_hud() -> void:
 	_hud.draw_rect(Rect2(24, 972, 380, 84), Color(0.05, 0.07, 0.12, 0.75))
 	_hud.draw_string(font, Vector2(40, 1008), mech.name, HORIZONTAL_ALIGNMENT_LEFT, 250, 26, mech.colour)
 	_hud.draw_string(font, Vector2(288, 1008), str(int(ceilf(mech.health))), HORIZONTAL_ALIGNMENT_RIGHT, 100, 26)
-	_bar(Rect2(40, 1022, 348, 20), mech.health / Tuning.HEALTH, mech.colour)
+	_bar(Rect2(40, 1022, 348, 20), mech.health / mech.max_health, mech.colour)
 	# gun heat, bottom right
 	var hot := mech.overheat_left > 0.0
 	_hud.draw_rect(Rect2(w - 264, 984, 240, 72), Color(0.05, 0.07, 0.12, 0.75))
@@ -102,6 +102,10 @@ func _draw_hud() -> void:
 	_bar(Rect2(w - 248, 1026, 208, 14), mech.heat / 100.0, Color("ff5a4a") if hot else Color("ff9a3d"))
 	# a soft edge when hit; it fades slowly, so a burst of hits glows instead of flashing
 	if mech.hit_flash > 0.0:
+		# and a curve round the crosshair on the side the shot came from (top = from in front)
+		var from := camera.global_transform.basis.inverse() * (mech.hit_from - mech.global_position)
+		var a := atan2(from.x, -from.z) - PI / 2.0
+		_hud.draw_arc(mid, 150.0, a - 0.4, a + 0.4, 24, Color(1, 0.5, 0.35, 0.8 * mech.hit_flash / Tuning.HIT_GLOW), 12.0, true)
 		_hud.draw_rect(Rect2(7, 7, w - 14, 1066), Color(1, 0.5, 0.35, 0.45 * mech.hit_flash / Tuning.HIT_GLOW), false, 14.0)
 
 
