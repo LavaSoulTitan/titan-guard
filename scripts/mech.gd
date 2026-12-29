@@ -10,7 +10,8 @@ signal stomped(at: Vector3, strength: float)     # took off or landed
 signal made_sound(what: String, at: Vector3, strength: float)
 signal knocked_out(mech: Mech, by: Mech)
 
-const CHEST := Vector3(0, 3.1, 0)
+const CHEST := Vector3(0, 3.1, 0)                # standing; chest() is where it is right now
+const TALL := 5.0                                # the shape that shots hit
 const GUN_PIVOT := Tuning.GUN_PIVOT              # on the right shoulder
 const BARREL := 1.9                              # from the pivot to the end of the barrel
 
@@ -35,11 +36,14 @@ var overheat_left := 0.0
 var boost := 100.0                 # energy for sprinting and dodging
 var tired := false                 # it ran empty: no sprinting until it has filled a bit
 var sprinting := false
+var ducking := false               # crouched
 var dodging := false               # in the air on a dodge
 var power := 1.0                   # how hard its shots hit, as a part of the usual damage
 var _boost_wait := 0.0
 var _dodge_wait := 0.0
 var _brake := 0.0                  # seconds of hard braking left after a dodge
+var _shape := CapsuleShape3D.new()
+var _shape_at := CollisionShape3D.new()
 var _run := 0.0                    # 0 walking, 1 sprinting: how the legs move
 var _gap := 0.0
 var _cool_wait := 0.0
@@ -54,6 +58,7 @@ var hit_mark := 0.0                # this mech's shot just hit
 var _wind_up := 0.0                # legs bending before a jump
 var _landed := 0.0                 # how hard the last landing was (0 to 1), fading out
 var _crouch := 0.0                 # how much shorter the legs are (0 to 1)
+var _ducked := 0.0                 # 0 standing, 1 crouched
 var _cam_y := 0.0                  # the height the camera follows
 
 var model := MechModel.new()
@@ -66,12 +71,11 @@ var _floor_y := 0.0                # the height of the floor it last stood on
 func _ready() -> void:
 	collision_layer = Arena.MECH_LAYER
 	collision_mask = Arena.WORLD_LAYER | Arena.MECH_LAYER | Arena.FENCE_LAYER
-	var shape := CollisionShape3D.new()
-	shape.shape = CapsuleShape3D.new()
-	shape.shape.radius = 1.3
-	shape.shape.height = 5.0
-	shape.position.y = 2.5
-	add_child(shape)
+	_shape.radius = 1.3
+	_shape.height = TALL
+	_shape_at.shape = _shape
+	_shape_at.position.y = TALL / 2.0
+	add_child(_shape_at)
 	model.setup(paint)
 	add_child(model)
 
@@ -87,6 +91,9 @@ func reset(at: Vector3, look_at_point: Vector3) -> void:
 	boost = 100.0
 	tired = false
 	sprinting = false
+	ducking = false
+	_shape.height = TALL
+	_shape_at.position.y = TALL / 2.0
 	dodging = false
 	_boost_wait = 0.0
 	_dodge_wait = 0.0
@@ -99,6 +106,8 @@ func reset(at: Vector3, look_at_point: Vector3) -> void:
 	_wind_up = 0.0
 	_landed = 0.0
 	_crouch = 0.0
+	_ducked = 0.0
+	model.reset()
 	_cam_y = at.y
 	look_towards(look_at_point)
 	_legs = deg_to_rad(yaw)
@@ -132,7 +141,7 @@ func angles_to(spot: Vector3) -> Vector2:
 ## the crosshair and the shots always agree.
 func camera_transform() -> Transform3D:
 	var b := Basis.from_euler(Vector3(deg_to_rad(pitch), deg_to_rad(yaw), 0))
-	var dip := Tuning.CAM_DIP * _landed * _landed
+	var dip := Tuning.CAM_DIP * _landed * _landed + Tuning.DUCK_CAM * smoothstep(0.0, 1.0, _low())
 	var at: Vector3 = Vector3(global_position.x, _cam_y + Tuning.CAM_PIVOT - dip, global_position.z) + b * cam.offset
 	at.y = maxf(at.y, 0.6)
 	return Transform3D(b, at)
@@ -156,8 +165,9 @@ func _physics_process(delta: float) -> void:
 	var free := alive and can_act
 	var want := Vector3.ZERO
 	_use_boost(delta, free)
+	_duck(free)
 	if free:
-		want = Basis(Vector3.UP, deg_to_rad(yaw)) * Vector3(input.move.x, 0, -input.move.y) * (Tuning.SPRINT_SPEED if sprinting else Tuning.WALK_SPEED) * lerpf(1.0, Tuning.LAND_SLOW, _landed)
+		want = Basis(Vector3.UP, deg_to_rad(yaw)) * Vector3(input.move.x, 0, -input.move.y) * _top_speed() * lerpf(1.0, Tuning.LAND_SLOW, _landed)
 	var grip := Tuning.ACCEL * delta * (1.0 if is_on_floor() else Tuning.AIR_CONTROL)
 	if dodging:
 		grip = 0.0                 # a dodge can't be steered
@@ -202,6 +212,33 @@ func _use_boost(delta: float, free: bool) -> void:
 			tired = false
 
 
+## Crouch or stand up. Anything that needs straight legs stands it up as well.
+func _duck(free: bool) -> void:
+	if free and input.duck and is_on_floor() and not dodging:
+		ducking = not ducking
+	if not free or input.jump or sprinting or dodging:
+		ducking = false
+	# what can be hit gets shorter with the mech (only while it is ducking: a landing doesn't count)
+	_shape.height = TALL - Tuning.DUCK * _low()
+	_shape_at.position.y = _shape.height / 2.0
+
+
+## How far down it has crouched, 0 to 1.
+func _low() -> float:
+	return clampf(_ducked, 0.0, 1.0)
+
+
+func _top_speed() -> float:
+	if sprinting:
+		return Tuning.SPRINT_SPEED
+	return lerpf(Tuning.WALK_SPEED, Tuning.DUCK_SPEED, _low())
+
+
+## The middle of its body, where others aim.
+func chest() -> Vector3:
+	return global_position + CHEST - Vector3(0, Tuning.DUCK * _low(), 0)
+
+
 ## A low, fast hop straight to the left or right, whichever way the stick points.
 func _dodge(free: bool) -> void:
 	if not (free and input.dodge != 0 and is_on_floor()) or dodging or _wind_up > 0.0 or _dodge_wait > 0.0 or boost < Tuning.DODGE_COST:
@@ -232,13 +269,14 @@ func _jump(delta: float, free: bool) -> void:
 	elif not is_on_floor():
 		bend = 0.1 if velocity.y < 0.0 else -0.04      # legs at full stretch on the way up
 	# down fast, up a bit slower
+	_ducked = move_toward(_ducked, 1.0 if ducking else 0.0, delta * 5.0)
 	_crouch = move_toward(_crouch, bend, delta * (6.0 if bend > _crouch else 3.5))
 
 
 # ---------- aiming and shooting ----------
 
 func gun_pivot() -> Vector3:
-	return global_position + Basis(Vector3.UP, deg_to_rad(yaw)) * GUN_PIVOT - Vector3(0, model.sink, 0)
+	return global_position + Basis(Vector3.UP, deg_to_rad(yaw)) * model.gun_at
 
 
 func muzzle() -> Vector3:
@@ -261,7 +299,7 @@ func _aim() -> void:
 		for f: Mech in foes:
 			if not f.alive:
 				continue
-			var chest := f.global_position + CHEST
+			var chest := f.chest()
 			if rad_to_deg(dir.angle_to(chest - c.origin)) < Tuning.HELP_CONE:
 				var see := ray(gun_pivot(), chest)
 				if see and see.collider == f:
@@ -277,7 +315,7 @@ func _aim() -> void:
 		var limit := c.origin.distance_to(aim_point) - 1.0
 		var nearest := deg_to_rad(Tuning.MEET_CONE)
 		for f: Mech in foes:
-			var to := f.global_position + CHEST - c.origin
+			var to := f.chest() - c.origin
 			var depth := to.dot(dir)
 			if f.alive and depth > cam.offset.z + 4.0 and depth < limit and dir.angle_to(to) < nearest:
 				nearest = dir.angle_to(to)
@@ -367,7 +405,7 @@ func _pose(delta: float) -> void:
 	model.pose(delta, {
 		"hull": hull, "legs": _legs, "phase": _stride, "speed": absf(speed) / Tuning.WALK_SPEED,
 		"turning": absf(turned) / maxf(delta, 0.001), "crouch": _crouch, "on_floor": is_on_floor(),
-		"up": velocity.y, "run": _run, "above": maxf(global_position.y - _floor_y, 0.0), "fall": _fall, "glow": 0.45 * hit_flash / Tuning.HIT_GLOW,
+		"up": velocity.y, "run": _run, "duck": _low(), "back": speed < 0.0, "above": maxf(global_position.y - _floor_y, 0.0), "fall": _fall, "glow": 0.45 * hit_flash / Tuning.HIT_GLOW,
 	})
 	if alive:
 		model.point_gun(aim_point)

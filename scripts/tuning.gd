@@ -20,6 +20,11 @@ const DODGE_COST := 40.0      # two in a row, then a rest
 const DODGE_GAP := 0.25        # seconds after landing before the next one
 const DODGE_STOP := 170.0      # how hard the feet brake at the end of a dodge
 
+# Crouching: press once to go down, again to stand up. Jumping, sprinting and dodging stand it up too.
+const DUCK := 1.1              # metres lower; behind a single container (3.7 m) only the top still shows
+const DUCK_SPEED := 4.0        # walking speed while crouched
+const DUCK_CAM := 0.6          # the camera goes down this far with it
+
 # Jumping: tons of metal, so a hard shove up, a fast drop and a heavy landing. No floating.
 const JUMP_CROUCH := 0.07      # seconds the legs bend before the push
 const JUMP_SPEED := 17.0       # gives a jump about 3.2 m high (a barrier is 2 m)
