@@ -21,6 +21,12 @@ func _initialize() -> void:
 		noise(b, 0.0, 0.5, 5000, 1200, 1.0, 9.0, 800.0)   # a blast of air
 		band(b, 0.0, 0.3, 450, 1.2, 2.4, 12.0)            # feet scraping
 		tone(b, 0.0, 0.14, 330, 130, 0.7, 20.0))
+	# a dodge: a short, hard shove and a burst of air, lighter than a jump
+	make("dodge", 0.45, func(b: Buf):
+		tone(b, 0.0, 0.18, 130, 48, 0.9, 16.0)
+		noise(b, 0.0, 0.35, 6000, 1500, 1.1, 12.0, 700.0)
+		band(b, 0.0, 0.2, 420, 1.2, 2.2, 16.0)
+		metal(b, 0.0, 0.16, 150, 0.35, 22.0, 5, 1.0))
 	# landing: a deep boom, plates clanging, rubble settling
 	make("land", 1.2, func(b: Buf):
 		tone(b, 0.0, 0.9, 80, 30, 1.2, 5.5)
@@ -51,15 +57,13 @@ func _initialize() -> void:
 			metal(b, 0.0, 0.08, 800 + v * 60, 0.15, 45.0)       # the breech
 			noise(b, 0.0, 0.22, 7000, 2500, 0.25, 14.0, 2500.0) # hot air
 			noise(b, 0.02, 0.38, 1300, 250, 0.6, 10.0))
-	# a shot landing on armour: a slam first, then a deep, short ring from a thick plate.
-	# (The parent found the first one tinny: keep the ring low and let the high notes die at once.)
+	# a shot landing on armour: the clear ring of the first version, which tells you that you hit
+	# (the parent asked for it back after playing: the deeper one was too dull), over a low slam.
 	make("hit", 0.6, func(b: Buf):
-		noise(b, 0.0, 0.03, 9000, 3500, 0.9, 80.0)
-		tone(b, 0.0, 0.22, 170, 48, 1.6, 13.0)                # the slam
-		tone(b, 0.0, 0.1, 380, 130, 0.9, 26.0)
-		noise(b, 0.0, 0.2, 1800, 300, 1.5, 16.0)              # crunch
-		metal(b, 0.0, 0.45, 118, 0.6, 9.0, 6, 1.1)            # thick plate
-		noise(b, 0.01, 0.2, 7000, 3000, 0.18, 22.0, 2500.0))  # sparks
+		noise(b, 0.0, 0.03, 10000, 4000, 1.0, 80.0)
+		metal(b, 0.0, 0.55, 330, 0.8, 8.0, 11)                # the ring
+		tone(b, 0.0, 0.16, 180, 55, 0.9, 18.0)                # the slam
+		noise(b, 0.01, 0.2, 9000, 4000, 0.22, 20.0, 3000.0))  # sparks
 	# a shot landing on cover: dull, with grit
 	make("hit_cover", 0.25, func(b: Buf):
 		noise(b, 0.0, 0.2, 2200, 400, 1.0, 22.0)

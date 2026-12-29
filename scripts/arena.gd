@@ -20,6 +20,8 @@ var grid := AStarGrid2D.new()          # where a mech can walk, for the computer
 var _lanes := {}                       # -1 and 1: the same grid, but one side of the arena costs more to cross
 var hide_spots: Array = []             # places next to cover tall enough to hide behind
 
+var posts: Array = []                  # open places all over the deck that an opponent can fight from
+
 var _solid := {}      # body -> its solid picture
 var _ghost := {}      # body -> its see-through picture
 
@@ -91,6 +93,11 @@ func _make_grid() -> void:
 					if c[1].y >= 3.5:
 						tall[id] = true
 			grid.set_point_solid(id, shut)
+	for x in range(2, grid.region.size.x - 2, 3):
+		for z in range(2, grid.region.size.y - 2, 3):
+			if not grid.is_point_solid(Vector2i(x, z)):
+				var p := grid.get_point_position(Vector2i(x, z))
+				posts.append(Vector3(p.x, 0, p.y))
 	# Two more copies for opponents told to come round the left or the right side of the arena,
 	# so a group doesn't all take the same shortest way to the player.
 	for lane in [-1, 1]:

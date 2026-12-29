@@ -6,15 +6,16 @@ extends Node
 ## turns no faster than a controller stick does, its gun heats up the same, and it gets no
 ## aim help. How good it is comes from one row of Tuning.SKILLS.
 ##
-## What it does: walk round the cover until it can see the player, then side-step at the
-## distance it likes while firing short bursts. When it is hurt or its gun is hot, the
-## better ones go behind cover for a moment.
+## Each one has a tactic (a row of Tuning.TACTICS), dealt at random every round and changed
+## now and then. Only a rusher comes straight at the player. A skirmisher side-steps at a
+## distance. The others pick a POST (see _pick_post) and fight from there: a sniper far away,
+## a flanker where the player isn't looking. Posts are kept apart, so a group surrounds the
+## player instead of moving as one swarm.
 ##
-## Each one also has a tactic (a row of Tuning.TACTICS: rush in, hang back, go round the
-## side...), dealt at random every round and changed now and then, and they keep apart
-## from each other, so a group doesn't move as one swarm.
+## The better ones go behind cover for a moment when hurt or hot. Most opponents that are badly
+## hurt, whatever their skill, sprint away and hide, then come back as a sniper.
 
-enum Mode { FIGHT, HIDE }
+enum Mode { FIGHT, HIDE, RUN }
 
 ## All the computer's dice. Its own, so a test can give it a seed and get the same fight every time
 ## (the game's shared dice are also used by the sound, which depends on the real clock).
@@ -33,7 +34,14 @@ var sees := false              # nothing between its gun and the player
 var mode := Mode.FIGHT
 var hide_at = null             # the spot it is hiding at, or null
 
+var post = null                # the place it is fighting from, or null
+var brave := false             # it fights on when badly hurt
+var ran := false               # it has already run away this round
+
 var _foe: Mech
+var _post_left := 0.0          # seconds until it finds another
+var _post_check := 0.0
+var _dodge_now := false
 var _seen_for := 0.0
 var _unseen_for := 0.0
 var _path := PackedVector3Array()
@@ -58,7 +66,13 @@ var _at_spot := 0.0
 
 
 func _ready() -> void:
-	mech.was_hit.connect(func(_m, _by, damage): _hurt += damage)
+	mech.was_hit.connect(_on_hit)
+
+
+func _on_hit(_m: Mech, _by: Mech, damage: float) -> void:
+	_hurt += damage
+	if rng.randf() < skill.dodge:
+		_dodge_now = true
 
 
 ## A fresh round.
@@ -81,6 +95,12 @@ func reset() -> void:
 	_stuck = 0.0
 	_no_spread = 0.0
 	_hurt = 0.0
+	post = null
+	_post_left = 0.0
+	_post_check = 0.0
+	_dodge_now = false
+	ran = false
+	brave = rng.randf() < Tuning.AI_BRAVE
 	_rethink = rng.randf_range(Tuning.AI_RETHINK[0], Tuning.AI_RETHINK[1])
 
 
@@ -112,6 +132,7 @@ func _think_again(delta: float) -> void:
 	var free := Tuning.TACTICS.filter(func(t): return not squad.any(func(b): return b.mech.alive and b.tactic == t))
 	if not free.is_empty():
 		tactic = free[rng.randi_range(0, free.size() - 1)]
+		post = null
 		_path_age = 99.0
 
 
@@ -131,6 +152,8 @@ func _physics_process(delta: float) -> void:
 	inp.move = Vector2.ZERO
 	inp.fire = false
 	inp.jump = false
+	inp.sprint = false
+	inp.dodge = false
 	inp.used_mouse = true          # no aim help for the computer
 	_foe = null
 	for f: Mech in mech.foes:
@@ -140,7 +163,8 @@ func _physics_process(delta: float) -> void:
 		return
 	if not my_turn:
 		waited += delta
-	_think_again(delta)
+	if mode == Mode.FIGHT:
+		_think_again(delta)
 	_look_for_foe(delta)
 	_pick_mode(delta)
 	var go := _where_to_walk(delta)
@@ -165,21 +189,33 @@ func _pick_mode(delta: float) -> void:
 		_cooling = true
 	elif mech.heat < 30.0:
 		_cooling = false
-	if mode == Mode.FIGHT:
+	if mode != Mode.RUN and not ran and not brave and mech.health < mech.max_health * Tuning.AI_LOW:
+		ran = true
+		_hide(Mode.RUN)
+	elif mode == Mode.FIGHT:
 		if skill.hides and (_cooling or _hurt >= mech.max_health * Tuning.AI_HIDE_HURT):
-			mode = Mode.HIDE
-			hide_at = null
-			_hide_check = 0.0
-			_hiding_for = 0.0
-			_at_spot = 0.0
-			_hurt = 0.0
+			_hide(Mode.HIDE)
 	else:
 		_hiding_for += delta
-		if (_at_spot >= Tuning.AI_HIDE_TIME and not _cooling) or _hiding_for > 8.0:
+		var enough := Tuning.AI_RUN_TIME if mode == Mode.RUN else Tuning.AI_HIDE_TIME
+		if (_at_spot >= enough and not _cooling) or _hiding_for > enough + 6.0:
+			if mode == Mode.RUN:
+				tactic = Tuning.TACTICS.filter(func(t): return t.name == "snipe")[0]
+				_rethink = 999.0       # it stays a sniper for the rest of the round
 			mode = Mode.FIGHT
+			post = null
 			hide_at = null
 			_hurt = 0.0
 			_path_age = 99.0
+
+
+func _hide(how: Mode) -> void:
+	mode = how
+	hide_at = null
+	_hide_check = 0.0
+	_hiding_for = 0.0
+	_at_spot = 0.0
+	_hurt = 0.0
 
 
 # ---------- walking ----------
@@ -187,7 +223,7 @@ func _pick_mode(delta: float) -> void:
 ## Which way to walk, as a direction on the floor (length 0 to 1).
 func _where_to_walk(delta: float) -> Vector3:
 	var here := mech.global_position
-	if mode == Mode.HIDE:
+	if mode != Mode.FIGHT:
 		_hide_check -= delta
 		if _hide_check <= 0.0:
 			_hide_check = 1.0
@@ -198,12 +234,19 @@ func _where_to_walk(delta: float) -> Vector3:
 			if _dist(hide_at) < 1.0:
 				_at_spot += delta
 				return Vector3.ZERO
+			_hurry(hide_at, 4.0)
 			return _follow(hide_at, delta)
-	# going round the side: walk to its own place first
-	var place = _flank_spot()
-	if place != null and _dist(place) > 5.0:
-		return _apart(_follow(place, delta))
-	if not sees and _unseen_for > 0.4:
+	# fighting from a post; anyone but a rusher also finds one when it can't see the player
+	if tactic.post or (tactic.name != "rush" and _unseen_for > 0.4):
+		_keep_post(delta)
+		if post != null:
+			if _dist(post) > 3.5:
+				_hurry(post, 14.0)
+				return _apart(_follow(post, delta))
+			if tactic.post:
+				return _sway(delta)
+	# still a long way off (it may see the player over cover that it can't walk through)
+	if _dist(_foe.global_position) > tactic.range + 8.0 or (not sees and _unseen_for > 0.4):
 		return _apart(_follow(_foe.global_position, delta))
 	# side-step round the player at the distance it likes
 	var to := _flat(_foe.global_position - here)
@@ -243,28 +286,65 @@ func _crowded_side(ahead: Vector3, right: Vector3) -> float:
 	return out
 
 
-## Where a flanking opponent wants to stand: its tactic's distance from the player, a
-## quarter turn round from where the other opponents are. Null for the other tactics.
-## (An opponent on its own has nobody to turn from, so it circles the player.)
-func _flank_spot():
-	if tactic.flank == 0.0:
-		return null
-	var mid := _foe.global_position
-	var others := Vector3.ZERO
-	for b: Brain in squad:
-		if b != self and b.mech.alive:
-			others += _flat(b.mech.global_position - mid).normalized()
-	var turn: float = tactic.flank
-	if others.length() < 0.01:
-		others = _flat(mech.global_position - mid)
-		turn *= 0.45           # a gentle circle, staying at its distance
-	var spot: Vector3 = mid + others.normalized().rotated(Vector3.UP, deg_to_rad(turn)) * tactic.range
-	spot.x = clampf(spot.x, -Arena.HALF.x + 4.0, Arena.HALF.x - 4.0)
-	spot.z = clampf(spot.z, -Arena.HALF.y + 4.0, Arena.HALF.y - 4.0)
-	# the player is by a wall and that place is outside it: just fight from here
-	if spot.distance_to(mid) < tactic.range * 0.6:
-		return null
-	return spot
+## Find a new post when it has none, has been there a while, can't see the player from it, or
+## the player has come much nearer or gone much further than it likes.
+func _keep_post(delta: float) -> void:
+	_post_left -= delta
+	_post_check -= delta
+	if _post_check > 0.0:
+		return
+	_post_check = 0.7
+	if post != null and _post_left > 0.0:
+		var far := _flat(post - _foe.global_position).length()
+		if absf(far - tactic.range) < Tuning.AI_POST_BAND and sees_from(post):
+			return
+	post = _pick_post()
+	_post_left = rng.randf_range(Tuning.AI_POST_TIME[0], Tuning.AI_POST_TIME[1])
+
+
+## The best place to fight from: it can see the player, it is about as far away as its tactic
+## likes, it isn't in the same direction as another opponent, and it isn't a long walk.
+func _pick_post():
+	var best = null
+	var best_score := INF
+	var mid := _flat(_foe.global_position)
+	var looking := Basis(Vector3.UP, deg_to_rad(_foe.yaw)) * Vector3.FORWARD
+	for spot: Vector3 in arena.posts:
+		var out := _flat(spot - mid)
+		var far := out.length()
+		if far < 9.0:
+			continue
+		var score := absf(far - tactic.range) * 1.5 + _dist(spot) * 0.35 + rng.randf() * 6.0
+		score += looking.dot(out / far) * tactic.behind
+		for b: Brain in squad:
+			if b == self or not b.mech.alive:
+				continue
+			var theirs: Vector3 = b.post if b.post != null else b.mech.global_position
+			var apart := rad_to_deg(out.angle_to(_flat(theirs - mid)))
+			score += maxf(70.0 - apart, 0.0) * 0.35
+			score += maxf(16.0 - _flat(theirs - spot).length(), 0.0)
+		if score < best_score and sees_from(spot):
+			best = spot
+			best_score = score
+	return best
+
+
+## At its post it side-steps to and fro, and never strays far.
+func _sway(delta: float) -> Vector3:
+	var ahead := _flat(_foe.global_position - mech.global_position).normalized()
+	var right := Vector3(-ahead.z, 0, ahead.x)
+	_side_left -= delta
+	if _side_left <= 0.0:
+		_side = -_side
+		_side_left = rng.randf_range(tactic.swap[0], tactic.swap[1])
+	if _dist(post) > 2.2:
+		_side = 1.0 if right.dot(_flat(post - mech.global_position)) > 0.0 else -1.0
+	return _apart(right * _side * tactic.step)
+
+
+## Sprint if there is a long way to go.
+func _hurry(to: Vector3, further_than: float) -> void:
+	mech.input.sprint = _dist(to) > further_than
 
 
 ## Steer away from opponents that are too close, so they spread out.
@@ -295,6 +375,11 @@ func _follow(to: Vector3, delta: float) -> Vector3:
 func _walk(delta: float, go: Vector3) -> void:
 	var local := Basis(Vector3.UP, deg_to_rad(mech.yaw)).inverse() * go
 	mech.input.move = Vector2(local.x, -local.z) * skill.speed
+	if _dodge_now:
+		_dodge_now = false
+		if mode == Mode.FIGHT:
+			mech.input.move = Vector2(_side, 0)
+			mech.input.dodge = true
 	# walking into something: hop, and try the other way
 	if go.length() > 0.5 and _flat(mech.velocity).length() < 1.5 and mech.is_on_floor():
 		_stuck += delta
@@ -315,12 +400,20 @@ func hidden_at(spot: Vector3) -> bool:
 	return not mech.get_world_3d().direct_space_state.intersect_ray(q).is_empty()
 
 
-## The nearest spot behind cover that isn't right next to the player.
+## True if it could shoot at the player from a spot.
+func sees_from(spot: Vector3) -> bool:
+	var q := PhysicsRayQueryParameters3D.create(spot + Vector3(0, Mech.GUN_PIVOT.y, 0), _foe.global_position + Mech.CHEST, Arena.WORLD_LAYER)
+	return mech.get_world_3d().direct_space_state.intersect_ray(q).is_empty()
+
+
+## The nearest spot behind cover that isn't right next to the player. Running away, further off is better.
 func _pick_hide():
 	var best = null
 	var best_d := INF
 	for spot: Vector3 in arena.hide_spots:
 		var d := _dist(spot)
+		if mode == Mode.RUN:
+			d -= spot.distance_to(_foe.global_position) * 0.8
 		if d < best_d and spot.distance_to(_foe.global_position) > 10.0 and hidden_at(spot):
 			best = spot
 			best_d = d

@@ -125,6 +125,7 @@ func _add_mech(title: String, pid: int, colour: Color, paint: Color) -> Mech:
 func _add_rival(i: int) -> void:
 	var m := _add_mech(RIVALS[i][0], 1, RIVALS[i][1], RIVALS[i][2])
 	m.max_health = Tuning.AI_HEALTH[Settings.opponents - 1]
+	m.power = Tuning.AI_POWER[Settings.opponents - 1]
 	m.cam = Tuning.CAM_GUN
 	m.foes = [mechs[0]]
 	m.input.scripted = true
@@ -496,8 +497,8 @@ func _build_ui() -> void:
 	_buttons.add_theme_constant_override("separation", 14)
 	col.add_child(_buttons)
 	_note = _label(col, 22)
-	_label(col, 22).text = "Left stick: move     Right stick: aim     RT: fire     A: jump     START: pause\n" \
-		+ "WASD: move     Mouse: aim     Left button: fire     Space: jump     Esc: pause     F11: full screen"
+	_label(col, 22).text = "Left stick: move     Right stick: aim     RT: fire     A: jump     LT: sprint     B: dodge     START: pause\n" \
+		+ "WASD: move     Mouse: aim     Left button: fire     Space: jump     Shift: sprint     Right button: dodge     Esc: pause     F11: full screen"
 	_split.resized.connect(_layout)
 	_layout()
 
