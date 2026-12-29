@@ -34,7 +34,9 @@ and is only a reference for mechs, weapons and rules.
   the one source of truth for the camera, so the crosshair and the shots always agree.
 - settings.gd: remembered choices (inverted aim per player, default on; sound volume) in user://settings.cfg; tests use another file.
 - brain.gd: plays one mech for the computer. It only presses a player's buttons and turns no faster than a stick; its
-  skill is one row of Tuning.SKILLS. Opponents take turns to shoot (Brain.share_turns). arena.gd has the walking grid
+  skill is one row of Tuning.SKILLS. Each is dealt a different tactic at random every round and changes it now and then
+  (Tuning.TACTICS, Brain.deal; the parent asked for this after they all swarmed together), and they steer apart (AI_APART).
+  Opponents take turns to shoot (Brain.share_turns). arena.gd has the walking grid
   (`grid`, `path()`, `hide_spots`) it uses to get round cover. A computer mech looks along its gun (Tuning.CAM_GUN).
   Mechs have a `team`; shots from the same team do nothing. The computer's mechs are plain stand-ins with the designer's
   mech names (main.RIVALS).

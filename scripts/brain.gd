@@ -9,13 +9,19 @@ extends Node
 ## What it does: walk round the cover until it can see the player, then side-step at the
 ## distance it likes while firing short bursts. When it is hurt or its gun is hot, the
 ## better ones go behind cover for a moment.
+##
+## Each one also has a tactic (a row of Tuning.TACTICS: rush in, hang back, go round the
+## side...), dealt at random every round and changed now and then, and they keep apart
+## from each other, so a group doesn't move as one swarm.
 
 enum Mode { FIGHT, HIDE }
 
 var mech: Mech
 var arena: Arena
 var skill: Dictionary = Tuning.SKILLS[0]
-var slot := 0                  # 0, 1 or 2: each opponent stands at its own distance
+var tactic: Dictionary = Tuning.TACTICS[0]
+var squad: Array = []          # every computer mech's Brain, this one included
+var slot := 0                  # 0, 1 or 2
 var my_turn := true            # opponents take turns to shoot (see share_turns)
 var waited := 0.0              # seconds since its last turn
 var sees := false              # nothing between its gun and the player
@@ -27,6 +33,8 @@ var _seen_for := 0.0
 var _unseen_for := 0.0
 var _path := PackedVector3Array()
 var _path_age := 99.0
+var _path_to := Vector3.ZERO
+var _rethink := 0.0            # seconds until it changes tactic
 var _side := 1.0               # which way it side-steps
 var _side_left := 0.0
 var _burst := 0.0              # seconds of firing left
@@ -66,6 +74,27 @@ func reset() -> void:
 	_miss = Vector2.ZERO
 	_stuck = 0.0
 	_hurt = 0.0
+	_rethink = randf_range(Tuning.AI_RETHINK[0], Tuning.AI_RETHINK[1])
+
+
+## Give every opponent a different tactic, at random.
+static func deal(brains: Array) -> void:
+	var pool := Tuning.TACTICS.duplicate()
+	pool.shuffle()
+	for i in brains.size():
+		brains[i].tactic = pool[i % pool.size()]
+
+
+## Now and then it changes to a tactic none of the others is using.
+func _think_again(delta: float) -> void:
+	_rethink -= delta
+	if _rethink > 0.0:
+		return
+	_rethink = randf_range(Tuning.AI_RETHINK[0], Tuning.AI_RETHINK[1])
+	var free := Tuning.TACTICS.filter(func(t): return not squad.any(func(b): return b.mech.alive and b.tactic == t))
+	if not free.is_empty():
+		tactic = free.pick_random()
+		_path_age = 99.0
 
 
 ## Only `count` of the opponents fire at once. Those that can see the player go first, then
@@ -93,6 +122,7 @@ func _physics_process(delta: float) -> void:
 		return
 	if not my_turn:
 		waited += delta
+	_think_again(delta)
 	_look_for_foe(delta)
 	_pick_mode(delta)
 	var go := _where_to_walk(delta)
@@ -151,8 +181,12 @@ func _where_to_walk(delta: float) -> Vector3:
 				_at_spot += delta
 				return Vector3.ZERO
 			return _follow(hide_at, delta)
+	# going round the side: walk to its own place first
+	var place = _flank_spot()
+	if place != null and _dist(place) > 5.0:
+		return _apart(_follow(place, delta))
 	if not sees and _unseen_for > 0.4:
-		return _follow(_foe.global_position, delta)
+		return _apart(_follow(_foe.global_position, delta))
 	# side-step round the player at the distance it likes
 	var to := _flat(_foe.global_position - here)
 	var far := to.length()
@@ -161,18 +195,54 @@ func _where_to_walk(delta: float) -> Vector3:
 	_side_left -= delta
 	if _side_left <= 0.0:
 		_side = -_side
-		_side_left = randf_range(1.0, 2.8)
-	var push := clampf((far - Tuning.AI_RANGE - slot * Tuning.AI_RANGE_STEP) / 6.0, -1.0, 1.0)
-	return (right * _side + ahead * push).limit_length(1.0)
+		_side_left = randf_range(tactic.swap[0], tactic.swap[1])
+	var push := clampf((far - tactic.range) / 6.0, -1.0, 1.0)
+	return _apart(right * _side * tactic.step + ahead * push)
+
+
+## Where a flanking opponent wants to stand: its tactic's distance from the player, a
+## quarter turn round from where the other opponents are. Null for the other tactics.
+## (An opponent on its own has nobody to turn from, so it circles the player.)
+func _flank_spot():
+	if tactic.flank == 0.0:
+		return null
+	var mid := _foe.global_position
+	var others := Vector3.ZERO
+	for b: Brain in squad:
+		if b != self and b.mech.alive:
+			others += _flat(b.mech.global_position - mid).normalized()
+	var turn: float = tactic.flank
+	if others.length() < 0.01:
+		others = _flat(mech.global_position - mid)
+		turn *= 0.45           # a gentle circle, staying at its distance
+	var spot: Vector3 = mid + others.normalized().rotated(Vector3.UP, deg_to_rad(turn)) * tactic.range
+	spot.x = clampf(spot.x, -Arena.HALF.x + 4.0, Arena.HALF.x - 4.0)
+	spot.z = clampf(spot.z, -Arena.HALF.y + 4.0, Arena.HALF.y - 4.0)
+	# the player is by a wall and that place is outside it: just fight from here
+	if spot.distance_to(mid) < tactic.range * 0.6:
+		return null
+	return spot
+
+
+## Steer away from opponents that are too close, so they spread out.
+func _apart(go: Vector3) -> Vector3:
+	for b: Brain in squad:
+		if b == self or not b.mech.alive:
+			continue
+		var away := _flat(mech.global_position - b.mech.global_position)
+		if away.length() < Tuning.AI_APART:
+			go += away.normalized() * (1.0 - away.length() / Tuning.AI_APART) * 1.5
+	return go.limit_length(1.0)
 
 
 ## The next step of the way to a spot, round the cover.
 func _follow(to: Vector3, delta: float) -> Vector3:
 	var here := mech.global_position
 	_path_age += delta
-	if _path_age > 0.6:
+	if _path_age > 0.6 or _path_to.distance_to(to) > 6.0:
 		_path = arena.path(here, to)
 		_path_age = 0.0
+		_path_to = to
 	while _path.size() > 1 and _dist(_path[0]) < 1.6:
 		_path.remove_at(0)
 	var next: Vector3 = to if _path.is_empty() else _path[0]

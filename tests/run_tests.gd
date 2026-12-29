@@ -317,6 +317,7 @@ func _run() -> void:
 	for level in [0, 2]:
 		Settings.skill = level
 		await begin(main.Mode.COMPUTER)
+		main.brains[0].tactic = Tuning.TACTICS[0]                        # the same tactic for both
 		place(main.mechs[0], Vector3(6, 0, 34), Vector3(6, 3, 0))        # open floor, clear of the walls
 		place(main.mechs[1], Vector3(24, 0, 14), Vector3(6, 3, 34))
 		for i in 960:
@@ -324,6 +325,41 @@ func _run() -> void:
 			await physics_frame
 		hurt.append(main.mechs[0].max_health - main.mechs[0].health)
 	check(hurt[0] < hurt[1], "EASY hurts a side-stepping player less than HARD (%d and %d damage in 8 s)" % hurt)
+	# tactics: dealt at random, all different, and the group spreads out
+	Settings.opponents = 3
+	Settings.skill = 0
+	main.start(main.Mode.COMPUTER)
+	me = main.mechs[0]
+	me.input.scripted = true
+	var names := func() -> Array:
+		return main.brains.map(func(b): return b.tactic.name)
+	var dealt: Array = names.call()
+	check(dealt[0] != dealt[1] and dealt[1] != dealt[2] and dealt[0] != dealt[2], "three opponents get three different tactics (%s)" % ", ".join(dealt))
+	var deals := {}
+	for i in 8:
+		Brain.deal(main.brains)
+		deals[", ".join(names.call())] = true
+	check(deals.size() > 1, "and not the same ones every round (%d different deals in 8)" % deals.size())
+	await secs(Tuning.COUNTDOWN + 9.0)
+	var gap := 0.0
+	var round_ := 0.0
+	for i in 360:
+		await physics_frame
+		var nearest := 99.0
+		var widest := 0.0
+		for x: Mech in main.mechs.slice(1):
+			for y: Mech in main.mechs.slice(1):
+				if x != y:
+					nearest = minf(nearest, x.position.distance_to(y.position))
+					widest = maxf(widest, rad_to_deg((x.position - me.position).angle_to(y.position - me.position)))
+		gap += nearest / 360.0
+		round_ += widest / 360.0
+	check(gap > 6.0 and round_ > 40.0, "they spread out round the player instead of bunching (nearest two %.0f m apart, %d degrees round the player)" % [gap, round_])
+	var mind: Brain = main.brains[0]
+	var had: String = mind.tactic.name
+	mind._rethink = 0.01
+	await secs(0.1)
+	check(mind.tactic.name != had and names.call().count(mind.tactic.name) == 1, "now and then one changes to a tactic the others aren't using (%s to %s)" % [had, mind.tactic.name])
 	# three opponents: less health each, they take turns to shoot, and can't hurt each other
 	Settings.opponents = 3
 	Settings.skill = 0

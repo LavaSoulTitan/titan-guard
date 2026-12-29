@@ -37,6 +37,9 @@ An orange X shows where cover will stop your shot before it reaches the crosshai
 - **COMPUTER SKILL: EASY, NORMAL or HARD.** Better ones aim ahead of you, react faster and hide
   behind cover when hurt. On EASY and NORMAL only one of them fires at a time.
 
+Each opponent is dealt a different tactic at random every round (rush in, hang back, go round the
+side, or skirmish), changes it now and then, and keeps apart from the others.
+
 A curve round the crosshair shows which side a shot that hit you came from (top = in front).
 
 **PRACTICE** has three targets that don't shoot back.

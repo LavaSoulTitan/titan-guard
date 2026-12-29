@@ -125,6 +125,7 @@ func _add_rival(i: int) -> void:
 	b.arena = arena
 	b.skill = Tuning.SKILLS[Settings.skill]
 	b.slot = i
+	b.squad = brains
 	m.add_child(b)
 	brains.append(b)
 
@@ -137,6 +138,7 @@ func _start_round() -> void:
 			_reset_target(i + 1)
 	elif mode == Mode.COMPUTER:
 		mechs[0].reset(Arena.SPAWNS[0], Arena.SPAWNS[1] + Mech.CHEST)
+		Brain.deal(brains)
 		for i in brains.size():
 			var at: Vector3 = Arena.SPAWNS[1] + Vector3((i - (brains.size() - 1) / 2.0) * 4.0, 0, 0)
 			mechs[i + 1].reset(at, Arena.SPAWNS[0] + Mech.CHEST)

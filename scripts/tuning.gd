@@ -74,8 +74,19 @@ const SKILLS := [
 		"heat_stop": 80.0, "hides": true, "speed": 1.0, "shooters": 2},
 ]
 const AI_HEALTH := [200.0, 130.0, 100.0]   # each opponent's health when there are 1, 2 or 3 of them
-const AI_RANGE := 18.0         # how far from the player it likes to fight
-const AI_RANGE_STEP := 6.0     # the second and third opponents stand this much further back
+# Tactics: each opponent is dealt a different one at random every round, and changes to
+# another now and then, so they don't all do the same thing.
+#   range: how far from the player it likes to fight      flank: degrees round the player from the other opponents
+#   step: how fast it side-steps (part of its speed)       swap: seconds before it side-steps the other way (shortest, longest)
+const TACTICS := [
+	{"name": "skirmish", "range": 18.0, "flank": 0.0, "step": 1.0, "swap": [1.0, 2.8]},
+	{"name": "rush", "range": 11.0, "flank": 0.0, "step": 1.0, "swap": [0.6, 1.5]},
+	{"name": "flank left", "range": 16.0, "flank": -90.0, "step": 0.8, "swap": [1.0, 2.5]},
+	{"name": "flank right", "range": 16.0, "flank": 90.0, "step": 0.8, "swap": [1.0, 2.5]},
+	{"name": "hang back", "range": 30.0, "flank": 0.0, "step": 0.45, "swap": [2.0, 4.0]},
+]
+const AI_RETHINK := [12.0, 20.0]   # seconds before an opponent changes tactic (shortest, longest)
+const AI_APART := 8.0          # opponents closer together than this move apart
 const AI_TURN_TIME := 3.0      # seconds before another opponent gets the turn to shoot
 const AI_HIDE_HURT := 0.3      # it hides after losing this part of its health
 const AI_HIDE_TIME := 2.5      # seconds it stays behind cover
