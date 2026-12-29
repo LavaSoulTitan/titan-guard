@@ -15,6 +15,8 @@ and is only a reference for mechs, weapons and rules.
   default. Jumps must feel like massive metal: explosive take-off, hard landing, never floaty (they do now: leave them).
 - Sound brief from the parent: NOT arcade-like. Sounds convey feel, energy and impact: thumps, struck metal, air and grit.
   No beeps, zaps or jingles. After listening (2026-12-28): good overall; metal rings must be deep and short, never tinny (hit ring and footsteps were redone for this).
+- First arena (2026-12-29): the parent picked STEEL DECK, a cargo platform at sea, from four looks (the others were Volcanic,
+  Crystal and Frost). Built on the test arena's cover layout. Not playtested yet.
 - Open: the licence and the final name.
 
 ## Lessons kept from Mech Brawler
@@ -53,7 +55,11 @@ and is only a reference for mechs, weapons and rules.
   tools/make_audio.gd (run it, then `--import`); never edit them by hand.
 - shots.gd: pooled bullets and sparks. player_input.gd: one player's buttons (`scripted` lets tests press them).
 - player_view.gd: one player's camera and heads-up display.
-- arena.gd: floor, walls, mirrored cover, and the see-through pictures (one set of layers per player).
+- arena.gd: the STEEL DECK: where everything is and what stops a shot (PIECES: every piece gets a twin), and the see-through
+  pictures (one set of layers per player). The wall stops shots up to 3.5 m; an unseen fence above it stops only mechs.
+- deck.gd: what the Steel Deck looks like (surfaces, containers, wall, sea, cranes, ships, sky). Every piece of cover must fill
+  its solid box and stay inside it, so shots stop where they seem to; there is a test for it.
+- mesh_maker.gd: joins many boxes and tubes into one mesh with its own colours, so detail stays cheap to draw.
 - Forward is -Z, 1 unit is 1 metre, a mech is about 5 m tall. Physics runs at 120 ticks a second.
 - Window stretch is off on purpose: 3D is drawn at the screen's own size, and the display scales itself.
 
@@ -66,4 +72,4 @@ and is only a reference for mechs, weapons and rules.
 2. For the parent to check when playing: leading a moving mech. A shot aimed beside a mech now crosses the crosshair at
    that mech's distance (Tuning.MEET_CONE, mech._aim); before, it crossed far behind and passed up to a metre to one side.
    The coordinator asked for this, not the parent.
-3. The parent playtests the Rustback and its walk; then more mechs, weapons and arenas one at a time.
+3. The parent playtests the Rustback and its walk; and the Steel Deck; then more mechs, weapons and arenas one at a time.

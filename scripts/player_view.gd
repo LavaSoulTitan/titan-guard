@@ -16,7 +16,7 @@ func _ready() -> void:
 	_view.world_3d = get_tree().root.find_world_3d()
 	add_child(_view)
 	camera.fov = mech.cam.fov
-	camera.far = 500.0
+	camera.far = 1500.0
 	camera.cull_mask = Arena.camera_mask(mech.pid)
 	_view.add_child(camera)
 	camera.make_current()

@@ -1,6 +1,7 @@
 class_name Arena
 extends Node3D
-## The test arena: a flat floor, a wall round the edge and plain blocks for cover.
+## The STEEL DECK arena: a flat deck, a wall round the edge and containers, barriers and crates for cover.
+## This file says where everything is, how big it is and what stops a shot; deck.gd draws it.
 ## Every piece of cover has a twin on the opposite side, so neither player has an advantage.
 ##
 ## Cover between a player's camera and their own mech turns see-through, but only on that
@@ -11,6 +12,8 @@ const HALF := Vector2(36.0, 42.0)      # half the size of the floor (x, z)
 const SPAWNS := [Vector3(0, 0, 32), Vector3(0, 0, -32)]
 const WORLD_LAYER := 1                 # physics layers
 const MECH_LAYER := 2
+const FENCE_LAYER := 4                 # keeps mechs on the deck above the wall; shots fly over it, out to sea
+const WALL_HIGH := 3.5
 
 var cover: Array = []                  # [middle of its base, size] of every piece of cover
 var grid := AStarGrid2D.new()          # where a mech can walk, for the computer opponents
@@ -19,7 +22,6 @@ var hide_spots: Array = []             # places next to cover tall enough to hid
 
 var _solid := {}      # body -> its solid picture
 var _ghost := {}      # body -> its see-through picture
-var _mats := {}
 
 
 ## Picture layers: 1 = everyone; 2 and 3 = player 1 solid / ghost; 4 and 5 = player 2.
@@ -31,32 +33,37 @@ static func camera_mask(pid: int) -> int:
 	return 1 | solid_bit(pid) | ghost_bit(pid)
 
 
+## [what it is, where, size, colours of it, colours of its twin]. The twin is placed turned half
+## way round the middle. Containers have one colour for each one in the pile.
+const PIECES := [
+	["containers", Vector3(-14, 0, -8), Vector3(3.6, 7.4, 9), ["b9472a", "8b949c"], ["2a6c9a", "d3a02c"]],   # two high: blocks shots
+	["containers", Vector3(17, 0, -20), Vector3(9, 3.7, 3.6), ["4d8060"], ["d3a02c"]],
+	["containers", Vector3(-25, 0, 19), Vector3(3.6, 3.7, 9), ["2a6c9a"], ["b9472a"]],
+	["barrier", Vector3(8, 0, -3), Vector3(6, 2, 1.2), [], []],           # low: fire over it or jump it
+	["barrier", Vector3(-5, 0, 8.5), Vector3(5, 2, 1.2), [], []],
+	["containers", Vector3(0, 0, 21), Vector3(7, 3.7, 2.4), ["8b949c"], ["4d8060"]],      # hides the two start spots
+	["crate", Vector3(11.6, 0, 9), Vector3(1.2, 1.9, 2.2), [], []],       # against the side of the tall pile
+	["crate", Vector3(-22, 0, 5), Vector3(2.4, 2.4, 2.4), [], []],
+]
+
+
 func _ready() -> void:
 	_floor()
-	_light()
-	var wall := Color("59606b")
+	Deck.light(self)
+	Deck.surroundings(self)
 	for s in [-1.0, 1.0]:
 		for i in 6:
-			_block(Vector3(-30.0 + i * 12.0, 0, s * (HALF.y + 0.5)), Vector3(12, 6, 1), wall)
+			_wall(Vector3(-30.0 + i * 12.0, 0, s * (HALF.y + 0.5)), Vector3(12, WALL_HIGH, 1))
 		for i in 7:
-			_block(Vector3(s * (HALF.x + 0.5), 0, -36.0 + i * 12.0), Vector3(1, 6, 12), wall)
-	# [where, size, colour]; each one is also placed turned half way round the middle
-	var container := Color("8a6f5c")
-	var barrier := Color("9b978c")
-	var crate := Color("66757f")
-	for c in [
-		[Vector3(-14, 0, -8), Vector3(3.6, 7.4, 9), container],     # two containers high: blocks shots
-		[Vector3(17, 0, -20), Vector3(9, 3.7, 3.6), container],
-		[Vector3(-25, 0, 19), Vector3(3.6, 3.7, 9), container],
-		[Vector3(8, 0, -3), Vector3(6, 2, 1.2), barrier],           # low: fire over it or jump it
-		[Vector3(-5, 0, 8.5), Vector3(5, 2, 1.2), barrier],
-		[Vector3(0, 0, 21), Vector3(7, 3.7, 2.4), container],       # hides the two start spots
-		[Vector3(13, 0, 9), Vector3(4, 1.9, 2.2), crate],
-		[Vector3(-22, 0, 5), Vector3(2.4, 2.4, 2.4), crate],
-	]:
-		for at: Vector3 in [c[0], Vector3(-c[0].x, 0, -c[0].z)]:
-			_block(at, c[1], c[2])
-			cover.append([at, c[1]])
+			_wall(Vector3(s * (HALF.x + 0.5), 0, -36.0 + i * 12.0), Vector3(1, WALL_HIGH, 12))
+		_fence(Vector3(0, 0, s * (HALF.y + 0.5)), Vector3(HALF.x * 2.0 + 2.0, 30, 1))
+		_fence(Vector3(s * (HALF.x + 0.5), 0, 0), Vector3(1, 30, HALF.y * 2.0 + 2.0))
+	for c in PIECES:
+		for twin in 2:
+			var at: Vector3 = c[1] if twin == 0 else Vector3(-c[1].x, 0, -c[1].z)
+			var colours: Array = c[3 + twin].map(func(x): return Color(x))
+			_block(at, c[2], Deck.cover(c[0], c[2], colours))
+			cover.append([at, c[2]])
 	_make_grid()
 
 
@@ -152,95 +159,54 @@ func set_ghosts(pid: int, bodies: Array) -> void:
 		_ghost[b].set_layer_mask_value(3 + pid * 2, hidden)
 
 
-func _block(at: Vector3, size: Vector3, colour: Color) -> void:
-	var body := StaticBody3D.new()
-	body.collision_layer = WORLD_LAYER
-	body.collision_mask = 0
-	body.position = at + Vector3(0, size.y / 2.0, 0)
-	var shape := CollisionShape3D.new()
-	shape.shape = BoxShape3D.new()
-	shape.shape.size = size
-	body.add_child(shape)
-	var mesh := BoxMesh.new()
-	mesh.size = size
+## Something solid: it stops mechs and shots. `picture` is drawn round its middle.
+func _block(at: Vector3, size: Vector3, picture: Mesh) -> void:
+	var body := _body(at + Vector3(0, size.y / 2.0, 0), size, WORLD_LAYER)
 	var solid := MeshInstance3D.new()
-	solid.mesh = mesh
-	solid.material_override = _mat(colour)
+	solid.mesh = picture
 	solid.layers = solid_bit(0) | solid_bit(1)
 	body.add_child(solid)
 	var ghost := MeshInstance3D.new()
-	ghost.mesh = mesh
-	ghost.material_override = _mat(Color(colour, 0.22))
+	ghost.mesh = BoxMesh.new()
+	ghost.mesh.size = size
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color(0.72, 0.80, 0.86, 0.11)      # pale, so it doesn't change the mech's colours
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	ghost.material_override = m
 	ghost.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	ghost.layers = 0
 	body.add_child(ghost)
-	add_child(body)
 	_solid[body] = solid
 	_ghost[body] = ghost
 
 
-func _mat(c: Color) -> StandardMaterial3D:
-	if not _mats.has(c):
-		var m := StandardMaterial3D.new()
-		m.albedo_color = c
-		m.roughness = 0.8
-		if c.a < 1.0:
-			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		_mats[c] = m
-	return _mats[c]
+func _wall(at: Vector3, size: Vector3) -> void:
+	_block(at, size, Deck.wall(size))
 
 
-## A flat floor with a thin grid, so speed and distance are easy to see.
-func _floor() -> void:
+## Nothing to see: it stops a mech that jumps from a crate from leaving the deck.
+func _fence(at: Vector3, size: Vector3) -> void:
+	_body(at + Vector3(0, size.y / 2.0, 0), size, FENCE_LAYER)
+
+
+func _body(middle: Vector3, size: Vector3, layer: int) -> StaticBody3D:
 	var body := StaticBody3D.new()
-	body.collision_layer = WORLD_LAYER
+	body.collision_layer = layer
 	body.collision_mask = 0
+	body.position = middle
 	var shape := CollisionShape3D.new()
-	shape.shape = WorldBoundaryShape3D.new()
+	shape.shape = BoxShape3D.new()
+	shape.shape.size = size
 	body.add_child(shape)
-	var sh := Shader.new()
-	sh.code = """shader_type spatial;
-varying vec3 w;
-void vertex() { w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
-void fragment() {
-	vec2 c = w.xz / 6.0;
-	vec2 f = 0.5 - abs(fract(c) - 0.5);
-	vec2 aa = fwidth(c);
-	vec2 l = 1.0 - smoothstep(vec2(0.006), vec2(0.006) + aa * 1.2, f);
-	ALBEDO = mix(vec3(0.20, 0.22, 0.25), vec3(0.11, 0.12, 0.14), max(l.x, l.y));
-	ROUGHNESS = 0.85;
-}"""
-	var mat := ShaderMaterial.new()
-	mat.shader = sh
-	var plane := MeshInstance3D.new()
-	plane.mesh = PlaneMesh.new()
-	plane.mesh.size = Vector2(400, 400)
-	plane.material_override = mat
-	body.add_child(plane)
 	add_child(body)
+	return body
 
 
-func _light() -> void:
-	var sky := ProceduralSkyMaterial.new()
-	sky.sky_top_color = Color("4a6f9c")
-	sky.sky_horizon_color = Color("c9cdd2")
-	sky.ground_bottom_color = Color("4a4f58")
-	sky.ground_horizon_color = Color("b4b8bd")
-	var env := Environment.new()
-	env.background_mode = Environment.BG_SKY
-	env.sky = Sky.new()
-	env.sky.sky_material = sky
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	env.ssao_enabled = true
-	env.glow_enabled = true
-	env.glow_hdr_threshold = 1.2
-	var we := WorldEnvironment.new()
-	we.environment = env
-	add_child(we)
-	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-50, 55, 0)
-	sun.light_energy = 1.3
-	sun.shadow_enabled = true
-	sun.directional_shadow_max_distance = 120.0
-	add_child(sun)
+## The deck: 3 m of steel, flat on top. Past its edge is only the sea.
+func _floor() -> void:
+	var size := Vector3(HALF.x * 2.0 + 3.0, 3, HALF.y * 2.0 + 3.0)
+	var picture := MeshInstance3D.new()
+	picture.mesh = BoxMesh.new()
+	picture.mesh.size = size
+	picture.material_override = Deck.floor_paint()
+	_body(Vector3(0, -1.5, 0), size, WORLD_LAYER).add_child(picture)

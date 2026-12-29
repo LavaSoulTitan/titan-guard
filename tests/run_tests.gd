@@ -229,6 +229,31 @@ func _run() -> void:
 		return main.arena._ghost.values().filter(func(g): return g.layers & Arena.ghost_bit(pid)).size()
 	check(ghosts.call(0) > 0 and ghosts.call(1) == 0, "cover hiding a mech is see-through for that player only")
 
+	# what you see is what stops a shot: no picture of cover sticks out of its solid box
+	var worst := 0.0
+	for body: Node3D in main.arena._solid:
+		if absf(body.position.x) < Arena.HALF.x and absf(body.position.z) < Arena.HALF.y:
+			var box: Vector3 = body.get_child(0).shape.size
+			var seen: AABB = main.arena._solid[body].mesh.get_aabb()
+			for i in 3:
+				worst = maxf(worst, maxf(absf(seen.position[i] + box[i] / 2.0), absf(seen.end[i] - box[i] / 2.0)))
+	check(worst < 0.06, "every piece of cover fills its solid box and stays inside it (%.2f m out)" % worst)
+	# over the wall: a shot flies out to sea, a mech stays on the deck
+	place(a, Vector3(30, 0, 0), Vector3(36.5, 5.4, 0))
+	a.input.used_mouse = true
+	await secs(0.1)
+	a.input.fire = true
+	await secs(0.05)
+	a.input.fire = false
+	await secs(0.5)
+	check(main.shots.live_count() > 0, "a shot over the wall keeps going")
+	place(a, Vector3(34, 4, 0), Vector3(60, 5, 0))
+	a.input.move = Vector2(0, 1)
+	a.velocity.y = 17.0
+	await secs(1.5)
+	a.input.move = Vector2.ZERO
+	check(a.position.x < Arena.HALF.x and a.position.y < 0.1, "a mech can't jump over the wall")
+
 	# heat
 	place(a, Vector3(30, 0, 30), Vector3(30, 3, 41))
 	a.input.fire = true

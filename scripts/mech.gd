@@ -56,7 +56,7 @@ var _floor_y := 0.0                # the height of the floor it last stood on
 
 func _ready() -> void:
 	collision_layer = Arena.MECH_LAYER
-	collision_mask = Arena.WORLD_LAYER | Arena.MECH_LAYER
+	collision_mask = Arena.WORLD_LAYER | Arena.MECH_LAYER | Arena.FENCE_LAYER
 	var shape := CollisionShape3D.new()
 	shape.shape = CapsuleShape3D.new()
 	shape.shape.radius = 1.3

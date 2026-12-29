@@ -3,7 +3,7 @@
 A 3D mech-versus-mech game made with Godot 4 for a Windows PC. Two players share one
 screen, side by side, with an Xbox controller each, or one player fights the computer.
 
-This is an early playable test in a plain arena, to find out whether the cameras, controls and
+This is an early playable test in the first arena, a cargo platform at sea, to find out whether the cameras, controls and
 opponents feel right. Every mech is a Rustback, the first real model, in different paint.
 More mechs, weapons and arenas come later.
 
