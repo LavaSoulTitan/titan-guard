@@ -31,6 +31,8 @@ const PITCH_START := -9.0
 const HELP_CONE := 2.5         # degrees from the crosshair to the other mech
 const HELP_PULL := 0.6         # 0 = no help, 1 = every shot goes at the mech
 const HELP_SLOW := 0.6         # the crosshair turns this much slower over a mech
+# Not aim help: within this many degrees of a mech, the shot crosses the crosshair at that mech's distance.
+const MEET_CONE := 20.0
 
 # Cameras: where the camera sits behind the mech. x = to the right, y = up, z = back.
 const CAM_PIVOT := 3.0         # the point on the mech the camera swings round (height)

@@ -178,6 +178,21 @@ func _run() -> void:
 	a.input.fire = false
 	await secs(1.2)
 	check(b.health == Tuning.HEALTH, "aiming 4 m to the side misses, even with aim help")
+	# aiming beside a mech (to lead it): the shot crosses the crosshair at that mech's distance
+	for side in [-2.5, 2.5]:
+		var beside: Vector3 = b.global_position + Mech.CHEST + Vector3(side, 0, 0)
+		place(a, Vector3(30, 0, 5), beside)
+		a.input.used_mouse = true
+		await secs(0.1)
+		var line := (a.aim_point - a.gun_pivot()).normalized()
+		var off: float = (beside - a.gun_pivot()).cross(line).length()
+		check(off < 0.2, "aimed 2.5 m to the %s of a mech, the shot passes through the crosshair there (%.1f m off)" % ["left" if side < 0 else "right", off])
+		a.input.fire = true
+		await secs(0.05)
+		a.input.fire = false
+		await secs(1.0)
+		check(b.health == Tuning.HEALTH, "and misses the mech")
+	a.input.used_mouse = false
 	# a side-step dodges a shot, even with aim help
 	place(a, Vector3(30, 0, 8), b.global_position + Mech.CHEST)
 	await secs(0.1)
