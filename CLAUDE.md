@@ -14,7 +14,13 @@ and is only a reference for mechs, weapons and rules.
 - First playtest (2026-12-28): turning, aiming and camera distance feel right, leave them. Aim is inverted up/down by
   default. Jumps must feel like massive metal: explosive take-off, hard landing, never floaty (they do now: leave them).
 - Sound brief from the parent: NOT arcade-like. Sounds convey feel, energy and impact: thumps, struck metal, air and grit.
-  No beeps, zaps or jingles. After listening (2026-12-28): good overall; metal rings must be deep and short, never tinny (hit ring and footsteps were redone for this).
+  No beeps, zaps or jingles. After listening (2026-12-28): good overall; footsteps must be deep, never tinny. The hit keeps a clear ring (a deeper, duller one was tried and undone).
+- First arena (2026-12-29): the parent picked STEEL DECK, a cargo platform at sea, from four looks (the others were Volcanic,
+  Crystal and Frost). Built on the test arena's cover layout. Playtested the same day: runs smoothly, floor and cover
+  read well, the mech feels solid. Leave those.
+- From the same playtest: one-paced, so sprint (LT) and a low, fast side dodge (LB left, RB right: the parent's pick) in short bursts; three opponents were too
+  hard on every level; opponents must not all walk at the player (snipe, flank, hide when badly hurt); the hit sound's clear
+  ring is wanted, as it tells you that you hit. All built 2026-12-29, not playtested yet.
 - Open: the licence and the final name.
 
 ## Lessons kept from Mech Brawler
@@ -32,6 +38,8 @@ and is only a reference for mechs, weapons and rules.
 - main.gd: menu, split screen, rounds, pause, who has which controller, the clock.
 - mech.gd: walking, jumping, aiming, gun heat, health. `camera_transform()` is
   the one source of truth for the camera, so the crosshair and the shots always agree.
+- Sprint and dodge (mech._use_boost, _dodge): one store of energy, `boost`, numbers under "Boost" in tuning.gd. A sprint takes
+  longer strides (MechModel.stride, RUN_DOWN) so the feet still never skid.
 - mech_model.gd: what a mech looks like: the Rustback model (models/rustback.glb), its paint, the shoulder blaster and every
   movement of its legs and arms. The walk is worked out while playing, not recorded: `_step()` says where each foot is, `_reach()`
   bends the leg to get it there, so a foot on the floor never skids. Looks only, except `sink` (how low the hull rides), which
@@ -42,6 +50,9 @@ and is only a reference for mechs, weapons and rules.
   skill is one row of Tuning.SKILLS. Each is dealt a different tactic at random every round and changes it now and then
   (Tuning.TACTICS, Brain.deal; the parent asked for this after they all swarmed together), and they steer apart (AI_APART),
   side-step until they are spread round the player (AI_SPREAD) and come round different sides of the arena (Brain.lane).
+  Most tactics have a post: a place it picks to fight from (Brain._pick_post) by distance, by where the player looks and
+  away from the others' posts. Only a rusher walks at the player. Badly hurt (AI_LOW), most run and hide, then snipe.
+  With 2 or 3 opponents each has less health and weaker shots (AI_HEALTH, AI_POWER).
   All its dice are Brain.rng: tests seed it, so a fight is the same every run. Never use the shared randf() for game
   rules: the sound uses it too, and how often depends on the real clock.
   Opponents take turns to shoot (Brain.share_turns). arena.gd has the walking grid
@@ -53,17 +64,21 @@ and is only a reference for mechs, weapons and rules.
   tools/make_audio.gd (run it, then `--import`); never edit them by hand.
 - shots.gd: pooled bullets and sparks. player_input.gd: one player's buttons (`scripted` lets tests press them).
 - player_view.gd: one player's camera and heads-up display.
-- arena.gd: floor, walls, mirrored cover, and the see-through pictures (one set of layers per player).
+- arena.gd: the STEEL DECK: where everything is and what stops a shot (PIECES: every piece gets a twin), and the see-through
+  pictures (one set of layers per player). The wall stops shots up to 3.5 m; an unseen fence above it stops only mechs.
+- deck.gd: what the Steel Deck looks like (surfaces, containers, wall, sea, cranes, ships, sky). Every piece of cover must fill
+  its solid box and stay inside it, so shots stop where they seem to; there is a test for it.
+- mesh_maker.gd: joins many boxes and tubes into one mesh with its own colours, so detail stays cheap to draw.
 - Forward is -Z, 1 unit is 1 metre, a mech is about 5 m tall. Physics runs at 120 ticks a second.
 - Window stretch is off on purpose: 3D is drawn at the screen's own size, and the display scales itself.
 
 ## Tests
 `godot --headless --path . --import`, then
-`godot --headless --path . --fixed-fps 60 --quit-after 30000 -s tests/run_tests.gd`
+`godot --headless --path . --fixed-fps 60 --quit-after 60000 -s tests/run_tests.gd`
 
 ## Next
-1. The parent and the designer playtest 1 PLAYER; tune Tuning.SKILLS, AI_HEALTH and the rest (all guesses).
+1. The parent and the designer playtest 1 PLAYER; tune Tuning.SKILLS, AI_HEALTH, AI_POWER, the Boost numbers and the rest (all guesses).
 2. For the parent to check when playing: leading a moving mech. A shot aimed beside a mech now crosses the crosshair at
    that mech's distance (Tuning.MEET_CONE, mech._aim); before, it crossed far behind and passed up to a metre to one side.
    The coordinator asked for this, not the parent.
-3. The parent playtests the Rustback and its walk; then more mechs, weapons and arenas one at a time.
+3. Then more mechs, weapons and arenas one at a time.

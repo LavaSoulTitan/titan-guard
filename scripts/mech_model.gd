@@ -19,6 +19,8 @@ const KNEE_MAX := 1.95             # radians; tighter than this and the leg plat
 
 # Walking. All guesses until playtested.
 const STRIDE := 1.1                # radians of the walk for each metre covered
+const RUN_DOWN := 0.33             # sprinting, a foot is on the floor for this part of each stride (walking: half)
+const RUN_DROP := 0.16             # and the hips ride this much lower still
 const STEP_FRONT := 1.1            # how far ahead of the hips a foot comes down
 const STEP_LIFT := 0.35            # how high a foot swings
 const WALK_DROP := 0.24            # the hips ride this much lower while walking
@@ -44,6 +46,11 @@ var _air := 0.0                    # 0 on the floor, 1 jumping
 var _rise := 0.0                   # 1 going up, 0 coming down
 
 static var _wear: NoiseTexture2D
+
+
+## Radians of the walk for each metre covered. A sprint has longer strides, with both feet off the floor between them.
+static func stride(run: float) -> float:
+	return STRIDE * 2.0 * lerpf(0.5, RUN_DOWN, run)
 
 
 func setup(colour: Color) -> void:
@@ -83,7 +90,7 @@ func pose(delta: float, m: Dictionary) -> void:
 
 	# hips: lower while walking, sinking as each foot takes the weight
 	var bob := WALK_BOB * (0.5 + 0.5 * cos(2.0 * (m.phase - PI / 2.0) - 0.7))
-	var drop: float = m.crouch * HIP + _walk * ground * (WALK_DROP + bob)
+	var drop: float = m.crouch * HIP + _walk * ground * (WALK_DROP + bob + RUN_DROP * m.run)
 	sink = drop
 	var hip := lerpf(HIP - drop, 1.0, fall)
 	_pelvis.position = Vector3(0, hip, fall * 0.5) / SIZE
@@ -94,7 +101,7 @@ func pose(delta: float, m: Dictionary) -> void:
 	for i in 2:
 		var part := fposmod(m.phase / TAU + 0.25 + (0.5 if i == 1 else 0.0), 1.0)
 		# x = ahead of the hips, y = height of the ankle above the floor, z = toe down
-		var at := Vector3(0.12 if i == 0 else -0.12, ANKLE, 0.0).lerp(_step(part), _walk)
+		var at := Vector3(0.12 if i == 0 else -0.12, ANKLE, 0.0).lerp(_step(part, lerpf(0.5, RUN_DOWN, m.run)), _walk)
 		at.y += STEP_LIFT * maxf(sin((part - 0.5) * TAU), 0.0) * _turn
 		# in the air the feet hang from the hips: toes down going up, feet reaching for the floor coming down
 		var up := Vector3(0.1 if i == 0 else -0.35, -2.12, 0.6 if i == 0 else 0.75)
@@ -111,21 +118,21 @@ func pose(delta: float, m: Dictionary) -> void:
 	_paint.albedo_color = _colour.lerp(Color.WHITE, m.glow)
 
 
-## Where a foot is during the walk. The first half it stands on the floor while the mech moves
-## over it, rolling from heel to toe; the second half it swings forward.
-func _step(part: float) -> Vector3:
+## Where a foot is during the walk. For the first part (`down`: half, less at a sprint) it stands on the floor while the mech moves
+## over it, rolling from heel to toe; for the rest it swings forward.
+func _step(part: float, down: float) -> Vector3:
 	var travel := PI / STRIDE
-	if part < 0.5:
-		var s := part * 2.0
+	if part < down:
+		var s := part / down
 		return _roll(STEP_FRONT - travel * s, _tilt(s))
-	var u := part * 2.0 - 1.0
+	var u := (part - down) / (1.0 - down)
 	var a := _roll(STEP_FRONT - travel, _tilt(1.0))
 	var b := _roll(STEP_FRONT, _tilt(0.0))
 	var at := a.lerp(b, u)
 	# leaves and meets the floor already moving backwards with it, so the foot doesn't skid
 	var hold := travel * 0.6
 	at.x = _curve(a.x, b.x, -hold, u)
-	at.y += STEP_LIFT * sin(PI * u)
+	at.y += STEP_LIFT * (1.0 + 2.0 * (0.5 - down)) * sin(PI * u)
 	at.z = lerpf(a.z, b.z, smoothstep(0.0, 0.8, u))
 	return at
 

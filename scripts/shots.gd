@@ -76,7 +76,7 @@ func _physics_process(delta: float) -> void:
 func _land(hit: Dictionary, by: Mech) -> void:
 	if hit.collider is Mech and hit.collider.team != by.team:
 		made_sound.emit("hit", hit.position, 1.0)
-		hit.collider.take_hit(Tuning.SHOT_DAMAGE, by)
+		hit.collider.take_hit(Tuning.SHOT_DAMAGE * by.power, by)
 	else:
 		made_sound.emit("hit_cover", hit.position, 1.0)
 	for k in _sparks:

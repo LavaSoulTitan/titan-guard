@@ -16,7 +16,7 @@ func _ready() -> void:
 	_view.world_3d = get_tree().root.find_world_3d()
 	add_child(_view)
 	camera.fov = mech.cam.fov
-	camera.far = 500.0
+	camera.far = 1500.0
 	camera.cull_mask = Arena.camera_mask(mech.pid)
 	_view.add_child(camera)
 	camera.make_current()
@@ -27,6 +27,7 @@ func _ready() -> void:
 
 func _process(_delta: float) -> void:
 	camera.global_transform = mech.camera_transform()
+	camera.fov = mech.cam.fov + Tuning.SPRINT_FOV * smoothstep(0.0, 1.0, mech._run)
 	_hud.queue_redraw()
 
 
@@ -95,6 +96,10 @@ func _draw_hud() -> void:
 	_hud.draw_string(font, Vector2(40, 1008), mech.name, HORIZONTAL_ALIGNMENT_LEFT, 250, 26, mech.colour)
 	_hud.draw_string(font, Vector2(288, 1008), str(int(ceilf(mech.health))), HORIZONTAL_ALIGNMENT_RIGHT, 100, 26)
 	_bar(Rect2(40, 1022, 348, 20), mech.health / mech.max_health, mech.colour)
+	# energy for sprinting and dodging, above the gun heat
+	_hud.draw_rect(Rect2(w - 264, 904, 240, 72), Color(0.05, 0.07, 0.12, 0.75))
+	_hud.draw_string(font, Vector2(w - 248, 934), "BOOST", HORIZONTAL_ALIGNMENT_LEFT, 208, 22, Color(1, 1, 1, 0.5) if mech.tired else Color.WHITE)
+	_bar(Rect2(w - 248, 946, 208, 14), mech.boost / 100.0, Color("7f8b99") if mech.tired or mech.boost < Tuning.DODGE_COST else Color("6fe0c8"))
 	# gun heat, bottom right
 	var hot := mech.overheat_left > 0.0
 	_hud.draw_rect(Rect2(w - 264, 984, 240, 72), Color(0.05, 0.07, 0.12, 0.75))

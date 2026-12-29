@@ -7,6 +7,19 @@ const WALK_SPEED := 9.0
 const ACCEL := 45.0            # how fast a mech gets up to speed and stops
 const AIR_CONTROL := 0.4       # how much of that it keeps while in the air
 
+# Boost: one store of energy for sprinting and dodging, so both come in short bursts.
+const BOOST_DELAY := 0.6       # seconds before it starts to fill again
+const BOOST_FILL := 32.0       # filled a second (it holds 100)
+const BOOST_TIRED := 25.0      # run it empty and it must fill to here before the next sprint
+const SPRINT_SPEED := 16.0
+const SPRINT_COST := 38.0      # used a second: a full store is about 2.6 seconds
+const SPRINT_FOV := 5.0        # the picture widens this many degrees at a sprint
+const DODGE_SPEED := 25.0      # a low, fast hop: about 9 m sideways, landing after a third of a second
+const DODGE_HOP := 7.5         # gives a hop about 0.6 m high
+const DODGE_COST := 40.0      # two in a row, then a rest
+const DODGE_GAP := 0.25        # seconds after landing before the next one
+const DODGE_STOP := 170.0      # how hard the feet brake at the end of a dodge
+
 # Jumping: tons of metal, so a hard shove up, a fast drop and a heavy landing. No floating.
 const JUMP_CROUCH := 0.07      # seconds the legs bend before the push
 const JUMP_SPEED := 17.0       # gives a jump about 3.2 m high (a barrier is 2 m)
@@ -68,26 +81,35 @@ const TARGET_RESPAWN := 3.0    # practice targets come back after this long
 #   burst / rest: seconds it fires, then pauses                     heat_stop: it stops firing at this gun heat
 #   hides: it goes behind cover when hurt or hot                    speed: part of full walking speed
 #   shooters: how many opponents fire at the same time; the others wait their turn
+#   dodge: chance that it dodges after being hit (0 to 1)
 const SKILLS := [
 	{"name": "EASY", "turn": 0.5, "react": 0.7, "miss": 3.0, "lead": 0.3, "burst": 0.8, "rest": 1.4,
-		"heat_stop": 999.0, "hides": false, "speed": 0.7, "shooters": 1},
+		"heat_stop": 999.0, "hides": false, "speed": 0.7, "shooters": 1, "dodge": 0.0},
 	{"name": "NORMAL", "turn": 0.75, "react": 0.4, "miss": 1.6, "lead": 0.7, "burst": 1.4, "rest": 0.9,
-		"heat_stop": 85.0, "hides": true, "speed": 0.85, "shooters": 1},
+		"heat_stop": 85.0, "hides": true, "speed": 0.85, "shooters": 1, "dodge": 0.15},
 	{"name": "HARD", "turn": 1.0, "react": 0.2, "miss": 0.8, "lead": 1.0, "burst": 2.2, "rest": 0.5,
-		"heat_stop": 80.0, "hides": true, "speed": 1.0, "shooters": 2},
+		"heat_stop": 80.0, "hides": true, "speed": 1.0, "shooters": 2, "dodge": 0.4},
 ]
-const AI_HEALTH := [200.0, 130.0, 100.0]   # each opponent's health when there are 1, 2 or 3 of them
+const AI_HEALTH := [200.0, 110.0, 70.0]    # each opponent's health when there are 1, 2 or 3 of them
+const AI_POWER := [1.0, 0.7, 0.45]        # and how hard its shots hit, as a part of a player's
 # Tactics: each opponent is dealt a different one at random every round, and changes to
 # another now and then, so they don't all do the same thing.
-#   range: how far from the player it likes to fight      flank: degrees round the player from the other opponents
+#   range: how far from the player it likes to fight
+#   post: it picks a place to fight from and stays round it, instead of circling the player
+#   behind: how much it wants that place to be where the player isn't looking (0 = not at all)
 #   step: how fast it side-steps (part of its speed)       swap: seconds before it side-steps the other way (shortest, longest)
 const TACTICS := [
-	{"name": "skirmish", "range": 18.0, "flank": 0.0, "step": 1.0, "swap": [1.0, 2.8]},
-	{"name": "rush", "range": 11.0, "flank": 0.0, "step": 1.0, "swap": [0.6, 1.5]},
-	{"name": "flank left", "range": 16.0, "flank": -90.0, "step": 0.8, "swap": [1.0, 2.5]},
-	{"name": "flank right", "range": 16.0, "flank": 90.0, "step": 0.8, "swap": [1.0, 2.5]},
-	{"name": "hang back", "range": 30.0, "flank": 0.0, "step": 0.45, "swap": [2.0, 4.0]},
+	{"name": "skirmish", "range": 20.0, "post": false, "behind": 0.0, "step": 1.0, "swap": [1.0, 2.8]},
+	{"name": "rush", "range": 12.0, "post": false, "behind": 0.0, "step": 1.0, "swap": [0.6, 1.5]},
+	{"name": "flank", "range": 22.0, "post": true, "behind": 16.0, "step": 0.7, "swap": [0.8, 2.0]},
+	{"name": "snipe", "range": 44.0, "post": true, "behind": 0.0, "step": 0.35, "swap": [1.5, 3.0]},
+	{"name": "guard", "range": 32.0, "post": true, "behind": 4.0, "step": 0.5, "swap": [1.0, 2.5]},
 ]
+const AI_POST_TIME := [6.0, 11.0]  # seconds it fights from one place before finding another (shortest, longest)
+const AI_POST_BAND := 9.0      # it also moves if the player gets this much nearer or further than it likes
+const AI_LOW := 0.4            # with less than this part of its health left, it may run and hide
+const AI_BRAVE := 0.25         # chance that it is one that fights on instead
+const AI_RUN_TIME := 6.0       # seconds a badly hurt one stays hidden before it tries again, from far away
 const AI_RETHINK := [12.0, 20.0]   # seconds before an opponent changes tactic (shortest, longest)
 const AI_APART := 8.0          # opponents closer together than this move apart
 const AI_SPREAD := 50.0        # and they side-step until they are this many degrees apart, seen from the player

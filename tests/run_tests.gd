@@ -1,7 +1,7 @@
 extends SceneTree
 ## Plays the game with made-up button presses and checks the rules. Never touches saves
 ## (there are none yet). Run it with:
-##   godot --headless --path . --fixed-fps 60 --quit-after 20000 -s tests/run_tests.gd
+##   godot --headless --path . --fixed-fps 60 --quit-after 60000 -s tests/run_tests.gd
 
 var main: Node
 var fails := 0
@@ -60,9 +60,10 @@ func sole(m: Mech, foot: int, ahead: float) -> Vector3:
 
 ## The model agrees with the rules: feet don't skid or sink, and the gun is where shots start.
 func looks(m: Mech) -> void:
-	for way in [1.0, -1.0, 0.5]:
+	for way in [1.0, -1.0, 0.5, 2.0]:          # 2 = at a sprint
 		place(m, Vector3(30, 0, 30 if way > 0.0 else 0), Vector3(30, 3, -30))
-		m.input.move = Vector2(0, way)
+		m.input.move = Vector2(0, minf(way, 1.0))
+		m.input.sprint = way > 1.0
 		await secs(0.7)
 		var skid := 0.0
 		var down := 0
@@ -85,10 +86,11 @@ func looks(m: Mech) -> void:
 			var tip: Vector3 = m.model.gun.global_transform * Vector3(0, 0, Mech.BARREL / MechModel.SIZE)
 			off = maxf(off, tip.distance_to(m.muzzle()))
 		var speed := skid / maxf(down, 1.0) * 60.0
-		check(down > 20 and speed < 0.8, "a foot on the floor stays put, walking at %d%% (slides %.2f m/s)" % [way * 100.0, speed])
+		check(down > 20 and speed < 0.8, "a foot on the floor stays put, %s (slides %.2f m/s)" % ["at a sprint" if way > 1.0 else "walking at %d%%" % (way * 100.0), speed])
 		check(low > -0.08, "feet don't sink into the floor (%.2f m)" % low)
 		check(off < 0.2, "shots leave from the end of the gun's barrel (%.2f m off)" % off)
 	m.input.move = Vector2.ZERO
+	m.input.sprint = false
 	await secs(1.0)
 	var rest: Vector3 = m.model.gun.global_transform * Vector3(0, 0, Mech.BARREL / MechModel.SIZE)
 	check(rest.distance_to(m.muzzle()) < 0.05, "standing still they match exactly (%.3f m)" % rest.distance_to(m.muzzle()))
@@ -102,6 +104,68 @@ func looks(m: Mech) -> void:
 		for f in 2:
 			sunk = minf(sunk, minf(sole(m, f, MechModel.TOE).y, sole(m, f, -MechModel.HEEL).y))
 	check(sunk > -0.08, "a hard landing bends the knees, not the floor (%.2f m)" % sunk)
+
+
+## Sprinting and dodging: fast, short, and they share one store of energy.
+func bursts(m: Mech, foe: Mech) -> void:
+	foe.reset(Vector3(-30, 0, -36), Vector3.ZERO)
+	place(m, Vector3(30, 0, 34), Vector3(30, 3, -30))
+	m.input.move = Vector2(0, 1)
+	m.input.sprint = true
+	await secs(1.0)
+	check(absf(-m.velocity.z - Tuning.SPRINT_SPEED) < 0.5, "a sprint is much faster than a walk (%.0f against %.0f m/s)" % [-m.velocity.z, Tuning.WALK_SPEED])
+	await secs(100.0 / Tuning.SPRINT_COST)
+	check(-m.velocity.z < Tuning.WALK_SPEED + 0.5, "it only lasts a few seconds, then it walks (%.0f m/s)" % -m.velocity.z)
+	m.input.sprint = false
+	m.input.move = Vector2.ZERO
+	await secs(Tuning.BOOST_DELAY + 100.0 / Tuning.BOOST_FILL + 0.2)
+	check(m.boost == 100.0 and not m.tired, "the energy fills up again")
+	place(m, Vector3(20, 0, 34), Vector3(20, 3, -30))
+	await secs(0.2)
+	main.sound.played.clear()
+	var from := m.position
+	var top := 0.0
+	var took := 0.0
+	m.input.move = Vector2(0, 1)      # the stick doesn't matter
+	m.input.dodge = 1
+	await physics_frame
+	await physics_frame
+	m.input.dodge = 0
+	m.input.move = Vector2.ZERO
+	while m.dodging and took < 2.0:
+		await physics_frame
+		took += 1.0 / 120.0
+		top = maxf(top, m.position.y)
+	await secs(0.2)
+	var far := m.position.x - from.x
+	check(far > 5.0 and far < 10.0 and took < 0.45, "a dodge throws it sideways fast (%.1f m in %.2f s)" % [far, took])
+	check(top > 0.2 and top < 1.2, "much lower than a jump (%.1f m)" % top)
+	check(main.sound.played.get("dodge", 0) == 1, "and it has its own sound")
+	# as many as it can, for a second and a half
+	place(m, Vector3(0, 0, 36), Vector3(0, 3, -30))
+	main.sound.played.clear()
+	for i in 180:
+		m.input.dodge = 1 if i % 120 < 60 else -1
+		await physics_frame
+	m.input.dodge = 0
+	m.input.move = Vector2.ZERO
+	var count: int = main.sound.played.get("dodge", 0)
+	check(count == 2, "only two dodges in a row, then it needs a rest (%d in 1.5 s)" % count)
+	# a dodge gets out of the way of a shot already on its way
+	await secs(0.5)
+	place(m, Vector3(30, 0, 34), Vector3(30, 3, 4))
+	place(foe, Vector3(30, 0, 4), Vector3(30, 3, 34))
+	await secs(0.1)
+	foe.input.fire = true
+	await secs(0.05)
+	foe.input.fire = false
+	check(main.shots.live_count() == 1, "(one shot is on its way)")
+	m.input.dodge = -1
+	await secs(0.05)
+	m.input.dodge = 0
+	m.input.move = Vector2.ZERO
+	await secs(1.0)
+	check(m.health == m.max_health, "a dodge gets out of the way of a shot from 30 m")
 
 
 func _run() -> void:
@@ -229,6 +293,31 @@ func _run() -> void:
 		return main.arena._ghost.values().filter(func(g): return g.layers & Arena.ghost_bit(pid)).size()
 	check(ghosts.call(0) > 0 and ghosts.call(1) == 0, "cover hiding a mech is see-through for that player only")
 
+	# what you see is what stops a shot: no picture of cover sticks out of its solid box
+	var worst := 0.0
+	for body: Node3D in main.arena._solid:
+		if absf(body.position.x) < Arena.HALF.x and absf(body.position.z) < Arena.HALF.y:
+			var box: Vector3 = body.get_child(0).shape.size
+			var seen: AABB = main.arena._solid[body].mesh.get_aabb()
+			for i in 3:
+				worst = maxf(worst, maxf(absf(seen.position[i] + box[i] / 2.0), absf(seen.end[i] - box[i] / 2.0)))
+	check(worst < 0.06, "every piece of cover fills its solid box and stays inside it (%.2f m out)" % worst)
+	# over the wall: a shot flies out to sea, a mech stays on the deck
+	place(a, Vector3(30, 0, 0), Vector3(36.5, 5.4, 0))
+	a.input.used_mouse = true
+	await secs(0.1)
+	a.input.fire = true
+	await secs(0.05)
+	a.input.fire = false
+	await secs(0.5)
+	check(main.shots.live_count() > 0, "a shot over the wall keeps going")
+	place(a, Vector3(34, 4, 0), Vector3(60, 5, 0))
+	a.input.move = Vector2(0, 1)
+	a.velocity.y = 17.0
+	await secs(1.5)
+	a.input.move = Vector2.ZERO
+	check(a.position.x < Arena.HALF.x and a.position.y < 0.1, "a mech can't jump over the wall")
+
 	# heat
 	place(a, Vector3(30, 0, 30), Vector3(30, 3, 41))
 	a.input.fire = true
@@ -273,6 +362,7 @@ func _run() -> void:
 	var steps: int = main.sound.played.get("step", 0)
 	check(steps >= 5 and steps <= 8, "footsteps match the legs (%d in 2 s)" % steps)
 	await looks(main.mechs[0])
+	await bursts(main.mechs[0], main.mechs[1])
 
 	# draw
 	await begin(main.Mode.VERSUS)
@@ -320,6 +410,13 @@ func _run() -> void:
 	for x in [JOY_AXIS_LEFT_Y, JOY_AXIS_RIGHT_X, JOY_AXIS_TRIGGER_RIGHT]:
 		axis(5, x, 0.0)
 	await secs(0.5)
+	for side in [[JOY_BUTTON_RIGHT_SHOULDER, 1.0, "RB dodges right"], [JOY_BUTTON_LEFT_SHOULDER, -1.0, "LB dodges left"]]:
+		button(3, side[0], true)
+		await secs(0.1)
+		var sideways: Vector3 = Basis(Vector3.UP, deg_to_rad(main.mechs[0].yaw)).inverse() * main.mechs[0].velocity
+		check(main.mechs[0].dodging and sideways.x * side[1] > 20.0, side[2])
+		button(3, side[0], false)
+		await secs(1.0)
 	button(3, JOY_BUTTON_A, true)
 	await secs(0.15)
 	check(main.mechs[0].velocity.y > 1.0, "A jumps")
@@ -432,6 +529,45 @@ func _run() -> void:
 			bunched += (100.0 / 960.0) if nearest < 5.0 else 0.0
 		check(main.state == main.State.FIGHT and gap > 8.0 and bunched < 25.0 and round_ > 40.0,
 			"%s: they spread out instead of bunching (nearest two %.0f m apart, within 5 m %d%% of the time, %d degrees round the player)" % [", ".join(names.call()), gap, bunched, round_])
+	# where each kind likes to fight, against a player in the middle who looks one way
+	var kept := {}
+	for kind in ["rush", "flank", "snipe"]:
+		Settings.opponents = 1
+		Brain.rng.seed = 3
+		await begin(main.Mode.COMPUTER)
+		me = main.mechs[0]
+		main.brains[0].tactic = Tuning.TACTICS.filter(func(t): return t.name == kind)[0]
+		main.brains[0]._rethink = 999.0
+		main.brains[0].skill = Tuning.SKILLS[0].duplicate()
+		main.brains[0].skill.react = 999.0       # it never fires
+		place(me, Vector3(0, 0, 20), Vector3(0, 3, -30))
+		await secs(8.0)
+		var away := 0.0
+		var angle := 0.0
+		for i in 600:
+			await physics_frame
+			var to: Vector3 = main.mechs[1].position - me.position
+			away += to.length() / 600.0
+			angle += rad_to_deg(Vector3.FORWARD.angle_to(Vector3(to.x, 0, to.z))) / 600.0
+		kept[kind] = [away, angle]
+	check(kept.rush[0] < 20.0 and kept.snipe[0] > 30.0, "a sniper keeps far away and a rusher comes close (%d and %d m)" % [kept.snipe[0], kept.rush[0]])
+	check(kept.flank[1] > 60.0 and kept.flank[1] > kept.snipe[1], "a flanker goes round to the side or behind (%d degrees off where the player looks)" % kept.flank[1])
+	# badly hurt, even an EASY one runs, hides, and comes back as a sniper
+	var weak: Brain = main.brains[0]
+	weak.brave = false
+	weak.mech.take_hit(weak.mech.max_health * 0.7, me)
+	took = 0.0
+	while took < 10.0 and weak._at_spot < 0.5:
+		await physics_frame
+		took += 1.0 / 120.0
+	check(weak.mode == Brain.Mode.RUN and weak.hidden_at(weak.mech.position), "badly hurt, it runs away and hides (%.1f s, %d m away)" % [took, weak.mech.position.distance_to(me.position)])
+	await secs(Tuning.AI_RUN_TIME + 1.0)
+	check(weak.mode == Brain.Mode.FIGHT and weak.tactic.name == "snipe", "then it comes back to fight from far away")
+	Settings.opponents = 3
+	main.start(main.Mode.COMPUTER)
+	me = main.mechs[0]
+	me.input.scripted = true
+	await secs(Tuning.COUNTDOWN + 0.5)
 	var mind: Brain = main.brains[0]
 	var had: String = mind.tactic.name
 	mind._rethink = 0.01
@@ -444,6 +580,7 @@ func _run() -> void:
 	me = main.mechs[0]
 	me.input.scripted = true
 	check(main.mechs.size() == 4 and main.mechs.slice(1).all(func(m): return m.max_health == Tuning.AI_HEALTH[2]), "three opponents have %d health each" % Tuning.AI_HEALTH[2])
+	check(main.mechs[1].power == Tuning.AI_POWER[2] and me.power == 1.0, "and their shots are weaker than the player's")
 	await secs(Tuning.COUNTDOWN + 0.2)
 	for i in 3:
 		place(main.mechs[i + 1], Vector3(-8.0 + i * 8.0, 0, 34), Vector3(0, 3, 0))

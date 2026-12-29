@@ -3,7 +3,7 @@
 A 3D mech-versus-mech game made with Godot 4 for a Windows PC. Two players share one
 screen, side by side, with an Xbox controller each, or one player fights the computer.
 
-This is an early playable test in a plain arena, to find out whether the cameras, controls and
+This is an early playable test in the first arena, a cargo platform at sea, to find out whether the cameras, controls and
 opponents feel right. Every mech is a Rustback, the first real model, in different paint.
 More mechs, weapons and arenas come later.
 
@@ -18,7 +18,12 @@ More mechs, weapons and arenas come later.
 | Aim | Right stick | Mouse |
 | Fire | RT | Left button |
 | Jump | A | Space |
+| Sprint | Hold LT | Hold Shift |
+| Dodge left, right | LB, RB | Q, E |
 | Pause | START | Esc |
+
+Sprinting and dodging use the same BOOST bar, bottom right. A full bar is about two and a half seconds of
+sprinting, or two quick dodges, and it fills again after a short rest.
 
 Up/down aiming is inverted (stick up looks down). Each player can change it on the main menu or the pause screen.
 
@@ -33,14 +38,16 @@ An orange X shows where cover will stop your shot before it reaches the crosshai
 
 ## 1 player
 **1 PLAYER** is a match against the computer, with the same rules. Two buttons under it choose:
-- **1 PLAYER AGAINST: 1, 2 or 3 MECHS.** More of them have less health each (200, 130 or 100).
+- **1 PLAYER AGAINST: 1, 2 or 3 MECHS.** More of them have less health each (200, 110 or 70)
+  and weaker shots.
   You win the round by knocking them all out.
 - **COMPUTER SKILL: EASY, NORMAL or HARD.** Better ones aim ahead of you, react faster and hide
   behind cover when hurt. On EASY and NORMAL only one of them fires at a time.
 
-Each opponent is dealt a different tactic at random every round (rush in, hang back, go round the
-side, or skirmish), changes it now and then, comes round a different side of the arena, and spreads
-out round you so the group doesn't fight as one clump.
+Each opponent is dealt a different tactic at random every round (rush in, snipe from
+far away, get round to where you aren't looking, guard a spot, or skirmish), changes it now and then, comes round a different side of the arena, and spreads
+out round you so the group doesn't fight as one clump. Most of them run away and hide when badly hurt, on every
+skill level, then come back to snipe.
 
 A curve round the crosshair shows which side a shot that hit you came from (top = in front).
 

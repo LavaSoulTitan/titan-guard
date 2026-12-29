@@ -32,6 +32,15 @@ var pitch := Tuning.PITCH_START
 
 var heat := 0.0
 var overheat_left := 0.0
+var boost := 100.0                 # energy for sprinting and dodging
+var tired := false                 # it ran empty: no sprinting until it has filled a bit
+var sprinting := false
+var dodging := false               # in the air on a dodge
+var power := 1.0                   # how hard its shots hit, as a part of the usual damage
+var _boost_wait := 0.0
+var _dodge_wait := 0.0
+var _brake := 0.0                  # seconds of hard braking left after a dodge
+var _run := 0.0                    # 0 walking, 1 sprinting: how the legs move
 var _gap := 0.0
 var _cool_wait := 0.0
 
@@ -56,7 +65,7 @@ var _floor_y := 0.0                # the height of the floor it last stood on
 
 func _ready() -> void:
 	collision_layer = Arena.MECH_LAYER
-	collision_mask = Arena.WORLD_LAYER | Arena.MECH_LAYER
+	collision_mask = Arena.WORLD_LAYER | Arena.MECH_LAYER | Arena.FENCE_LAYER
 	var shape := CollisionShape3D.new()
 	shape.shape = CapsuleShape3D.new()
 	shape.shape.radius = 1.3
@@ -75,6 +84,14 @@ func reset(at: Vector3, look_at_point: Vector3) -> void:
 	alive = true
 	heat = 0.0
 	overheat_left = 0.0
+	boost = 100.0
+	tired = false
+	sprinting = false
+	dodging = false
+	_boost_wait = 0.0
+	_dodge_wait = 0.0
+	_brake = 0.0
+	_run = 0.0
 	_gap = 0.0
 	hit_flash = 0.0
 	hit_mark = 0.0
@@ -138,16 +155,26 @@ func _physics_process(delta: float) -> void:
 	input.poll()
 	var free := alive and can_act
 	var want := Vector3.ZERO
+	_use_boost(delta, free)
 	if free:
-		want = Basis(Vector3.UP, deg_to_rad(yaw)) * Vector3(input.move.x, 0, -input.move.y) * Tuning.WALK_SPEED * lerpf(1.0, Tuning.LAND_SLOW, _landed)
+		want = Basis(Vector3.UP, deg_to_rad(yaw)) * Vector3(input.move.x, 0, -input.move.y) * (Tuning.SPRINT_SPEED if sprinting else Tuning.WALK_SPEED) * lerpf(1.0, Tuning.LAND_SLOW, _landed)
 	var grip := Tuning.ACCEL * delta * (1.0 if is_on_floor() else Tuning.AIR_CONTROL)
+	if dodging:
+		grip = 0.0                 # a dodge can't be steered
+	elif _brake > 0.0 and is_on_floor():
+		grip = Tuning.DODGE_STOP * delta
 	var flat := Vector3(velocity.x, 0, velocity.z).move_toward(want, grip)
 	var pull := Tuning.GRAVITY_UP if velocity.y > 0.0 else Tuning.GRAVITY_DOWN
 	velocity = Vector3(flat.x, velocity.y - pull * delta, flat.z)
+	_dodge(free)
 	_jump(delta, free)
 	var was_up := not is_on_floor()
 	var drop := -velocity.y
 	move_and_slide()
+	if dodging and is_on_floor() and velocity.y <= 0.0:
+		dodging = false
+		_brake = 0.15
+		_dodge_wait = Tuning.DODGE_GAP
 	if was_up and is_on_floor() and drop > 5.0:
 		_landed = clampf(drop / Tuning.LAND_HARD, 0.0, 1.0)
 		input.rumble(0.4 * _landed, _landed, 0.18)
@@ -157,6 +184,35 @@ func _physics_process(delta: float) -> void:
 	_cam_y = lerpf(_cam_y, global_position.y, 1.0 - exp(-delta / Tuning.CAM_LAG))
 	_aim()
 	_shoot(delta, free)
+
+
+## Sprinting and dodging share one store of energy, which fills again after a short rest.
+func _use_boost(delta: float, free: bool) -> void:
+	_dodge_wait -= delta
+	_brake -= delta
+	_boost_wait -= delta
+	sprinting = free and input.sprint and not tired and not dodging and is_on_floor() and input.move.length() > 0.3
+	if sprinting:
+		boost = maxf(boost - Tuning.SPRINT_COST * delta, 0.0)
+		_boost_wait = Tuning.BOOST_DELAY
+		tired = boost <= 0.0
+	elif _boost_wait <= 0.0:
+		boost = minf(boost + Tuning.BOOST_FILL * delta, 100.0)
+		if boost >= Tuning.BOOST_TIRED:
+			tired = false
+
+
+## A low, fast hop straight to the left or right, whichever way the stick points.
+func _dodge(free: bool) -> void:
+	if not (free and input.dodge != 0 and is_on_floor()) or dodging or _wind_up > 0.0 or _dodge_wait > 0.0 or boost < Tuning.DODGE_COST:
+		return
+	velocity = Basis(Vector3.UP, deg_to_rad(yaw)) * Vector3(input.dodge, 0, 0) * Tuning.DODGE_SPEED + Vector3(0, Tuning.DODGE_HOP, 0)
+	dodging = true
+	boost -= Tuning.DODGE_COST
+	_boost_wait = Tuning.BOOST_DELAY
+	input.rumble(0.4, 0.5, 0.1)
+	stomped.emit(global_position, 0.4)
+	made_sound.emit("dodge", global_position, 1.0)
 
 
 ## The legs bend for a moment, then push off all at once.
@@ -286,7 +342,10 @@ func _pose(delta: float) -> void:
 	var flat := Vector2(velocity.x, velocity.z)
 	var speed := flat.length()
 	var legs := _legs
-	if speed > 0.5:
+	_run = move_toward(_run, clampf((speed - Tuning.WALK_SPEED) / (Tuning.SPRINT_SPEED - Tuning.WALK_SPEED), 0.0, 1.0) if not dodging else 0.0, delta * 6.0)
+	if dodging:
+		speed = 0.0                # it is thrown sideways: the legs don't walk or turn
+	elif speed > 0.5:
 		# legs face the way it walks; walking backwards they stay facing forward
 		var to := atan2(-flat.x, -flat.y)
 		if absf(angle_difference(to, hull)) > PI / 2.0 + 0.1:
@@ -298,17 +357,17 @@ func _pose(delta: float) -> void:
 	var turned := angle_difference(legs, _legs)
 	var before := floori(_stride / PI + 0.5)
 	# turning on the spot it shuffles its feet round
-	_stride += speed * delta * MechModel.STRIDE + (absf(turned) * 2.5 if absf(speed) <= 0.5 else 0.0)
+	_stride += speed * delta * MechModel.stride(_run) + (absf(turned) * 2.5 if absf(speed) <= 0.5 else 0.0)
 	# a foot comes down each time the legs are furthest apart
 	if floori(_stride / PI + 0.5) != before and is_on_floor() and alive and absf(speed) > 1.5:
-		made_sound.emit("step", global_position, absf(speed) / Tuning.WALK_SPEED)
+		made_sound.emit("step", global_position, minf(absf(speed) / Tuning.WALK_SPEED, 1.4))
 	_fall = move_toward(_fall, 0.0 if alive else 1.0, delta * 2.2)
 	if is_on_floor():
 		_floor_y = global_position.y
 	model.pose(delta, {
 		"hull": hull, "legs": _legs, "phase": _stride, "speed": absf(speed) / Tuning.WALK_SPEED,
 		"turning": absf(turned) / maxf(delta, 0.001), "crouch": _crouch, "on_floor": is_on_floor(),
-		"up": velocity.y, "above": maxf(global_position.y - _floor_y, 0.0), "fall": _fall, "glow": 0.45 * hit_flash / Tuning.HIT_GLOW,
+		"up": velocity.y, "run": _run, "above": maxf(global_position.y - _floor_y, 0.0), "fall": _fall, "glow": 0.45 * hit_flash / Tuning.HIT_GLOW,
 	})
 	if alive:
 		model.point_gun(aim_point)
