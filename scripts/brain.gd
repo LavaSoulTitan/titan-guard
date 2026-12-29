@@ -174,7 +174,7 @@ func _physics_process(delta: float) -> void:
 
 
 func _look_for_foe(delta: float) -> void:
-	var hit := mech.ray(mech.gun_pivot(), _foe.global_position + Mech.CHEST)
+	var hit := mech.ray(mech.gun_pivot(), _foe.chest())
 	sees = not hit.is_empty() and hit.collider == _foe
 	if sees:
 		_seen_for += delta
@@ -401,7 +401,7 @@ func hidden_at(spot: Vector3) -> bool:
 
 ## True if it could shoot at the player from a spot.
 func sees_from(spot: Vector3) -> bool:
-	var q := PhysicsRayQueryParameters3D.create(spot + Vector3(0, Mech.GUN_PIVOT.y, 0), _foe.global_position + Mech.CHEST, Arena.WORLD_LAYER)
+	var q := PhysicsRayQueryParameters3D.create(spot + Vector3(0, Mech.GUN_PIVOT.y, 0), _foe.chest(), Arena.WORLD_LAYER)
 	return mech.get_world_3d().direct_space_state.intersect_ray(q).is_empty()
 
 
@@ -422,7 +422,7 @@ func _pick_hide():
 # ---------- aiming and firing ----------
 
 func _turn(delta: float) -> void:
-	var spot := _foe.global_position + Mech.CHEST
+	var spot := _foe.chest()
 	if sees:
 		# aim ahead of a moving mech, as far as its skill allows
 		var flight := mech.gun_pivot().distance_to(spot) / Tuning.SHOT_SPEED

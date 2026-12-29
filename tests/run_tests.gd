@@ -60,10 +60,12 @@ func sole(m: Mech, foot: int, ahead: float) -> Vector3:
 
 ## The model agrees with the rules: feet don't skid or sink, and the gun is where shots start.
 func looks(m: Mech) -> void:
-	for way in [1.0, -1.0, 0.5, 2.0]:          # 2 = at a sprint
+	for way in [1.0, -1.0, 0.5, 2.0, 0.9]:          # 2 = at a sprint, 0.9 = crouched
 		place(m, Vector3(30, 0, 30 if way > 0.0 else 0), Vector3(30, 3, -30))
 		m.input.move = Vector2(0, minf(way, 1.0))
 		m.input.sprint = way > 1.0
+		if way == 0.9:
+			await duck(m)
 		await secs(0.7)
 		var skid := 0.0
 		var down := 0
@@ -86,7 +88,7 @@ func looks(m: Mech) -> void:
 			var tip: Vector3 = m.model.gun.global_transform * Vector3(0, 0, Mech.BARREL / MechModel.SIZE)
 			off = maxf(off, tip.distance_to(m.muzzle()))
 		var speed := skid / maxf(down, 1.0) * 60.0
-		check(down > 20 and speed < 0.8, "a foot on the floor stays put, %s (slides %.2f m/s)" % ["at a sprint" if way > 1.0 else "walking at %d%%" % (way * 100.0), speed])
+		check(down > 20 and speed < 0.8, "a foot on the floor stays put, %s (slides %.2f m/s)" % ["at a sprint" if way > 1.0 else "crouched" if way == 0.9 else "walking at %d%%" % (way * 100.0), speed])
 		check(low > -0.08, "feet don't sink into the floor (%.2f m)" % low)
 		check(off < 0.2, "shots leave from the end of the gun's barrel (%.2f m off)" % off)
 	m.input.move = Vector2.ZERO
@@ -104,6 +106,69 @@ func looks(m: Mech) -> void:
 		for f in 2:
 			sunk = minf(sunk, minf(sole(m, f, MechModel.TOE).y, sole(m, f, -MechModel.HEEL).y))
 	check(sunk > -0.08, "a hard landing bends the knees, not the floor (%.2f m)" % sunk)
+
+
+## Press the crouch button once.
+func duck(m: Mech) -> void:
+	await physics_frame
+	m.input.duck = true                # for exactly one tick
+	await physics_frame
+	m.input.duck = false
+	await secs(0.4)
+
+
+## Crouching: shorter, slower, and out of the way of shots.
+func crouches(m: Mech, foe: Mech) -> void:
+	place(m, Vector3(30, 0, 30), Vector3(30, 3, 0))
+	await secs(0.1)
+	var gun := m.gun_pivot().y
+	await duck(m)
+	check(m.ducking and m._shape.height < 4.0 and m.gun_pivot().y < gun - 0.9, "crouching makes it shorter, gun and all (%.1f m lower)" % (gun - m.gun_pivot().y))
+	m.input.move = Vector2(0, 1)
+	await secs(0.8)
+	check(absf(m.velocity.length() - Tuning.DUCK_SPEED) < 0.3, "it creeps along (%.0f m/s)" % m.velocity.length())
+	m.input.sprint = true
+	await secs(0.5)
+	check(not m.ducking and m._shape.height == Mech.TALL and m.velocity.length() > 12.0, "sprinting stands it up")
+	m.input.sprint = false
+	m.input.move = Vector2.ZERO
+	await secs(0.5)
+	await duck(m)
+	await duck(m)
+	check(not m.ducking, "pressing again stands it up")
+	await duck(m)
+	m.input.jump = true
+	await secs(0.15)
+	m.input.jump = false
+	check(not m.ducking and m.position.y > 0.5, "jumping stands it up")
+	await secs(1.0)
+	# a shot at its head goes over when it crouches
+	for down in [false, true]:
+		place(m, Vector3(30, 0, 30), Vector3(30, 3, 0))
+		place(foe, Vector3(30, 0, 8), Vector3(30, 4.6, 30))
+		foe.input.used_mouse = true
+		if down:
+			await duck(m)
+			foe.look_towards(Vector3(30, 4.6, 30))
+		await secs(0.1)
+		foe.input.fire = true
+		await secs(0.05)
+		foe.input.fire = false
+		await secs(0.8)
+		check((m.health == m.max_health) == down, "a shot at its head %s" % ("goes over it when it crouches" if down else "hits it standing"))
+	# behind one container, standing it can be shot, crouched it can't
+	place(foe, Vector3(0, 0, 0), Vector3(0, 3, 30))
+	place(m, Vector3(0, 0, 24.5), Vector3(0, 3, 0))
+	await secs(0.1)
+	var top := func() -> bool:
+		var hit := foe.ray(foe.gun_pivot(), m.global_position + Vector3(0, m._shape.height - 0.4, 0))
+		return not hit.is_empty() and hit.collider == m
+	var before: bool = top.call()
+	await duck(m)
+	check(before and not top.call(), "behind a single container it is out of sight only when crouched")
+	place(m, Vector3(30, 0, 30), Vector3(30, 3, 0))
+	check(not m.ducking and m._shape.height == Mech.TALL, "a new round starts standing up")
+	foe.input.used_mouse = false
 
 
 ## Sprinting and dodging: fast, short, and they share one store of energy.
@@ -363,6 +428,7 @@ func _run() -> void:
 	check(steps >= 5 and steps <= 8, "footsteps match the legs (%d in 2 s)" % steps)
 	await looks(main.mechs[0])
 	await bursts(main.mechs[0], main.mechs[1])
+	await crouches(main.mechs[0], main.mechs[1])
 
 	# draw
 	await begin(main.Mode.VERSUS)
@@ -421,6 +487,11 @@ func _run() -> void:
 	await secs(0.15)
 	check(main.mechs[0].velocity.y > 1.0, "A jumps")
 	button(3, JOY_BUTTON_A, false)
+	await secs(1.0)
+	button(3, JOY_BUTTON_B, true)
+	await secs(0.3)
+	check(main.mechs[0].ducking and not main.mechs[1].ducking, "B crouches, and holding it doesn't stand up again")
+	button(3, JOY_BUTTON_B, false)
 	button(3, JOY_BUTTON_START, true)
 	await process_frame
 	await process_frame

@@ -15,24 +15,29 @@ const SHIN := 0.042 * SIZE         # knee to ankle
 const ANKLE := 0.45                # height of the ankle when the foot is flat
 const TOE := 0.75                  # the foot rolls over this point, this far ahead of the ankle
 const HEEL := 0.5
-const KNEE_MAX := 1.95             # radians; tighter than this and the leg plates cut into each other
+const KNEE_MAX := 2.5              # radians; tighter than this and the leg plates cut into each other
 
 # Walking. All guesses until playtested.
 const STRIDE := 1.1                # radians of the walk for each metre covered
-const RUN_DOWN := 0.33             # sprinting, a foot is on the floor for this part of each stride (walking: half)
-const RUN_DROP := 0.16             # and the hips ride this much lower still
+const RUN_DOWN := 0.26             # sprinting, a foot is on the floor for this part of each stride (walking: half)
+const RUN_DROP := 0.12             # and the hips ride this much lower still
 const STEP_FRONT := 1.1            # how far ahead of the hips a foot comes down
 const STEP_LIFT := 0.35            # how high a foot swings
 const WALK_DROP := 0.24            # the hips ride this much lower while walking
 const WALK_BOB := 0.09             # and sink this much more as each foot takes the weight
 const ARM_SWING := 0.32
+# Sprinting. The hips drop onto the leading leg and are thrown up again between steps.
+const RUN_BOB := 0.17
+const RUN_LEAN := 0.26             # radians the body leans into a sprint
+const RUN_LIFT := 0.62             # how much higher a foot swings: a heel kick, then a high knee
+const RUN_ARMS := 0.75
 
 const GUN_POST := 0.45             # from the shoulder up to the middle of the gun
 
 var hull: Node3D
 var gun: Node3D
 var foot: Array = []               # left, right
-var sink := 0.0                    # how much lower the hull is than standing still, metres
+var gun_at := Mech.GUN_PIVOT       # where the gun turns, from the mech's feet; shots start from here
 var _pelvis: Node3D
 var _thigh: Array = []
 var _shin: Array = []
@@ -43,6 +48,7 @@ var _colour: Color
 var _walk := 0.0                   # 0 standing, 1 walking
 var _turn := 0.0                   # stepping on the spot while the legs turn
 var _air := 0.0                    # 0 on the floor, 1 jumping
+var _lean := 0.0
 var _rise := 0.0                   # 1 going up, 0 coming down
 
 static var _wear: NoiseTexture2D
@@ -51,6 +57,12 @@ static var _wear: NoiseTexture2D
 ## Radians of the walk for each metre covered. A sprint has longer strides, with both feet off the floor between them.
 static func stride(run: float) -> float:
 	return STRIDE * 2.0 * lerpf(0.5, RUN_DOWN, run)
+
+
+func reset() -> void:
+	gun_at = Mech.GUN_PIVOT
+	_walk = 0.0
+	_lean = 0.0
 
 
 func setup(colour: Color) -> void:
@@ -79,7 +91,7 @@ func setup(colour: Color) -> void:
 
 ## Put every piece in its place. Angles are radians, `phase` is how far through the walk it is,
 ## `speed` is 0 to 1, `turning` how fast the legs turn, `crouch` how much shorter the legs
-## are, `above` how far it is off the floor it jumped from.
+## are, `run` 0 (walking) to 1 (sprinting), `duck` 0 to 1 crouched, `back` walking backwards, `above` how far it is off the floor it jumped from.
 func pose(delta: float, m: Dictionary) -> void:
 	_walk = move_toward(_walk, clampf(m.speed * 4.0, 0.0, 1.0), delta * 6.0)
 	_turn = move_toward(_turn, 0.0 if m.speed > 0.05 else clampf(m.turning, 0.0, 1.0), delta * 5.0)
@@ -90,37 +102,46 @@ func pose(delta: float, m: Dictionary) -> void:
 
 	# hips: lower while walking, sinking as each foot takes the weight
 	var bob := WALK_BOB * (0.5 + 0.5 * cos(2.0 * (m.phase - PI / 2.0) - 0.7))
-	var drop: float = m.crouch * HIP + _walk * ground * (WALK_DROP + bob + RUN_DROP * m.run)
-	sink = drop
+	var run: float = m.run * _walk * ground
+	var down := lerpf(0.5, RUN_DOWN, m.run)
+	# lowest over the foot that is on the floor, highest in the leap between steps
+	var leap := -RUN_BOB * cos(2.0 * (m.phase + PI / 2.0) - TAU * down)
+	var easy: float = 1.0 - 0.75 * m.duck          # crouched, the knees already soak it up
+	var drop: float = m.crouch * HIP + _walk * ground * easy * (WALK_DROP + bob * (1.0 - run)) + run * (RUN_DROP - leap)
+	drop = minf(drop + Tuning.DUCK * m.duck, HIP - ANKLE - 1.0)
+	_lean = move_toward(_lean, (-0.5 if m.back else 1.0) * RUN_LEAN * run + 0.1 * m.duck, delta * 1.6)
 	var hip := lerpf(HIP - drop, 1.0, fall)
 	_pelvis.position = Vector3(0, hip, fall * 0.5) / SIZE
-	_pelvis.rotation = Vector3(fall * 1.4, 0, 0)
+	_pelvis.rotation = Vector3(fall * 1.4 + _lean, 0, 0)
 	rotation.y = m.legs
 	hull.rotation = Vector3(0, angle_difference(m.legs, m.hull), 0.02 * sin(m.phase) * _walk * ground)
 
 	for i in 2:
 		var part := fposmod(m.phase / TAU + 0.25 + (0.5 if i == 1 else 0.0), 1.0)
 		# x = ahead of the hips, y = height of the ankle above the floor, z = toe down
-		var at := Vector3(0.12 if i == 0 else -0.12, ANKLE, 0.0).lerp(_step(part, lerpf(0.5, RUN_DOWN, m.run)), _walk)
+		var at := _stand(i, m.duck).lerp(_step(part, down, m.run), _walk)
 		at.y += STEP_LIFT * maxf(sin((part - 0.5) * TAU), 0.0) * _turn
 		# in the air the feet hang from the hips: toes down going up, feet reaching for the floor coming down
 		var up := Vector3(0.1 if i == 0 else -0.35, -2.12, 0.6 if i == 0 else 0.75)
-		var down := Vector3(0.45 if i == 0 else -0.1, -1.92, -0.08 if i == 0 else 0.2)
-		var hang := down.lerp(up, _rise)
+		var fell := Vector3(0.45 if i == 0 else -0.1, -1.92, -0.08 if i == 0 else 0.2)
+		var hang := fell.lerp(up, _rise)
 		hang.y += hip
 		at = at.lerp(hang, _air)
 		at.y = maxf(at.y, _roll(0.0, at.z).y - m.above)      # never through the floor
 		at = at.lerp(Vector3(-1.1, 0.75, 1.3), fall)      # knocked out: down on its knees
 		_reach(i, at.x - fall * 0.5, at.y - hip, at.z, _pelvis.rotation.x)
-		var swing := (1.0 if i == 0 else -1.0) * sin(m.phase) * ARM_SWING * _walk * ground
+		var swing := (1.0 if i == 0 else -1.0) * sin(m.phase) * lerpf(ARM_SWING, RUN_ARMS, m.run) * _walk * ground
 		_arm[i].rotation.x = 0.2 + swing + 0.3 * _air * _rise - 0.6 * _air * (1.0 - _rise) + 0.35 * m.crouch - 0.9 * fall
 		_forearm[i].rotation.x = -1.2 + 0.4 * swing + 0.4 * _air + 0.8 * fall
+	if fall == 0.0:
+		var way := Basis(Vector3.UP, m.hull)
+		gun_at = way.inverse() * (hull.global_transform * gun.position - get_parent().global_position)
 	_paint.albedo_color = _colour.lerp(Color.WHITE, m.glow)
 
 
 ## Where a foot is during the walk. For the first part (`down`: half, less at a sprint) it stands on the floor while the mech moves
 ## over it, rolling from heel to toe; for the rest it swings forward.
-func _step(part: float, down: float) -> Vector3:
+func _step(part: float, down: float, run: float) -> Vector3:
 	var travel := PI / STRIDE
 	if part < down:
 		var s := part / down
@@ -132,9 +153,15 @@ func _step(part: float, down: float) -> Vector3:
 	# leaves and meets the floor already moving backwards with it, so the foot doesn't skid
 	var hold := travel * 0.6
 	at.x = _curve(a.x, b.x, -hold, u)
-	at.y += STEP_LIFT * (1.0 + 2.0 * (0.5 - down)) * sin(PI * u)
-	at.z = lerpf(a.z, b.z, smoothstep(0.0, 0.8, u))
+	at.y += (STEP_LIFT + RUN_LIFT * run) * sin(PI * u)
+	at.z = lerpf(a.z, b.z, smoothstep(0.0, 0.8, u)) + 0.25 * run * sin(PI * u)
 	return at
+
+
+## Where a foot is standing still. Crouched, one foot is forward and the other back on its toes.
+func _stand(i: int, duck: float) -> Vector3:
+	var at := Vector3(0.12 if i == 0 else -0.12, ANKLE, 0.0)
+	return at.lerp(_roll(0.6, 0.0) if i == 0 else _roll(-0.75, 0.55), duck)
 
 
 func _tilt(s: float) -> float:

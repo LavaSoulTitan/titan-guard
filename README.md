@@ -20,10 +20,14 @@ More mechs, weapons and arenas come later.
 | Jump | A | Space |
 | Sprint | Hold LT | Hold Shift |
 | Dodge left, right | LB, RB | Q, E |
+| Crouch, stand up | B | C |
 | Pause | START | Esc |
 
 Sprinting and dodging use the same BOOST bar, bottom right. A full bar is about two and a half seconds of
 sprinting, or two quick dodges, and it fills again after a short rest.
+
+Crouched, the mech is about a metre lower and slower, so shots at its head go over and a single container hides it.
+Jumping, sprinting or dodging stands it up again.
 
 Up/down aiming is inverted (stick up looks down). Each player can change it on the main menu or the pause screen.
 

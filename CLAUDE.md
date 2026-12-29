@@ -40,10 +40,14 @@ and is only a reference for mechs, weapons and rules.
   the one source of truth for the camera, so the crosshair and the shots always agree.
 - Sprint and dodge (mech._use_boost, _dodge): one store of energy, `boost`, numbers under "Boost" in tuning.gd. A sprint takes
   longer strides (MechModel.stride, RUN_DOWN) so the feet still never skid.
+- Crouch (mech._duck, B or C, tap on and off; the parent asked for a way to duck): 1.1 m lower, slower, a shorter hit shape. Aim at
+  `mech.chest()`, not position + CHEST, or shots go over a crouched mech. Computer mechs don't crouch yet.
 - mech_model.gd: what a mech looks like: the Rustback model (models/rustback.glb), its paint, the shoulder blaster and every
   movement of its legs and arms. The walk is worked out while playing, not recorded: `_step()` says where each foot is, `_reach()`
-  bends the leg to get it there, so a foot on the floor never skids. Looks only, except `sink` (how low the hull rides), which
-  mech.gd uses so shots start at the barrel you see. Every mech is a Rustback in its own paint (main.gd PAINT, RIVALS) for now.
+  bends the leg to get it there, so a foot on the floor never skids. Looks only, except `gun_at` (where the gun
+  really is after leaning, bobbing and crouching), which mech.gd uses so shots start at the barrel you see.
+  A sprint is its own movement, not a faster walk (the parent asked, 2026-12-29): RUN_* numbers, long strides with both feet
+  off the floor, body leaning in. Every mech is a Rustback in its own paint (main.gd PAINT, RIVALS) for now.
   The model is toy size, faces +Z and has no textures; legs and arms turn about X only.
 - settings.gd: remembered choices (inverted aim per player, default on; sound volume) in user://settings.cfg; tests use another file.
 - brain.gd: plays one mech for the computer. It only presses a player's buttons and turns no faster than a stick; its

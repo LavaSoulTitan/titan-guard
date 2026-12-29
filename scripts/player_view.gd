@@ -120,6 +120,6 @@ func _bar(r: Rect2, part: float, c: Color) -> void:
 
 
 func _sees(f: Mech) -> bool:
-	var q := PhysicsRayQueryParameters3D.create(camera.global_position, f.global_position + Vector3(0, 4.4, 0), Arena.WORLD_LAYER)
+	var q := PhysicsRayQueryParameters3D.create(camera.global_position, f.chest() + Vector3(0, 1.3, 0), Arena.WORLD_LAYER)
 	var hit := mech.get_world_3d().direct_space_state.intersect_ray(q)
 	return not hit or hit.collider in _in_the_way()
