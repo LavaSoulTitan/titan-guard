@@ -36,9 +36,10 @@ const HELP_SLOW := 0.6         # the crosshair turns this much slower over a mec
 const CAM_PIVOT := 3.0         # the point on the mech the camera swings round (height)
 const CAM_SPLIT := {"offset": Vector3(3.4, 2.0, 11.5), "fov": 56.0}   # concept A, side by side
 const CAM_SOLO := {"offset": Vector3(4.6, 2.7, 14.8), "fov": 48.0}    # concept C, one player
-const CAM_GUN := {"offset": Vector3(1.25, 1.35, 0.1), "fov": 56.0}    # a computer mech looks along its gun
+const CAM_GUN := {"offset": GUN_PIVOT - Vector3(0, CAM_PIVOT, 0), "fov": 56.0}    # a computer mech looks along its gun
 
 # Blaster
+const GUN_PIVOT := Vector3(1.33, 5.0, 0.95)   # on top of the right shoulder: x = right, y = up, z = back
 const SHOT_SPEED := 60.0
 const SHOT_DAMAGE := 8.0
 const SHOT_GAP := 0.2          # seconds between shots

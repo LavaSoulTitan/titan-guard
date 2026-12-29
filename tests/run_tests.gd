@@ -53,6 +53,57 @@ func button(pad: int, which: JoyButton, down: bool) -> void:
 	Input.parse_input_event(e)
 
 
+## The spot under a foot's toes (or heel), in the world.
+func sole(m: Mech, foot: int, ahead: float) -> Vector3:
+	return m.model.foot[foot].global_transform * (Vector3(0, -MechModel.ANKLE, ahead) / MechModel.SIZE)
+
+
+## The model agrees with the rules: feet don't skid or sink, and the gun is where shots start.
+func looks(m: Mech) -> void:
+	for way in [1.0, -1.0, 0.5]:
+		place(m, Vector3(30, 0, 30 if way > 0.0 else 0), Vector3(30, 3, -30))
+		m.input.move = Vector2(0, way)
+		await secs(0.7)
+		var skid := 0.0
+		var down := 0
+		var low := 0.0
+		var off := 0.0
+		var was := [null, null]
+		for i in 60:
+			await process_frame
+			m._pose(0.0)               # as it will be drawn this frame
+			for f in 2:
+				var toe := sole(m, f, MechModel.TOE)
+				low = minf(low, minf(toe.y, sole(m, f, -MechModel.HEEL).y))
+				if toe.y < 0.02:
+					if was[f] != null:
+						skid += Vector2(toe.x - was[f].x, toe.z - was[f].z).length()
+						down += 1
+					was[f] = toe
+				else:
+					was[f] = null
+			var tip: Vector3 = m.model.gun.global_transform * Vector3(0, 0, Mech.BARREL / MechModel.SIZE)
+			off = maxf(off, tip.distance_to(m.muzzle()))
+		var speed := skid / maxf(down, 1.0) * 60.0
+		check(down > 20 and speed < 0.8, "a foot on the floor stays put, walking at %d%% (slides %.2f m/s)" % [way * 100.0, speed])
+		check(low > -0.08, "feet don't sink into the floor (%.2f m)" % low)
+		check(off < 0.2, "shots leave from the end of the gun's barrel (%.2f m off)" % off)
+	m.input.move = Vector2.ZERO
+	await secs(1.0)
+	var rest: Vector3 = m.model.gun.global_transform * Vector3(0, 0, Mech.BARREL / MechModel.SIZE)
+	check(rest.distance_to(m.muzzle()) < 0.05, "standing still they match exactly (%.3f m)" % rest.distance_to(m.muzzle()))
+	m.input.jump = true
+	await secs(0.05)
+	m.input.jump = false
+	var sunk := 0.0
+	for i in 90:
+		await process_frame
+		m._pose(0.0)
+		for f in 2:
+			sunk = minf(sunk, minf(sole(m, f, MechModel.TOE).y, sole(m, f, -MechModel.HEEL).y))
+	check(sunk > -0.08, "a hard landing bends the knees, not the floor (%.2f m)" % sunk)
+
+
 func _run() -> void:
 	Settings.path = "user://test_settings.cfg"       # never the real one
 	DirAccess.remove_absolute(Settings.path)
@@ -206,6 +257,7 @@ func _run() -> void:
 	main.mechs[0].input.move = Vector2.ZERO
 	var steps: int = main.sound.played.get("step", 0)
 	check(steps >= 5 and steps <= 8, "footsteps match the legs (%d in 2 s)" % steps)
+	await looks(main.mechs[0])
 
 	# draw
 	await begin(main.Mode.VERSUS)

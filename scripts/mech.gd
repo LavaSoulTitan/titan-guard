@@ -1,6 +1,7 @@
 class_name Mech
 extends CharacterBody3D
-## A simple test mech made of plain shapes, about 5 m tall. Forward is -Z.
+## One mech, about 5 m tall: how it walks, jumps, aims, shoots and gets hurt. Forward is -Z.
+## What it looks like is in mech_model.gd.
 ## The hull turns to where the player looks and the legs turn to where they walk.
 ## The gun sits on the right shoulder, and shots leave from its barrel.
 
@@ -9,14 +10,14 @@ signal stomped(at: Vector3, strength: float)     # took off or landed
 signal made_sound(what: String, at: Vector3, strength: float)
 signal knocked_out(mech: Mech, by: Mech)
 
-const HIP := 2.6                                 # height of the hips
 const CHEST := Vector3(0, 3.1, 0)
-const GUN_PIVOT := Vector3(1.25, 4.35, 0.1)     # on the hull
+const GUN_PIVOT := Tuning.GUN_PIVOT              # on the right shoulder
 const BARREL := 1.9                              # from the pivot to the end of the barrel
 
 var pid := 0
 var team := 0                      # shots from the same team do nothing
-var colour := Color.WHITE
+var colour := Color.WHITE          # its shots and its health bar
+var paint := Color.WHITE           # its body
 var input := PlayerInput.new()
 var foes: Array = []               # the mechs this one fights
 var shots: Shots                   # who draws and moves the bullets
@@ -46,13 +47,11 @@ var _landed := 0.0                 # how hard the last landing was (0 to 1), fad
 var _crouch := 0.0                 # how much shorter the legs are (0 to 1)
 var _cam_y := 0.0                  # the height the camera follows
 
-var _hull: Node3D
-var _legs: Node3D
-var _leg := []
-var _gun: Node3D
-var _body_mat: StandardMaterial3D
+var model := MechModel.new()
+var _legs := 0.0                   # which way the legs face, radians
 var _stride := 0.0
 var _fall := 0.0
+var _floor_y := 0.0                # the height of the floor it last stood on
 
 
 func _ready() -> void:
@@ -64,7 +63,8 @@ func _ready() -> void:
 	shape.shape.height = 5.0
 	shape.position.y = 2.5
 	add_child(shape)
-	_build()
+	model.setup(paint)
+	add_child(model)
 
 
 ## Back to full health at a start spot, with the crosshair on `look_at_point`.
@@ -84,7 +84,7 @@ func reset(at: Vector3, look_at_point: Vector3) -> void:
 	_crouch = 0.0
 	_cam_y = at.y
 	look_towards(look_at_point)
-	_legs.rotation.y = deg_to_rad(yaw)
+	_legs = deg_to_rad(yaw)
 
 
 ## Put the crosshair on a spot. The camera is off to one side, so this takes a few goes.
@@ -182,7 +182,7 @@ func _jump(delta: float, free: bool) -> void:
 # ---------- aiming and shooting ----------
 
 func gun_pivot() -> Vector3:
-	return global_position + Basis(Vector3.UP, deg_to_rad(yaw)) * GUN_PIVOT - Vector3(0, _crouch * HIP, 0)
+	return global_position + Basis(Vector3.UP, deg_to_rad(yaw)) * GUN_PIVOT - Vector3(0, model.sink, 0)
 
 
 func muzzle() -> Vector3:
@@ -270,88 +270,33 @@ func take_hit(damage: float, by: Mech) -> void:
 # ---------- looks ----------
 
 func _pose(delta: float) -> void:
-	_hull.rotation.y = deg_to_rad(yaw)
-	var local := _hull.global_transform.affine_inverse() * aim_point - GUN_PIVOT
-	if local.length() > 0.1:
-		_gun.rotation = Vector3(atan2(local.y, Vector2(local.x, local.z).length()), atan2(-local.x, -local.z), 0)
+	var hull := deg_to_rad(yaw)
 	var flat := Vector2(velocity.x, velocity.z)
 	var speed := flat.length()
+	var legs := _legs
 	if speed > 0.5:
 		# legs face the way it walks; walking backwards they stay facing forward
 		var to := atan2(-flat.x, -flat.y)
-		if absf(angle_difference(to, _hull.rotation.y)) > PI / 2.0 + 0.1:
+		if absf(angle_difference(to, hull)) > PI / 2.0 + 0.1:
 			to += PI
 			speed = -speed
-		_legs.rotation.y = lerp_angle(_legs.rotation.y, to, minf(delta * 10.0, 1.0))
+		_legs = lerp_angle(_legs, to, minf(delta * 10.0, 1.0))
 	else:
-		_legs.rotation.y = lerp_angle(_legs.rotation.y, _hull.rotation.y, minf(delta * 4.0, 1.0))
+		_legs = lerp_angle(_legs, hull, minf(delta * 4.0, 1.0))
+	var turned := angle_difference(legs, _legs)
 	var before := floori(_stride / PI + 0.5)
-	_stride += speed * delta * 1.1
+	# turning on the spot it shuffles its feet round
+	_stride += speed * delta * MechModel.STRIDE + (absf(turned) * 2.5 if absf(speed) <= 0.5 else 0.0)
 	# a foot comes down each time the legs are furthest apart
 	if floori(_stride / PI + 0.5) != before and is_on_floor() and alive and absf(speed) > 1.5:
 		made_sound.emit("step", global_position, absf(speed) / Tuning.WALK_SPEED)
-	var swing := clampf(absf(speed) / Tuning.WALK_SPEED, 0.0, 1.0) * 0.55
-	if not is_on_floor():
-		swing = 0.25
-	for i in 2:
-		_leg[i].rotation.x = sin(_stride + i * PI) * swing
-	_body_mat.albedo_color = colour.lerp(Color.WHITE, 0.45 * hit_flash / Tuning.HIT_GLOW)
 	_fall = move_toward(_fall, 0.0 if alive else 1.0, delta * 2.2)
-	var tip := _fall * _fall * 1.45
-	var axis := Basis(Vector3.UP, _legs.rotation.y)
-	for n: Node3D in [_hull, _legs]:
-		n.position = axis * Vector3(0, 0, tip * 0.2)
-	_hull.rotation.x = -tip * 0.55
-	var hip := HIP * (1.0 - _crouch) - _fall * 1.7
-	_hull.position.y = hip
-	_legs.rotation.x = tip * 0.6
-	_legs.position.y = hip
-	_legs.scale.y = 1.0 - _crouch      # shorter legs, feet still on the floor
-
-
-func _build() -> void:
-	_body_mat = _mat(colour)
-	var dark := _mat(Color("2d3038"))
-	var steel := _mat(Color("8d949f"))
-	_legs = Node3D.new()
-	_legs.position.y = HIP
-	add_child(_legs)
-	_box(_legs, Vector3(1.6, 0.6, 0.9), Vector3.ZERO, dark)
-	for s in [-1.0, 1.0]:
-		var leg := Node3D.new()
-		leg.position = Vector3(s * 0.75, 0, 0)
-		_legs.add_child(leg)
-		_leg.append(leg)
-		_box(leg, Vector3(0.6, 1.4, 0.8), Vector3(0, -0.6, 0), _body_mat)
-		_box(leg, Vector3(0.5, 1.2, 0.6), Vector3(0, -1.7, 0.1), dark)
-		_box(leg, Vector3(0.8, 0.35, 1.5), Vector3(0, -2.4, -0.15), steel)
-	_hull = Node3D.new()
-	_hull.position.y = HIP
-	add_child(_hull)
-	_box(_hull, Vector3(2.0, 1.7, 2.1), Vector3(0, 1.15, 0), _body_mat)
-	_box(_hull, Vector3(1.4, 0.55, 0.2), Vector3(0, 1.45, -1.1), _mat(Color("16181f")))     # window: shows which way it faces
-	_box(_hull, Vector3(1.0, 0.7, 0.4), Vector3(0, 1.1, 1.2), dark)
-	for s in [-1.0, 1.0]:
-		_box(_hull, Vector3(0.5, 1.3, 0.7), Vector3(s * 1.3, 0.9, 0), dark)
-		_box(_hull, Vector3(0.45, 0.45, 1.3), Vector3(s * 1.3, 0.35, -0.5), _body_mat)
-	_gun = Node3D.new()
-	_hull.add_child(_gun)
-	_gun.position = GUN_PIVOT - Vector3(0, HIP, 0)
-	_box(_gun, Vector3(0.6, 0.6, 1.2), Vector3.ZERO, steel)
-	_box(_gun, Vector3(0.26, 0.26, 1.5), Vector3(0, 0, -1.15), dark)
-
-
-func _box(to: Node3D, size: Vector3, at: Vector3, m: Material) -> void:
-	var i := MeshInstance3D.new()
-	i.mesh = BoxMesh.new()
-	i.mesh.size = size
-	i.position = at
-	i.material_override = m
-	to.add_child(i)
-
-
-func _mat(c: Color) -> StandardMaterial3D:
-	var m := StandardMaterial3D.new()
-	m.albedo_color = c
-	m.roughness = 0.6
-	return m
+	if is_on_floor():
+		_floor_y = global_position.y
+	model.pose(delta, {
+		"hull": hull, "legs": _legs, "phase": _stride, "speed": absf(speed) / Tuning.WALK_SPEED,
+		"turning": absf(turned) / maxf(delta, 0.001), "crouch": _crouch, "on_floor": is_on_floor(),
+		"up": velocity.y, "above": maxf(global_position.y - _floor_y, 0.0), "fall": _fall, "glow": 0.45 * hit_flash / Tuning.HIT_GLOW,
+	})
+	if alive:
+		model.point_gun(aim_point)
