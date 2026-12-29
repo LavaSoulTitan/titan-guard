@@ -35,7 +35,10 @@ and is only a reference for mechs, weapons and rules.
 - settings.gd: remembered choices (inverted aim per player, default on; sound volume) in user://settings.cfg; tests use another file.
 - brain.gd: plays one mech for the computer. It only presses a player's buttons and turns no faster than a stick; its
   skill is one row of Tuning.SKILLS. Each is dealt a different tactic at random every round and changes it now and then
-  (Tuning.TACTICS, Brain.deal; the parent asked for this after they all swarmed together), and they steer apart (AI_APART).
+  (Tuning.TACTICS, Brain.deal; the parent asked for this after they all swarmed together), and they steer apart (AI_APART),
+  side-step until they are spread round the player (AI_SPREAD) and come round different sides of the arena (Brain.lane).
+  All its dice are Brain.rng: tests seed it, so a fight is the same every run. Never use the shared randf() for game
+  rules: the sound uses it too, and how often depends on the real clock.
   Opponents take turns to shoot (Brain.share_turns). arena.gd has the walking grid
   (`grid`, `path()`, `hide_spots`) it uses to get round cover. A computer mech looks along its gun (Tuning.CAM_GUN).
   Mechs have a `team`; shots from the same team do nothing. The computer's mechs are plain stand-ins with the designer's

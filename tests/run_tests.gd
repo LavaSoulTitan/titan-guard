@@ -54,7 +54,7 @@ func button(pad: int, which: JoyButton, down: bool) -> void:
 
 
 func _run() -> void:
-	Settings.path = "user://test_settings.cfg"       # never the real one
+	Settings.path = "user://test_settings_%d.cfg" % OS.get_process_id()      # never the real one; its own, so two runs at once don't clash
 	DirAccess.remove_absolute(Settings.path)
 	main = load("res://main.tscn").instantiate()
 	root.add_child(main)
@@ -290,7 +290,7 @@ func _run() -> void:
 
 	# 1 player against the computer
 	main.pads = []
-	seed(7)                       # the computer's aim wanders at random: the same every test run
+	Brain.rng.seed = 7            # the computer's dice: the same fight every test run
 	Settings.opponents = 1
 	Settings.skill = 1
 	main.start(main.Mode.COMPUTER)
@@ -355,21 +355,31 @@ func _run() -> void:
 		Brain.deal(main.brains)
 		deals[", ".join(names.call())] = true
 	check(deals.size() > 1, "and not the same ones every round (%d different deals in 8)" % deals.size())
-	await secs(Tuning.COUNTDOWN + 9.0)
-	var gap := 0.0
-	var round_ := 0.0
-	for i in 360:
-		await physics_frame
-		var nearest := 99.0
-		var widest := 0.0
-		for x: Mech in main.mechs.slice(1):
-			for y: Mech in main.mechs.slice(1):
-				if x != y:
-					nearest = minf(nearest, x.position.distance_to(y.position))
-					widest = maxf(widest, rad_to_deg((x.position - me.position).angle_to(y.position - me.position)))
-		gap += nearest / 360.0
-		round_ += widest / 360.0
-	check(gap > 6.0 and round_ > 40.0, "they spread out round the player instead of bunching (nearest two %.0f m apart, %d degrees round the player)" % [gap, round_])
+	# three different fights, with a player who stands still: how close the nearest two opponents
+	# are, and how far round the player the group reaches, from 9 to 17 seconds in
+	for dice in [1, 4, 7]:
+		Brain.rng.seed = dice
+		main.start(main.Mode.COMPUTER)
+		me = main.mechs[0]
+		me.input.scripted = true
+		await secs(Tuning.COUNTDOWN + 9.0)
+		var gap := 0.0
+		var round_ := 0.0
+		var bunched := 0.0
+		for i in 960:
+			await physics_frame
+			var nearest := 99.0
+			var widest := 0.0
+			for x: Mech in main.mechs.slice(1):
+				for y: Mech in main.mechs.slice(1):
+					if x != y:
+						nearest = minf(nearest, x.position.distance_to(y.position))
+						widest = maxf(widest, rad_to_deg((x.position - me.position).angle_to(y.position - me.position)))
+			gap += nearest / 960.0
+			round_ += widest / 960.0
+			bunched += (100.0 / 960.0) if nearest < 5.0 else 0.0
+		check(main.state == main.State.FIGHT and gap > 8.0 and bunched < 25.0 and round_ > 40.0,
+			"%s: they spread out instead of bunching (nearest two %.0f m apart, within 5 m %d%% of the time, %d degrees round the player)" % [", ".join(names.call()), gap, bunched, round_])
 	var mind: Brain = main.brains[0]
 	var had: String = mind.tactic.name
 	mind._rethink = 0.01
@@ -436,5 +446,6 @@ func _run() -> void:
 	check(not AudioServer.is_bus_mute(0), "and it comes back on")
 	main.show_menu()
 	check(not paused and main.mechs.is_empty(), "back to the menu")
+	DirAccess.remove_absolute(Settings.path)
 	print("%d of %d checks passed" % [checks - fails, checks])
 	quit(1 if fails else 0)

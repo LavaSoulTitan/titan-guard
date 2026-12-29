@@ -38,7 +38,8 @@ An orange X shows where cover will stop your shot before it reaches the crosshai
   behind cover when hurt. On EASY and NORMAL only one of them fires at a time.
 
 Each opponent is dealt a different tactic at random every round (rush in, hang back, go round the
-side, or skirmish), changes it now and then, and keeps apart from the others.
+side, or skirmish), changes it now and then, comes round a different side of the arena, and spreads
+out round you so the group doesn't fight as one clump.
 
 A curve round the crosshair shows which side a shot that hit you came from (top = in front).
 
