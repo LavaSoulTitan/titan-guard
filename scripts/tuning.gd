@@ -90,6 +90,7 @@ const TACTICS := [
 ]
 const AI_RETHINK := [12.0, 20.0]   # seconds before an opponent changes tactic (shortest, longest)
 const AI_APART := 8.0          # opponents closer together than this move apart
+const AI_SPREAD := 50.0        # and they side-step until they are this many degrees apart, seen from the player
 const AI_TURN_TIME := 3.0      # seconds before another opponent gets the turn to shoot
 const AI_HIDE_HURT := 0.3      # it hides after losing this part of its health
 const AI_HIDE_TIME := 2.5      # seconds it stays behind cover

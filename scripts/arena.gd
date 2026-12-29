@@ -14,6 +14,7 @@ const MECH_LAYER := 2
 
 var cover: Array = []                  # [middle of its base, size] of every piece of cover
 var grid := AStarGrid2D.new()          # where a mech can walk, for the computer opponents
+var _lanes := {}                       # -1 and 1: the same grid, but one side of the arena costs more to cross
 var hide_spots: Array = []             # places next to cover tall enough to hide behind
 
 var _solid := {}      # body -> its solid picture
@@ -83,6 +84,22 @@ func _make_grid() -> void:
 					if c[1].y >= 3.5:
 						tall[id] = true
 			grid.set_point_solid(id, shut)
+	# Two more copies for opponents told to come round the left or the right side of the arena,
+	# so a group doesn't all take the same shortest way to the player.
+	for lane in [-1, 1]:
+		var g := AStarGrid2D.new()
+		g.region = grid.region
+		g.cell_size = grid.cell_size
+		g.offset = grid.offset
+		g.diagonal_mode = grid.diagonal_mode
+		g.update()
+		for x in g.region.size.x:
+			for z in g.region.size.y:
+				var id := Vector2i(x, z)
+				g.set_point_solid(id, grid.is_point_solid(id))
+				if g.get_point_position(id).x * lane < 6.0:
+					g.set_point_weight_scale(id, 3.0)
+		_lanes[lane] = g
 	for id: Vector2i in tall:
 		for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
 			var n: Vector2i = id + d
@@ -118,9 +135,11 @@ func free_cell(at: Vector3) -> Vector2i:
 
 
 ## A way to walk from one spot to another, round the cover. Empty if there is none.
-func path(from: Vector3, to: Vector3) -> PackedVector3Array:
+## lane: -1 or 1 prefers that side of the arena (x below or above 0); 0 is the shortest way.
+func path(from: Vector3, to: Vector3, lane := 0) -> PackedVector3Array:
 	var out := PackedVector3Array()
-	for p in grid.get_point_path(free_cell(from), free_cell(to)):
+	var g: AStarGrid2D = _lanes.get(lane, grid)
+	for p in g.get_point_path(free_cell(from), free_cell(to)):
 		out.append(Vector3(p.x, 0, p.y))
 	return out
 

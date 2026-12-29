@@ -47,6 +47,7 @@ var _note: Label
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	Settings.read()
+	Brain.rng.randomize()
 	pads = Input.get_connected_joypads()
 	pads.sort()
 	_order = pads.duplicate()
