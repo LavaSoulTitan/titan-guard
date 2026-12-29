@@ -214,6 +214,18 @@ func _aim() -> void:
 					var same := c.origin + dir * (chest - c.origin).dot(dir)
 					aim_point = same.lerp(chest, Tuning.HELP_PULL)
 					break
+	if not on_target:
+		# Aiming beside a mech (to lead it, say): the shot crosses the crosshair at that mech's
+		# distance. Otherwise it would cross far behind, on the back wall, and pass the mech
+		# to one side of the crosshair. This is not aim help: nothing is pulled towards the mech.
+		var limit := c.origin.distance_to(aim_point) - 1.0
+		var nearest := deg_to_rad(Tuning.MEET_CONE)
+		for f: Mech in foes:
+			var to := f.global_position + CHEST - c.origin
+			var depth := to.dot(dir)
+			if f.alive and depth > cam.offset.z + 4.0 and depth < limit and dir.angle_to(to) < nearest:
+				nearest = dir.angle_to(to)
+				aim_point = c.origin + dir * depth
 	blocked = null
 	var way := ray(gun_pivot(), aim_point)
 	if way and not way.collider is Mech and way.position.distance_to(aim_point) > 1.0:

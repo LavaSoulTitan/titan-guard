@@ -55,6 +55,7 @@ and is only a reference for mechs, weapons and rules.
 
 ## Next
 1. The parent and the designer playtest 1 PLAYER; tune Tuning.SKILLS, AI_HEALTH and the rest (all guesses).
-2. Known and left alone for now: when the crosshair is beside a mech, not on it, the shot meets the crosshair far
-   behind, so it passes the mech a little to the left (the gun sits left of the camera).
+2. For the parent to check when playing: leading a moving mech. A shot aimed beside a mech now crosses the crosshair at
+   that mech's distance (Tuning.MEET_CONE, mech._aim); before, it crossed far behind and passed up to a metre to one side.
+   The coordinator asked for this, not the parent.
 3. The Rustback model with a walk animation, then more mechs, weapons and arenas one at a time.
