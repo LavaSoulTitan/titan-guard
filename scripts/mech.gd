@@ -202,12 +202,11 @@ func _use_boost(delta: float, free: bool) -> void:
 			tired = false
 
 
-## A low, fast hop the way the stick points (to the right if it points nowhere).
+## A low, fast hop straight to the left or right, whichever way the stick points.
 func _dodge(free: bool) -> void:
-	if not (free and input.dodge and is_on_floor()) or dodging or _wind_up > 0.0 or _dodge_wait > 0.0 or boost < Tuning.DODGE_COST:
+	if not (free and input.dodge != 0 and is_on_floor()) or dodging or _wind_up > 0.0 or _dodge_wait > 0.0 or boost < Tuning.DODGE_COST:
 		return
-	var way := input.move.normalized() if input.move.length() > 0.3 else Vector2.RIGHT
-	velocity = Basis(Vector3.UP, deg_to_rad(yaw)) * Vector3(way.x, 0, -way.y) * Tuning.DODGE_SPEED + Vector3(0, Tuning.DODGE_HOP, 0)
+	velocity = Basis(Vector3.UP, deg_to_rad(yaw)) * Vector3(input.dodge, 0, 0) * Tuning.DODGE_SPEED + Vector3(0, Tuning.DODGE_HOP, 0)
 	dodging = true
 	boost -= Tuning.DODGE_COST
 	_boost_wait = Tuning.BOOST_DELAY

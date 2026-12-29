@@ -153,7 +153,7 @@ func _physics_process(delta: float) -> void:
 	inp.fire = false
 	inp.jump = false
 	inp.sprint = false
-	inp.dodge = false
+	inp.dodge = 0
 	inp.used_mouse = true          # no aim help for the computer
 	_foe = null
 	for f: Mech in mech.foes:
@@ -378,8 +378,7 @@ func _walk(delta: float, go: Vector3) -> void:
 	if _dodge_now:
 		_dodge_now = false
 		if mode == Mode.FIGHT:
-			mech.input.move = Vector2(_side, 0)
-			mech.input.dodge = true
+			mech.input.dodge = 1 if _side > 0.0 else -1
 	# walking into something: hop, and try the other way
 	if go.length() > 0.5 and _flat(mech.velocity).length() < 1.5 and mech.is_on_floor():
 		_stuck += delta

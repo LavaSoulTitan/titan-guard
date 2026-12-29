@@ -126,18 +126,18 @@ func bursts(m: Mech, foe: Mech) -> void:
 	var from := m.position
 	var top := 0.0
 	var took := 0.0
-	m.input.move = Vector2(1, 0)
-	m.input.dodge = true
+	m.input.move = Vector2(0, 1)      # the stick doesn't matter
+	m.input.dodge = 1
 	await physics_frame
 	await physics_frame
-	m.input.dodge = false
+	m.input.dodge = 0
 	m.input.move = Vector2.ZERO
 	while m.dodging and took < 2.0:
 		await physics_frame
 		took += 1.0 / 120.0
 		top = maxf(top, m.position.y)
 	await secs(0.2)
-	var far := m.position.distance_to(from)
+	var far := m.position.x - from.x
 	check(far > 5.0 and far < 10.0 and took < 0.45, "a dodge throws it sideways fast (%.1f m in %.2f s)" % [far, took])
 	check(top > 0.2 and top < 1.2, "much lower than a jump (%.1f m)" % top)
 	check(main.sound.played.get("dodge", 0) == 1, "and it has its own sound")
@@ -145,10 +145,9 @@ func bursts(m: Mech, foe: Mech) -> void:
 	place(m, Vector3(0, 0, 36), Vector3(0, 3, -30))
 	main.sound.played.clear()
 	for i in 180:
-		m.input.move = Vector2(1.0 if i % 120 < 60 else -1.0, 0)
-		m.input.dodge = true
+		m.input.dodge = 1 if i % 120 < 60 else -1
 		await physics_frame
-	m.input.dodge = false
+	m.input.dodge = 0
 	m.input.move = Vector2.ZERO
 	var count: int = main.sound.played.get("dodge", 0)
 	check(count == 2, "only two dodges in a row, then it needs a rest (%d in 1.5 s)" % count)
@@ -161,10 +160,9 @@ func bursts(m: Mech, foe: Mech) -> void:
 	await secs(0.05)
 	foe.input.fire = false
 	check(main.shots.live_count() == 1, "(one shot is on its way)")
-	m.input.move = Vector2(-1, 0)
-	m.input.dodge = true
+	m.input.dodge = -1
 	await secs(0.05)
-	m.input.dodge = false
+	m.input.dodge = 0
 	m.input.move = Vector2.ZERO
 	await secs(1.0)
 	check(m.health == m.max_health, "a dodge gets out of the way of a shot from 30 m")
@@ -412,6 +410,13 @@ func _run() -> void:
 	for x in [JOY_AXIS_LEFT_Y, JOY_AXIS_RIGHT_X, JOY_AXIS_TRIGGER_RIGHT]:
 		axis(5, x, 0.0)
 	await secs(0.5)
+	for side in [[JOY_BUTTON_RIGHT_SHOULDER, 1.0, "RB dodges right"], [JOY_BUTTON_LEFT_SHOULDER, -1.0, "LB dodges left"]]:
+		button(3, side[0], true)
+		await secs(0.1)
+		var sideways: Vector3 = Basis(Vector3.UP, deg_to_rad(main.mechs[0].yaw)).inverse() * main.mechs[0].velocity
+		check(main.mechs[0].dodging and sideways.x * side[1] > 20.0, side[2])
+		button(3, side[0], false)
+		await secs(1.0)
 	button(3, JOY_BUTTON_A, true)
 	await secs(0.15)
 	check(main.mechs[0].velocity.y > 1.0, "A jumps")

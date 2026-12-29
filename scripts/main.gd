@@ -497,8 +497,8 @@ func _build_ui() -> void:
 	_buttons.add_theme_constant_override("separation", 14)
 	col.add_child(_buttons)
 	_note = _label(col, 22)
-	_label(col, 22).text = "Left stick: move     Right stick: aim     RT: fire     A: jump     LT: sprint     B: dodge     START: pause\n" \
-		+ "WASD: move     Mouse: aim     Left button: fire     Space: jump     Shift: sprint     Right button: dodge     Esc: pause     F11: full screen"
+	_label(col, 22).text = "Left stick: move     Right stick: aim     RT: fire     A: jump     LT: sprint     LB / RB: dodge left / right     START: pause\n" \
+		+ "WASD: move     Mouse: aim     Left button: fire     Space: jump     Shift: sprint     Q / E: dodge left / right     Esc: pause     F11: full screen"
 	_split.resized.connect(_layout)
 	_layout()
 

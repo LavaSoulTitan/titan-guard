@@ -18,7 +18,7 @@ and is only a reference for mechs, weapons and rules.
 - First arena (2026-12-29): the parent picked STEEL DECK, a cargo platform at sea, from four looks (the others were Volcanic,
   Crystal and Frost). Built on the test arena's cover layout. Playtested the same day: runs smoothly, floor and cover
   read well, the mech feels solid. Leave those.
-- From the same playtest: one-paced, so sprint (LT) and a low, fast side dodge (B) in short bursts; three opponents were too
+- From the same playtest: one-paced, so sprint (LT) and a low, fast side dodge (LB left, RB right: the parent's pick) in short bursts; three opponents were too
   hard on every level; opponents must not all walk at the player (snipe, flank, hide when badly hurt); the hit sound's clear
   ring is wanted, as it tells you that you hit. All built 2026-12-29, not playtested yet.
 - Open: the licence and the final name.

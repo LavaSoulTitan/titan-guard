@@ -19,7 +19,7 @@ More mechs, weapons and arenas come later.
 | Fire | RT | Left button |
 | Jump | A | Space |
 | Sprint | Hold LT | Hold Shift |
-| Dodge | B, with the left stick | Right button, with W A S D |
+| Dodge left, right | LB, RB | Q, E |
 | Pause | START | Esc |
 
 Sprinting and dodging use the same BOOST bar, bottom right. A full bar is about two and a half seconds of
