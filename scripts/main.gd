@@ -5,9 +5,15 @@ enum State { MENU, COUNTDOWN, FIGHT, ROUND_END, MATCH_END }
 enum Mode { VERSUS, COMPUTER, PRACTICE }      # 2 players; 1 player against the computer; targets
 
 const COLOURS := [Color("ffc83d"), Color("5fb4ff")]
+## Body paint. Every mech is a Rustback for now; player 1 has its own olive green.
+const PAINT := [Color("66753a"), Color("2f62a8")]
 const COMPUTER_COLOUR := Color("e86a5a")
-## The computer's mechs. Plain stand-ins for now, named after the designer's mechs.
-const RIVALS := [["STORMCALLER", Color("b48cff")], ["IRONCLAD", Color("e86a5a")], ["VIPER", Color("4fd0b0")]]
+## The computer's mechs: name, colour, paint. Repainted Rustbacks until the designer's other mechs are modelled.
+const RIVALS := [
+	["STORMCALLER", Color("b48cff"), Color("5f45a0")],
+	["IRONCLAD", Color("e86a5a"), Color("a02a28")],
+	["VIPER", Color("4fd0b0"), Color("14756a")],
+]
 
 var state := State.MENU
 var mode := Mode.VERSUS
@@ -70,17 +76,17 @@ func start(what: Mode) -> void:
 	dust = Dust.new()
 	_world.add_child(dust)
 	if solo:
-		_add_mech("PLAYER 1", 0, COLOURS[0])
+		_add_mech("PLAYER 1", 0, COLOURS[0], PAINT[0])
 		for i in (3 if mode == Mode.PRACTICE else Settings.opponents):
 			if mode == Mode.PRACTICE:
-				_add_mech("TARGET %d" % (i + 1), 1, Color("e07a6a")).input.scripted = true
+				_add_mech("TARGET %d" % (i + 1), 1, Color("e07a6a"), Color("9c3b30")).input.scripted = true
 			else:
 				_add_rival(i)
 		mechs[0].cam = Tuning.CAM_SOLO
 		mechs[0].foes = mechs.slice(1)
 	else:
 		for i in 2:
-			_add_mech("PLAYER %d" % (i + 1), i, COLOURS[i])
+			_add_mech("PLAYER %d" % (i + 1), i, COLOURS[i], PAINT[i])
 		mechs[0].foes = [mechs[1]]
 		mechs[1].foes = [mechs[0]]
 	assign_pads()
@@ -98,12 +104,13 @@ func start(what: Mode) -> void:
 	_start_round()
 
 
-func _add_mech(title: String, pid: int, colour: Color) -> Mech:
+func _add_mech(title: String, pid: int, colour: Color, paint: Color) -> Mech:
 	var m := Mech.new()
 	m.name = title
 	m.pid = pid
 	m.team = pid
 	m.colour = colour
+	m.paint = paint
 	m.shots = shots
 	m.knocked_out.connect(_on_knocked_out)
 	m.stomped.connect(dust.burst)
@@ -116,7 +123,7 @@ func _add_mech(title: String, pid: int, colour: Color) -> Mech:
 
 ## One of the computer's mechs, with a Brain to press its buttons.
 func _add_rival(i: int) -> void:
-	var m := _add_mech(RIVALS[i][0], 1, RIVALS[i][1])
+	var m := _add_mech(RIVALS[i][0], 1, RIVALS[i][1], RIVALS[i][2])
 	m.max_health = Tuning.AI_HEALTH[Settings.opponents - 1]
 	m.cam = Tuning.CAM_GUN
 	m.foes = [mechs[0]]

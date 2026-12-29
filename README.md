@@ -3,8 +3,9 @@
 A 3D mech-versus-mech game made with Godot 4 for a Windows PC. Two players share one
 screen, side by side, with an Xbox controller each, or one player fights the computer.
 
-This is an early playable test: plain shapes in a plain arena, to find out whether the
-cameras, controls and opponents feel right. Proper mechs, weapons and arenas come later.
+This is an early playable test in a plain arena, to find out whether the cameras, controls and
+opponents feel right. Every mech is a Rustback, the first real model, in different paint.
+More mechs, weapons and arenas come later.
 
 ## Play it
 1. Open Godot 4.7.2, choose **Import**, and pick `project.godot` in this folder.

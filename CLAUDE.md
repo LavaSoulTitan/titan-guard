@@ -30,8 +30,13 @@ and is only a reference for mechs, weapons and rules.
 ## Code (scripts/)
 - tuning.gd: every feel number in one place (speed, jump, aim, camera, gun, match). All guesses until playtested.
 - main.gd: menu, split screen, rounds, pause, who has which controller, the clock.
-- mech.gd: walking, jumping, aiming, gun heat, health, and the plain-shapes look. `camera_transform()` is
+- mech.gd: walking, jumping, aiming, gun heat, health. `camera_transform()` is
   the one source of truth for the camera, so the crosshair and the shots always agree.
+- mech_model.gd: what a mech looks like: the Rustback model (models/rustback.glb), its paint, the shoulder blaster and every
+  movement of its legs and arms. The walk is worked out while playing, not recorded: `_step()` says where each foot is, `_reach()`
+  bends the leg to get it there, so a foot on the floor never skids. Looks only, except `sink` (how low the hull rides), which
+  mech.gd uses so shots start at the barrel you see. Every mech is a Rustback in its own paint (main.gd PAINT, RIVALS) for now.
+  The model is toy size, faces +Z and has no textures; legs and arms turn about X only.
 - settings.gd: remembered choices (inverted aim per player, default on; sound volume) in user://settings.cfg; tests use another file.
 - brain.gd: plays one mech for the computer. It only presses a player's buttons and turns no faster than a stick; its
   skill is one row of Tuning.SKILLS. Each is dealt a different tactic at random every round and changes it now and then
@@ -41,7 +46,7 @@ and is only a reference for mechs, weapons and rules.
   rules: the sound uses it too, and how often depends on the real clock.
   Opponents take turns to shoot (Brain.share_turns). arena.gd has the walking grid
   (`grid`, `path()`, `hide_spots`) it uses to get round cover. A computer mech looks along its gun (Tuning.CAM_GUN).
-  Mechs have a `team`; shots from the same team do nothing. The computer's mechs are plain stand-ins with the designer's
+  Mechs have a `team`; shots from the same team do nothing. The computer's mechs are repainted Rustbacks with the designer's
   mech names (main.RIVALS).
 - dust.gd: dust thrown out by take-offs and landings.
 - sound.gd: plays audio/*.wav, quieter the further it is from the nearest player; LEVELS sets the mix. The files are made by
@@ -61,4 +66,4 @@ and is only a reference for mechs, weapons and rules.
 2. For the parent to check when playing: leading a moving mech. A shot aimed beside a mech now crosses the crosshair at
    that mech's distance (Tuning.MEET_CONE, mech._aim); before, it crossed far behind and passed up to a metre to one side.
    The coordinator asked for this, not the parent.
-3. The Rustback model with a walk animation, then more mechs, weapons and arenas one at a time.
+3. The parent playtests the Rustback and its walk; then more mechs, weapons and arenas one at a time.
