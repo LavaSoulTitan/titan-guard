@@ -31,6 +31,9 @@ Jumping, sprinting or dodging stands it up again.
 
 Up/down aiming is inverted (stick up looks down). Each player can change it on the main menu or the pause screen.
 
+**LOOK SENSITIVITY** on the same screens is a slider for each player: how fast the stick or the mouse turns the view.
+Highlight it and push left for slower or right for faster (30% to 200%, 100% is the normal speed), or drag it with the mouse.
+
 **SOUND** on the same screens switches between loud, medium, quiet and off.
 
 With one controller, player 2 has it and player 1 uses the keyboard and mouse.

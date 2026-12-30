@@ -233,6 +233,45 @@ func bursts(m: Mech, foe: Mech) -> void:
 	check(m.health == m.max_health, "a dodge gets out of the way of a shot from 30 m")
 
 
+## How many degrees player 2 (on controller 5) turns in 0.3 s with the stick right over.
+func turned() -> float:
+	var from: float = main.mechs[1].yaw
+	axis(5, JOY_AXIS_RIGHT_X, 1.0)
+	await secs(0.3)
+	axis(5, JOY_AXIS_RIGHT_X, 0.0)
+	await process_frame
+	return absf(rad_to_deg(angle_difference(deg_to_rad(from), deg_to_rad(main.mechs[1].yaw))))
+
+
+## The look sensitivity slider, worked with the D-pad on the pause screen.
+func sensitivity() -> void:
+	# turned well away from the other mech, so the aim help doesn't slow it
+	main.mechs[1].yaw += 120.0
+	var normal: float = await turned()
+	main.pause()
+	var bars: Array = main._buttons.get_children().filter(func(x): return x is HSlider)
+	check(bars.size() == 2 and bars[1].value == 1.0, "a look sensitivity slider each, starting at 100%")
+	bars[1].grab_focus()
+	for i in 5:
+		button(5, JOY_BUTTON_DPAD_LEFT, true)
+		await process_frame
+		button(5, JOY_BUTTON_DPAD_LEFT, false)
+		await process_frame
+	check(is_equal_approx(Settings.look_speed[1], 0.5) and Settings.look_speed[0] == 1.0, "D-pad left turns player 2's down to 50%, and only theirs")
+	main.resume()
+	var slow: float = await turned()
+	check(absf(slow / normal - 0.5) < 0.06, "at 50%% the stick turns half as fast (%.1f and %.1f degrees)" % [normal, slow])
+	var hand := PlayerInput.new()
+	hand.mouse = Vector2(100, 0)
+	var plain := hand.look(0.01, 1.0)
+	hand.look_speed = 2.0
+	hand.mouse = Vector2(100, 0)
+	check(hand.look(0.01, 1.0).is_equal_approx(plain * 2.0), "at 200% the mouse turns twice as fast")
+	Settings.read()
+	check(is_equal_approx(Settings.look_speed[1], 0.5), "the look sensitivity is remembered")
+	main._set_look(1, 1.0)
+
+
 func _run() -> void:
 	Settings.path = "user://test_settings_%d.cfg" % OS.get_process_id()      # never the real one; its own, so two runs at once don't clash
 	DirAccess.remove_absolute(Settings.path)
@@ -472,6 +511,7 @@ func _run() -> void:
 	axis(5, JOY_AXIS_RIGHT_Y, 0.0)
 	Settings.read()
 	check(Settings.invert_y == [true, false], "each player's choice is remembered")
+	await sensitivity()
 	check(main.shots.live_count() > 0 and main.mechs[0].heat == 0.0, "RT fires")
 	for x in [JOY_AXIS_LEFT_Y, JOY_AXIS_RIGHT_X, JOY_AXIS_TRIGGER_RIGHT]:
 		axis(5, x, 0.0)
