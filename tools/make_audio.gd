@@ -47,16 +47,16 @@ func _initialize() -> void:
 			band(b, 0.0, 0.1, 300 + v * 25, 1.3, 1.3, 30.0)
 			metal(b, 0.0, 0.18, 104 + v * 9, 0.4, 20.0, 5, 1.2)
 			noise(b, 0.08, 0.2, 4500, 2500, 0.07, 16.0, 1500.0))
-	# Tanker's treads: a low rumble with a couple of dull clacks, as heavy plates come down on steel. Deep, never tinny.
-	for v in 3:
-		make("track_%d" % (v + 1), 0.3, func(b: Buf):
-			tone(b, 0.0, 0.22, 74 - v * 5, 38, 0.9, 13.0)
-			noise(b, 0.0, 0.26, 700, 180, 1.5, 11.0)
-			band(b, 0.0, 0.2, 210 + v * 18, 1.2, 1.4, 16.0)
-			for i in 2:
-				var at := i * (0.09 + v * 0.012)
-				tone(b, at, 0.06, 190, 80, 0.4, 40.0)
-				metal(b, at, 0.12, 92 + v * 8 + i * 13, 0.28, 26.0, 4, 1.4))
+	# Tanker's treads: ONE heavy plate coming down on steel. It is played again for every few links that go round, so
+	# the clatter keeps time with the speed. A sharp start and a short struck-steel ring make each one clear (the parent
+	# found the first, a rumble with dull clacks, indistinct); the thud under it keeps it deep, never tinny.
+	for v in 4:
+		make("track_%d" % (v + 1), 0.2, func(b: Buf):
+			noise(b, 0.0, 0.014, 3600, 1400, 0.9, 150.0)            # the start: plate meets steel
+			tone(b, 0.0, 0.16, 72 - v * 4, 42, 0.9, 19.0)            # its weight
+			tone(b, 0.0, 0.07, 270 + v * 14, 120, 0.55, 44.0)        # the knock
+			band(b, 0.0, 0.1, 540 + v * 45, 1.4, 0.8, 32.0)          # grit
+			metal(b, 0.0, 0.16, 300 + v * 37, 0.5, 34.0, 5, 1.0))    # the ring of a thick plate, soon gone
 	# the blaster: a crack, a hard punch in the chest, a bark, and a short tail
 	for v in 2:
 		make("shot_%d" % (v + 1), 0.42, func(b: Buf):

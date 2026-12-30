@@ -341,7 +341,7 @@ func tanker() -> void:
 		var points := absf(going.dot(model.global_transform.basis.z))
 		check(points > 0.99, "its tracks point the way it drives (%.0f degrees off)" % rad_to_deg(acos(minf(points, 1.0))))
 		check(off < 0.2, "shots leave from the front of the blaster (%.2f m off)" % off)
-		check(main.sound.played.get("track", 0) > 3 and main.sound.played.get("step", 0) == 0, "tracks clatter, with no footsteps (%d)" % main.sound.played.get("track", 0))
+		check(main.sound.played.get("track", 0) > 8 and main.sound.played.get("step", 0) == 0, "tracks clatter, with no footsteps (%d)" % main.sound.played.get("track", 0))
 	a.input.move = Vector2.ZERO
 	await secs(1.0)
 	a._pose(0.0)
@@ -379,6 +379,50 @@ func tanker() -> void:
 	await secs(0.5)
 	a._pose(0.0)
 	check(model._out < 0.01 and absf(gun - a.gun_pivot().y) < 0.02, "it stands up again as it was")
+
+	# a jump: the tracks tip down at the front and push off the floor (the parent asked for this)
+	place(a, Vector3(30, 0, 30), Vector3(30, 3, -30))
+	await secs(0.5)
+	a.input.jump = true
+	await physics_frame
+	await physics_frame
+	a.input.jump = false
+	var tipped := 0.0
+	var gap := 0.0             # how far the fronts are off the floor while they can still reach it
+	var under := 0.0
+	var solid := 0.0
+	var pushes := 0
+	for i in 90:
+		await process_frame
+		a._pose(0.0)
+		var low := INF
+		var nose := INF
+		for side in 2:
+			for k in TankerModel.LINKS:
+				var p := model.link_at(side, k)
+				low = minf(low, p.y)
+				if (p - a.position).dot(model.global_transform.basis.z) < -1.0:
+					nose = minf(nose, p.y)
+		under = minf(under, low - 0.048)
+		if a.velocity.y > 0.0 and a.position.y > 0.05 and a.position.y < 0.55:
+			gap = maxf(gap, absf(nose - 0.048))
+			pushes += 1
+		if model._kick > tipped:
+			tipped = model._kick
+			solid = absf(a._parts[0].global_transform.basis.y.angle_to(Vector3.UP) - model._kick)
+	check(pushes > 0 and gap < 0.05, "jumping, the fronts of Tanker's tracks stay on the floor as it leaves (%.2f m off)" % gap)
+	check(absf(tipped - TankerModel.KICK) < 0.01, "its tracks tip nose-down on the way up (%.0f degrees)" % rad_to_deg(tipped))
+	check(solid < 0.01, "and what stops a shot tips with them")
+	check(under > -0.03, "no part of a track goes under the floor (%.2f m)" % under)
+	check(a.is_on_floor() and model._kick == 0.0, "it lands with its tracks flat")
+	a.input.dodge = 1
+	await physics_frame
+	a.input.dodge = 0
+	tipped = 0.0
+	for i in 60:
+		await process_frame
+		tipped = maxf(tipped, model._kick)
+	check(a.is_on_floor() and tipped == 0.0, "a dodge keeps them flat")
 
 	# two Tankers
 	main.show_menu()

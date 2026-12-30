@@ -6,10 +6,10 @@ extends Node
 
 const VOICES := 20
 const NEAR := 10.0          # full loudness up to this many metres
-const LEVELS := {"jump": -5.0, "land": -2.0, "dodge": -6.0, "step": -15.0, "track": -17.0, "shot": -8.5, "hit": -4.0,
+const LEVELS := {"jump": -5.0, "land": -2.0, "dodge": -6.0, "step": -15.0, "track": -19.0, "shot": -8.5, "hit": -4.0,
 	"hit_cover": -15.0, "too_hot": -9.0, "knock_out": 0.0, "count": -8.0, "go": -8.0,
 	"round_won": -8.0, "draw": -8.0, "click": -12.0}
-const TAKES := {"step": 3, "track": 3, "shot": 2}      # these have more than one recording
+const TAKES := {"step": 3, "track": 4, "shot": 2}      # these have more than one recording
 
 var listeners: Array = []   # the players' mechs
 var played := {}            # how often each sound was played (for the tests)
