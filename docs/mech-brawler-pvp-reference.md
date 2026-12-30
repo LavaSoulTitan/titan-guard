@@ -43,29 +43,79 @@ Everything here was read from the code and notes on the main branch of [mech-bra
 
 The imbalance comes from how PvP was added. Weapons were tuned for robots with 4 to 10 health. PvP then multiplies melee and explosions by 4, and shots by 2.
 
-Times below are calculated for 200 health with every shot landing, including overheating and burning. Real fights take longer because shots miss.
+![The starter gun, the 26 collectable guns and the 9 melee weapons](pictures/mech-brawler-weapons.png)
 
-| Weapon | Tier | Time to knock out |
-| --- | --- | --- |
-| Nuclear Cannon | Mythical | One direct hit (480 damage) |
-| Blazing Breath (Dreadblaze) | Built in | 1.8 s |
-| Inferno Rack | Mythical | 2.0 s |
-| Fire Breath (Dreadferno) | Built in | 2.8 s |
-| Inferno Beam | Legendary | 3.2 s |
-| Scrap Shotgun, close up | Common | 3.3 s |
-| Void Warper | Mythical | 3.4 s |
-| Thunderstrike | Mythical | 4.0 s |
-| Rocket Launcher | Rare | 5.4 s |
-| Glacier Fang | Mythical | 7.3 s |
-| Machine Gun | Common | 9.5 s |
-| Rail Gun | Legendary | 17 s |
-| Arm Blaster (starter gun) | Starter | 22 s |
-| Sonic Boomer | Rare | 29 s |
+**How to read the tables.** Damage is against robots: double it for shots in PvP, and multiply blasts and melee by 4.
+"Gap" is seconds between shots. "KO" is the calculated time to knock out 200 health with every shot landing, including
+overheating and burning. Real fights take longer because shots miss. A dash means it was not calculated. "Pierces" means
+the shot carries on through mechs, though cover still stops it. A star marks a weapon the designer thought up or drew.
+
+### Guns
+
+| Gun | Tier | Gap | Damage | KO | What it does |
+| --- | --- | --- | --- | --- | --- |
+| Arm Blaster | Starter | 0.2 | 1 | 22 s | Plain energy bolt |
+| Spread Blaster | Common | 0.3 | 3 x 1 | – | Fan of three bolts |
+| Rapid Blaster | Common | 0.12 | 1 | – | Fast energy bolts |
+| Twin Blaster | Common | 0.22 | 2 x 1 | – | Two bolts side by side |
+| Machine Gun | Common | 0.08 | 1 | 9.5 s | Stream of bullets that wanders a little |
+| Scrap Shotgun | Common | 0.55 | 5 x 1 | 3.3 s close | Each piece does 3 very close and 2 close, then fades |
+| Flamethrower | Common | 0.05 | 1 | – | Short flame, 2 close up, pierces |
+| Grenade Launcher | Common | 0.75 | Blast 5 | – | Lobbed bomb that bounces |
+| Rocket Launcher | Rare | 0.6 | Blast 5 | 5.4 s | Rocket that speeds up as it flies |
+| Scatter Cannon | Rare | 0.45 | 5 x 1 | – | Wide fan of five |
+| Plasma Lance | Rare | 0.5 | 3 | – | Big slow ball, pierces |
+| Laser Rifle | Rare | 0.35 | 2 | – | Instant beam, pierces |
+| Frost Sprayer | Rare | 0.06 | 1 | – | Short spray, 2 close up, slows, pierces |
+| Acid Spitter | Rare | 0.25 | 2 x 1 | – | Short-range sticky blobs |
+| Saw Launcher | Rare | 0.45 | 2 | – | Spinning blade, pierces |
+| Sonic Boomer | Rare | 0.6 | 2 | 29 s | Wide sound wave, pierces, fades |
+| Rocket Pod | Legendary | 0.8 | Blast 5 | – | Rockets from a six-tube pod |
+| Storm Coil | Legendary | 0.2 | 2 | – | Lightning, pierces |
+| Rail Gun | Legendary | 0.9 | 5 | 17 s | Very fast slug, pierces |
+| Swarm Missiles | Legendary | 0.7 | 3 x 2 | – | Three homing missiles |
+| Inferno Cannon | Legendary | 0.07 | 2 | – | Wall of fire, 3 close up, pierces |
+| Inferno Beam | Legendary | 0.07 | 2 | 3.2 s | Lava beam, pierces, burns for 2.5 s |
+| Inferno Rack * | Mythical | 0.11 | 5 | 2.0 s | Flaming missiles, burns for 3 s |
+| Void Warper * | Mythical | 0.1 | 3 | 3.4 s | Pierces, 1 in 10 chance to warp the target into the sky |
+| Glacier Fang | Mythical | 0.38 | 5 | 7.3 s | Ice shot from a drill, pierces, freezes |
+| Nuclear Cannon * | Mythical | 1.5 | Blast 120 | One hit | 30 to those nearby. Uses a nuke core; weaker without one |
+| Thunderstrike * | Mythical | 0.5 | 12 | 4.0 s | Lightning that jumps to five more targets, weaker each time |
+
+### Creature breaths
+
+Built into the four Riftborn, who carry nothing else.
+
+| Breath | Mech | Gap | Damage | KO | What it does |
+| --- | --- | --- | --- | --- | --- |
+| Fire Breath | Dreadferno | 0.06 | 2 | 2.8 s | Burns for 3 s |
+| Blazing Breath | Dreadblaze | 0.055 | 3 | 1.8 s | Burns for 4.5 s |
+| Frost Breath | Shivertail | 0.07 | 1 | – | Slows, 1 in 20 chance to freeze |
+| Lightning Spit | Voltwing | 0.16 | 2 | – | Jumps to one more target |
+
+### Melee weapons
+
+All sit on the right forearm and change the three-punch combo. Reach is added to a bare fist, in 2D units. Damage is added
+to each punch. Swing speed 1 is a bare fist.
+
+| Weapon | Tier | Reach | Damage | Swing speed | Extra |
+| --- | --- | --- | --- | --- | --- |
+| Shock Baton | Common | 40 | +1 | 1.15 | Last hit zaps those nearby |
+| Torque Wrench | Common | 45 | +2 | 0.85 | Knocks back further |
+| Arc Saber | Rare | 75 | +2 | 1.2 | Last hit throws a slash wave |
+| Buzz Cleaver | Rare | 60 | +1 | 1.0 | Hits twice per swing |
+| Pile Lance | Rare | 120 | +2 | 0.9 | Last hit is a piston blast with a big push |
+| Wrecking Ball | Legendary | 85 | +4 | 0.7 | Wide, every hit knocks down |
+| Quake Hammer | Legendary | 55 | +3 | 0.8 | Last hit shakes the ground |
+| Inferno Blade * | Legendary | 100 | +3 | 1.05 | Burns, last hit throws a wave of flame |
+| Riftcleaver | Mythical | 90 | +4 | 0.85 | Wide, last hit opens a rift that drags foes in |
+
+### Balance lessons
 
 - **Even Match evens health only.** Guns, punch power, speed and specials still differ.
 - **Glacier Fang can stun-lock.** Each hit freezes a mech for 0.8 seconds, and the gun fires every 0.38 seconds without overheating for a long time. That breaks the rule that shots never stun.
 - **The set bonuses double damage.** Inferno with its Blade and Beam, and Glacior with the Glacier Fang, both get this in PvP. Glacior’s set also cuts damage taken by a quarter.
-- **Weapon list:** 26 collectable guns, the starter blaster, 4 creature breaths and 9 melee weapons. Guns overheat instead of running out, except the Nuclear Cannon, which uses cores.
+- **Heat, not ammunition:** guns overheat instead of running out, except the Nuclear Cannon, which uses cores.
 - **Best first weapons for the prototype:** Arm Blaster, Scrap Shotgun and Rocket Launcher. They cover steady fire, close range and slow explosive shots.
 
 ## Mechs
@@ -92,6 +142,21 @@ Health applies only when Even Match is off. Speed, punch and jump are multiples 
 | Dreadblaze | Riftborn | 320 | 1.0 | 2.4 | 1.0 | Blaze Lance: about 380 if the target stays in it, then 48 |
 | Shivertail | Riftborn | 170 | 1.25 | 1.3 | 1.15, double | Glacier Rush: ice dash, 8 and a 0.8 s freeze |
 | Voltwing | Riftborn | 190 | 1.1 | 1.5 | 1.2, glides | Thunder Dive: leap and crash, 36 |
+
+![All 18 mechs. Not to scale with each other](pictures/mech-brawler-mechs.png)
+
+**Looks.** One shared style: piloted walkers with a visible cockpit, riveted plates, military paint and coloured joint caps,
+a gun pod on a swivel on top and a melee socket on the right forearm. Common mechs are about the same size, and Titans are
+much bigger. The four Riftborn are living creatures. What the picture does not make plain:
+
+- **Medic:** white and red, with a tank on its back and a cross on the shoulder armour.
+- **Inferno:** a hunched fire beast with a mane of flame.
+- **Rift Titan:** tall, lean and fast, unlike the other Titans.
+- **Dreadferno and Dreadblaze:** Dreadblaze is Dreadferno evolved: bigger, with flaming hands, feet and tail.
+- **Shivertail and Voltwing:** a quick frost raptor, and a storm creature that glides on its wings.
+- **Drawn or thought up by the designer:** Medic, Inferno, Rift Titan, Dreadferno and Dreadblaze.
+
+### Fighting notes
 
 - **Rift Storm rarely lands in full.** A mech cannot be hit again for 0.2 seconds after a punch or special.
 - **The Riftborn carry no weapons.** They fight with claws and a breath attack.
