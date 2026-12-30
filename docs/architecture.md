@@ -1,0 +1,67 @@
+# Architecture
+
+Each script opens with a comment saying what it does; this file covers what spans files and what surprises people.
+
+## Map (scripts/)
+| Script | Job |
+|---|---|
+| tuning.gd | every feel number |
+| main.gd | menu, split screen, rounds, pause, clock, who has which controller |
+| mech.gd | the rules of one mech: moving, boost, crouch, aiming, aim assist, ammo, health. `KINDS` lists the mechs to pick |
+| mech_model.gd, tanker_model.gd | what a mech looks like and how it moves. TankerModel extends MechModel |
+| shots.gd, dust.gd | pooled bullets, sparks and dust |
+| brain.gd | plays one mech for the computer |
+| arena.gd, deck.gd, mesh_maker.gd | where cover is and what stops a shot; what it looks like; joining shapes into one mesh |
+| player_input.gd, touch_controls.gd | one player's buttons (`scripted` lets tests press them); the tablet's on-screen ones |
+| player_view.gd | one player's camera and display |
+| settings.gd, sound.gd | remembered choices; sound effects, whose mix is `LEVELS` |
+| tablet.gd, screen_watch.gd, speed_test.gd | tablet only, see [tablet.md](tablet.md) |
+
+## Aiming and shots
+- `Mech.camera_transform()` is the one source of truth for the camera, so the crosshair and the shots always agree.
+- `MechModel.gun_at` is where the gun really is after leaning, bobbing and crouching. mech.gd uses it so that shots start at the
+  barrel you see. It is the only thing in a model that affects the rules.
+- Aim at `mech.chest()`, never position plus a fixed height, or shots go over a crouched mech.
+- Aim assist (`Mech._find_help`, `_pull`) works only while the player moves or aims, never against the way they turn, never
+  through cover, and lets go at the mech's edge. MAX also uses `Shots._curve`. Tests check that a dodge still beats it.
+
+## Mechs and their models
+- `mech.kind` is a row of `Mech.KINDS`; set it before the mech enters the game. If both players pick the same kind, player 2
+  gets its second paint. The computer's mechs (`main.RIVALS`) and practice targets are repainted Rustbacks.
+- The walk is worked out while playing, not recorded: each foot is told where to be and the leg follows, so a foot on the floor
+  never skids. Tanker's treads work the same way: each link moves by exactly how far the mech drove. Both are tested.
+- Parts outside a mech's hit column: `MechModel.solids()` and `solid_at()` describe them, and mech.gd makes bodies on
+  `Arena.HIT_LAYER` that only shots see. They don't stop walking, so a crouched Tanker's tracks can poke into cover.
+- `gait()` and `step_sound` decide what a mech sounds like as it moves; Tanker gives one clank per CLATTER metres.
+- The Rustback model is toy size, faces +Z and has no textures; its legs and arms turn about X only.
+
+## Making a mech model
+1. Set a triangle limit (Rustback 22,000; Tanker 35,000 plus treads). Model it in the 3D modelling tool at 33.3 mm = 1 m.
+2. Export the design as .json (not kept in the repository) and convert it:
+   `python3 tools/make_tanker.py <design>.json models/tanker.glb`, then `--import`. Copy the script for a new mech: its piece
+   names are set per mech. It makes one piece per joint.
+3. To thin a model, drop faces that can never be seen, then simplify with a small absolute error. General automatic thinning
+   ruined flat panels and drive wheels. Treads are cheaper made in code (one MultiMesh) than modelled.
+4. Look at it in real game pictures: close-ups showed lumpy wheels that the numbers did not.
+
+## Computer opponents
+- A Brain only presses a player's buttons. Skill is a row of `Tuning.SKILLS`, tactics are `Tuning.TACTICS`.
+- Most tactics fight from a post (`_pick_post`) chosen by distance, where the player looks, and the others' posts. Opponents also
+  steer apart, take different lanes round the arena, and take turns to shoot (`share_turns`).
+- `Arena.path()` and `hide_spots` get them round and behind cover. Only cover 3.5 m or taller counts for hiding.
+
+## Arena
+- arena.gd's `PIECES` gives every piece a twin. A piece of cover must fill its solid box and stay inside it, so shots stop where
+  they seem to; there is a test.
+- See-through cover needs a solid and a ghost picture of each piece, on layers that belong to one player's camera.
+
+## Traps
+- **Dice:** sound.gd uses the shared dice only when an audio voice is free, which depends on the real clock. Game rules that used
+  them gave a different fight every run, and a check failed 7 times in 12. Use `Brain.rng`; tests seed it.
+- **Checks that fail by chance:** run them several times side by side and compare the printed numbers, which must be identical.
+  Then ask whether the behaviour itself is wrong: that time the opponents really did still bunch up.
+- Headless Godot gives no MultiMesh data back, so tests read tread positions from `TankerModel.link_at()`.
+- The menu must fit in 1080 high, and the tablet's is nearly full. Tests check it; put two players' choices side by side
+  (`main._pair`).
+- Window stretch is off on purpose: 3D is drawn at the screen's own size and the display scales itself.
+- Keep project.godot in the Godot editor's own format, or opening the project shows it as changed.
