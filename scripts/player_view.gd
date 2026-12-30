@@ -5,25 +5,54 @@ extends SubViewportContainer
 var mech: Mech
 var arena: Arena
 var camera := Camera3D.new()
-var _view := SubViewport.new()
+var whole := false             # draw straight to the screen; only for one player on the tablet
+var _own := SubViewport.new()
+var _view: Viewport = _own     # what this player's picture is drawn in now
 var _hud := Control.new()
 
 
 func _ready() -> void:
 	stretch = true
 	clip_contents = true
-	_view.msaa_3d = Viewport.MSAA_4X
-	set_picture()
-	_view.world_3d = get_tree().root.find_world_3d()
-	add_child(_view)
+	_own.msaa_3d = Viewport.MSAA_4X
+	_own.world_3d = get_tree().root.find_world_3d()
 	camera.fov = mech.cam.fov
 	camera.far = 1500.0
 	camera.cull_mask = Arena.camera_mask(mech.pid)
-	_view.add_child(camera)
-	camera.make_current()
+	_hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_hud.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_hud.draw.connect(_draw_hud)
-	_view.add_child(_hud)
+	set_whole(whole)
+
+
+## Two players each need a picture of their own, which is then copied to the screen. One player on the tablet doesn't, and
+## leaving it out saves the graphics chip going over every dot of the screen a few more times.
+func set_whole(yes: bool) -> void:
+	whole = yes
+	for n in [camera, _hud]:
+		if n.get_parent():
+			n.get_parent().remove_child(n)
+	if _own.get_parent():
+		remove_child(_own)
+	get_viewport().scaling_3d_scale = 1.0
+	_view = get_viewport() if whole else _own
+	if not whole:
+		add_child(_own)
+	var to: Node = self if whole else _own
+	to.add_child(camera)
+	to.add_child(_hud)
+	camera.make_current()
+	set_picture()
+
+
+func _exit_tree() -> void:
+	if whole:
+		get_viewport().scaling_3d_scale = 1.0
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE and not _own.is_inside_tree():
+		_own.free()
 
 
 ## The tablet's PICTURE choice; does nothing on the PC.

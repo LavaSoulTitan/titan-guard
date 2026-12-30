@@ -35,6 +35,7 @@ var views: Array = []
 var pads: Array = []           # connected controllers, first switched on first
 var _order: Array = []         # every controller seen, so one that sleeps and wakes keeps its place
 var _world: Node
+var _back: ColorRect            # behind everything; hidden while the 3D is drawn straight to the screen
 var _split: Control
 var _overlay: Control
 var _touch: TouchControls      # the tablet's on-screen controls, or null
@@ -97,9 +98,11 @@ func start(what: Mode) -> void:
 		var v := PlayerView.new()
 		v.mech = mechs[i]
 		v.arena = arena
+		v.whole = Tablet.on and solo
 		v.process_mode = Node.PROCESS_MODE_PAUSABLE
 		_split.add_child(v)
 		views.append(v)
+	_back.visible = not views[0].whole
 	_layout()
 	_menu.visible = false
 	_set_paused(false)
@@ -403,6 +406,7 @@ func _clear() -> void:
 	for v in views:
 		v.free()
 	views.clear()
+	_back.visible = true
 	mechs.clear()
 	brains.clear()
 	if _world:
@@ -567,10 +571,10 @@ func _build_ui() -> void:
 	a.button_index = JOY_BUTTON_A
 	if not InputMap.action_has_event("ui_accept", a):
 		InputMap.action_add_event("ui_accept", a)
-	var back := ColorRect.new()
-	back.color = Color("0b0e16")
-	back.set_anchors_preset(Control.PRESET_FULL_RECT)
-	add_child(back)
+	_back = ColorRect.new()
+	_back.color = Color("0b0e16")
+	_back.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(_back)
 	_split = Control.new()
 	_split.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_split.mouse_filter = Control.MOUSE_FILTER_IGNORE

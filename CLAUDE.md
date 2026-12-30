@@ -73,6 +73,8 @@ and is only a reference for mechs, weapons and rules.
   counter by the clock. The PC is unchanged. NEVER turn MSAA on there: with a scale below 1 it leaks memory on Mali chips until the game is closed
   (version 0.1 did, after 2 minutes at 20 to 25 FPS; 0.2 stayed level at 41 FPS). The cover and wall are one mesh per player (join_arena); the
   shader leaves out see-through pieces. Sharpness and mechs cost nothing measurable, the arena did. speed_test.gd: SPEED TEST on the tablet's menu, half a minute, says what costs time.
+  One player's 3D is drawn straight to the screen (PlayerView.whole; two players still need a picture each, copied to the screen afterwards):
+  0.4 sat at 41 FPS whatever was hidden, with the processor waiting over half the time. Whether 0.5 cures it isn't measured yet.
   Try it on a PC: `godot --path . --rendering-method gl_compatibility -- --tablet`.
 - touch_controls.gd: the on-screen stick and buttons for player 1, read by player_input.gd like a controller. A connected controller
   replaces them. The health, boost and heat bars move to the top while they show. Layout and TOUCH_SPEED are guesses.

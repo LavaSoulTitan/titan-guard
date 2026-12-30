@@ -144,6 +144,9 @@ func _run() -> void:
 		Settings.picture = i
 		main.views[0].set_picture()
 		check(main.views[0]._view.msaa_3d == Viewport.MSAA_DISABLED, "no smoothed edges on %s, or the tablet runs out of memory" % Tablet.PICTURES[i].name)
+	check(main.views[0].whole and main.views[0]._view == root and root.get_camera_3d() == main.views[0].camera and not main._back.visible,
+		"one player is drawn straight to the screen")
+	check(main.views[0]._hud.size.is_equal_approx(main.views[0].size), "with the bars over all of it")
 	var drawn: Array = a.model.find_children("*", "MeshInstance3D", true, false).filter(func(m): return m.mesh != null)
 	check(drawn.size() > 8 and drawn.size() < 20, "a mech is few things to draw (%d)" % drawn.size())
 	# see-through cover, in the one mesh the tablet draws
@@ -165,7 +168,11 @@ func _run() -> void:
 	check(t.results.size() == SpeedTest.WAYS.size() and t.size.y > 100.0, "the speed test ends with a list of results")
 	main.show_menu()
 	await secs(0.1)
-	check(main._overlay.get_child_count() == 0, "and leaves nothing changed")
+	check(main._overlay.get_child_count() == 0 and not root.disable_3d and root.scaling_3d_scale == 1.0 and main._back.visible and touch.modulate.a == 1.0, "and leaves nothing changed")
+	main.pads = [0, 1]
+	main.start(main.Mode.VERSUS)
+	check(not main.views[0].whole and main.views[0]._view is SubViewport and main.views[1]._view != main.views[0]._view and main._back.visible, "two players still have a picture each")
+	main.show_menu()
 	DirAccess.remove_absolute(Settings.path)
 	print("%d passed, %d failed" % [passed, failed])
 	quit(1 if failed else 0)

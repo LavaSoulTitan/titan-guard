@@ -19,11 +19,11 @@ static var on := OS.has_feature("mobile") or "--tablet" in OS.get_cmdline_user_a
 
 static func start(root: Window) -> void:
 	if on:
-		root.msaa_3d = Viewport.MSAA_DISABLED     # it only shows the players' views, never 3D of its own
+		root.msaa_3d = Viewport.MSAA_DISABLED     # one player's 3D is drawn straight into it
 
 
 ## One player's 3D view. Its health bars and crosshair stay at full sharpness.
-static func set_view(v: SubViewport) -> void:
+static func set_view(v: Viewport) -> void:
 	if on:
 		v.msaa_3d = Viewport.MSAA_DISABLED
 		v.scaling_3d_scale = PICTURES[Settings.picture].scale
