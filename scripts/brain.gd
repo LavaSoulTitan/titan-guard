@@ -155,7 +155,7 @@ func _physics_process(delta: float) -> void:
 	inp.sprint = false
 	inp.reload = false
 	inp.dodge = 0
-	inp.used_mouse = true          # no aim help for the computer
+	inp.used_mouse = true          # no aim assist for the computer
 	_foe = null
 	for f: Mech in mech.foes:
 		if f.alive and (_foe == null or _dist(f.global_position) < _dist(_foe.global_position)):

@@ -50,10 +50,17 @@ const PITCH_DOWN := -40.0
 const PITCH_UP := 15.0
 const PITCH_START := -9.0
 
-# Aim help (controllers only). Light on purpose: a side-step must still dodge a shot.
-const HELP_CONE := 2.5         # degrees from the crosshair to the other mech
-const HELP_PULL := 0.6         # 0 = no help, 1 = every shot goes at the mech
-const HELP_SLOW := 0.6         # the crosshair turns this much slower over a mech
+# Aim assist, each player's own choice (controllers and touch; never the mouse or the computer's mechs).
+# It only moves the crosshair. Shots are never bent: they always go where the crosshair is.
+#   cone: it works this many degrees around a mech, weaker towards the edge
+#   slow: the crosshair turns this much slower on a mech (1 = no slower)
+#   pull: how fast the crosshair is drawn to a mech, degrees a second. Keep it well below what a
+#         dodging mech needs (about 50 at 28 m), so a dodge still gets away
+const AIM_HELPS := [
+	{"name": "OFF", "cone": 0.0, "slow": 1.0, "pull": 0.0},
+	{"name": "LIGHT", "cone": 4.0, "slow": 0.6, "pull": 8.0},
+	{"name": "STRONG", "cone": 7.0, "slow": 0.4, "pull": 20.0},
+]
 # Not aim help: within this many degrees of a mech, the shot crosses the crosshair at that mech's distance.
 const MEET_CONE := 20.0
 

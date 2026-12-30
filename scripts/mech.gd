@@ -64,6 +64,8 @@ var _tip := 0.0                    # how far the barrel is tipped up for a reloa
 
 var aim_point := Vector3.ZERO      # where the shots are going
 var on_target := false             # the crosshair is on another mech
+var _help_to: Mech = null          # the mech the aim assist helps with, or null
+var _near := 0.0                   # 1 with the crosshair on it, 0 at the edge of the assist's reach
 var blocked = null                 # a spot where cover stops the shot early, or null
 var hit_flash := 0.0               # this mech was just hit
 var hit_from := Vector3.ZERO       # where the mech that hit it was standing
@@ -181,8 +183,8 @@ func camera_transform() -> Transform3D:
 
 func _process(delta: float) -> void:
 	if alive:
-		var slow := Tuning.HELP_SLOW if on_target else 1.0
-		var turn := input.look(delta, slow)
+		var turn := input.look(delta, lerpf(1.0, input.assist().slow, _near))
+		turn += _pull(turn, delta)
 		yaw = wrapf(yaw - turn.x, -180.0, 180.0)
 		pitch = clampf(pitch + turn.y, Tuning.PITCH_DOWN, Tuning.PITCH_UP)
 	else:
@@ -327,28 +329,13 @@ func _aim() -> void:
 	# start level with the mech, so cover behind it is ignored
 	var from: Vector3 = c.origin + dir * (cam.offset.z + 2.5)
 	var hit := ray(from, c.origin + dir * 150.0)
-	on_target = false
 	aim_point = hit.position if hit else c.origin + dir * 100.0
-	if hit and hit.collider in foes:
-		on_target = true
-	elif not input.used_mouse:
-		# light aim help: nearly on a mech counts as partly on it
-		for f: Mech in foes:
-			if not f.alive:
-				continue
-			var chest := f.chest()
-			if rad_to_deg(dir.angle_to(chest - c.origin)) < Tuning.HELP_CONE:
-				var see := ray(gun_pivot(), chest)
-				if see and see.collider == f:
-					on_target = true
-					# compare at the same distance, or the floor behind would pull the shot
-					var same := c.origin + dir * (chest - c.origin).dot(dir)
-					aim_point = same.lerp(chest, Tuning.HELP_PULL)
-					break
+	on_target = hit and hit.collider in foes
+	_find_help(c, from, hit.collider if on_target else null)
 	if not on_target:
 		# Aiming beside a mech (to lead it, say): the shot crosses the crosshair at that mech's
 		# distance. Otherwise it would cross far behind, on the back wall, and pass the mech
-		# to one side of the crosshair. This is not aim help: nothing is pulled towards the mech.
+		# to one side of the crosshair. This is not aim assist: nothing is pulled towards the mech.
 		var limit := c.origin.distance_to(aim_point) - 1.0
 		var nearest := deg_to_rad(Tuning.MEET_CONE)
 		for f: Mech in foes:
@@ -361,6 +348,46 @@ func _aim() -> void:
 	var way := ray(gun_pivot(), aim_point)
 	if way and not way.collider is Mech and way.position.distance_to(aim_point) > 1.0:
 		blocked = way.position
+
+
+## Aim assist: which mech the crosshair is near enough to be helped with, and how near.
+## `on` is the mech it is on already, or null.
+func _find_help(c: Transform3D, from: Vector3, on: Mech) -> void:
+	_help_to = null
+	_near = 0.0
+	var cone: float = input.assist().cone
+	if cone <= 0.0:
+		return
+	for f: Mech in foes:
+		if not f.alive:
+			continue
+		var to := f.chest() - c.origin
+		# from the crosshair to the edge of the mech, in degrees
+		var gap := 0.0 if f == on else maxf(rad_to_deg((-c.basis.z).angle_to(to) - atan(KINDS[f.kind].radius / to.length())), 0.0)
+		var near := 1.0 - gap / cone
+		# never through cover: both the player and the gun must have a clear line to it
+		if near > _near and (f == on or (_clear(from, f) and _clear(gun_pivot(), f))):
+			_near = near
+			_help_to = f
+
+
+func _clear(from: Vector3, f: Mech) -> bool:
+	var see := ray(from, f.chest())
+	return see and see.collider == f
+
+
+## Aim assist: how far the crosshair is drawn to the mech this frame, in degrees (x = right, y = up).
+## Only while the player is moving or aiming, never against the way they turn, and it lets go once
+## the crosshair is on the mech, so it doesn't lock on.
+func _pull(turn: Vector2, delta: float) -> Vector2:
+	if _help_to == null or on_target or not can_act or not _help_to.alive or (turn == Vector2.ZERO and input.move == Vector2.ZERO):
+		return Vector2.ZERO
+	var c := camera_transform()
+	var to := c.basis.inverse() * (_help_to.chest() - c.origin)
+	var way := Vector2(rad_to_deg(atan2(to.x, -to.z)), rad_to_deg(atan2(to.y, -to.z)))
+	if way.dot(turn) < 0.0:
+		return Vector2.ZERO
+	return way.limit_length(input.assist().pull * _near * delta)
 
 
 func _shoot(delta: float, free: bool) -> void:
