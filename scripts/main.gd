@@ -396,7 +396,7 @@ func show_menu() -> void:
 	var two := [] if Tablet.on and pads.size() < 2 else [["2 PLAYERS", start.bind(Mode.VERSUS)]]
 	_show_buttons("TITAN GUARD", two + [["1 PLAYER", start.bind(Mode.COMPUTER)],
 		[_opponents_text, _next_opponents], [_skill_text, _next_skill],
-		["PRACTICE", start.bind(Mode.PRACTICE)]] + ([[func(): return "SPEED TEST", _speed_test]] if Tablet.on and pads.size() < 2 else []) + [["QUIT", get_tree().quit]], true)
+		["PRACTICE", start.bind(Mode.PRACTICE)]] + ([[func(): return "SLOWDOWN TEST", _slowdown_test]] if Tablet.on and pads.size() < 2 else []) + [["QUIT", get_tree().quit]], true)
 
 
 func _clear() -> void:
@@ -542,6 +542,14 @@ func _next_volume() -> void:
 func _speed_test() -> void:
 	start.call_deferred(Mode.COMPUTER)
 	var t := SpeedTest.new()
+	t.main = self
+	_overlay.add_child.call_deferred(t)
+
+
+## About eight minutes that need nobody: the fight slows down as the tablet makes it, then one cure after another is tried.
+func _slowdown_test() -> void:
+	start.call_deferred(Mode.COMPUTER)
+	var t := CureTest.new()
 	t.main = self
 	_overlay.add_child.call_deferred(t)
 
