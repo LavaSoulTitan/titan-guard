@@ -38,7 +38,9 @@ func _process(_delta: float) -> void:
 
 
 func _physics_process(_delta: float) -> void:
-	arena.set_ghosts(mech.pid, _in_the_way())
+	# the tablet looks 30 times a second, the PC 120
+	if not Tablet.on or Engine.get_physics_frames() % 4 == 0:
+		arena.set_ghosts(mech.pid, _in_the_way())
 
 
 ## Cover between the camera and the mech's legs, chest or head.

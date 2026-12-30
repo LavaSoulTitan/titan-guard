@@ -68,7 +68,9 @@ and is only a reference for mechs, weapons and rules.
 - sound.gd: plays audio/*.wav, quieter the further it is from the nearest player; LEVELS sets the mix. The files are made by
   tools/make_audio.gd (run it, then `--import`); never edit them by hand.
 - tablet.gd: all that differs on the tablet (`Tablet.on`): the Compatibility renderer (project.godot, only for mobile), the 3D drawn at
-  part of the screen's sharpness (the PICTURE choice, PICTURES), fewer shadows, an FPS counter by the clock. The PC is unchanged.
+  part of the screen's sharpness (the PICTURE choice, PICTURES), painted-on shadows, cheap paint, each mech joined into about 13 meshes, an FPS
+  counter by the clock. The PC is unchanged. NEVER turn MSAA on there: with a scale below 1 it leaks memory on Mali chips until the game is closed
+  (version 0.1 did, after 2 minutes at 20 to 25 FPS). speed_test.gd: SPEED TEST on the tablet's menu, half a minute, says what costs time.
   Try it on a PC: `godot --path . --rendering-method gl_compatibility -- --tablet`.
 - touch_controls.gd: the on-screen stick and buttons for player 1, read by player_input.gd like a controller. A connected controller
   replaces them. The health, boost and heat bars move to the top while they show. Layout and TOUCH_SPEED are guesses.

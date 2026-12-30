@@ -66,6 +66,8 @@ func _ready() -> void:
 			var colours: Array = c[3 + twin].map(func(x): return Color(x))
 			_block(at, c[2], Deck.cover(c[0], c[2], colours))
 			cover.append([at, c[2]])
+	if Tablet.on:
+		Tablet.flat_shadows(self)
 	_make_grid()
 
 

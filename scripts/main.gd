@@ -48,6 +48,7 @@ var _note: Label
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	Settings.read()
+	Tablet.start(get_tree().root)
 	Brain.rng.randomize()
 	pads = Input.get_connected_joypads()
 	pads.sort()
@@ -391,7 +392,7 @@ func show_menu() -> void:
 	var two := [] if Tablet.on and pads.size() < 2 else [["2 PLAYERS", start.bind(Mode.VERSUS)]]
 	_show_buttons("TITAN GUARD", two + [["1 PLAYER", start.bind(Mode.COMPUTER)],
 		[_opponents_text, _next_opponents], [_skill_text, _next_skill],
-		["PRACTICE", start.bind(Mode.PRACTICE)], ["QUIT", get_tree().quit]], true)
+		["PRACTICE", start.bind(Mode.PRACTICE)]] + ([[func(): return "SPEED TEST", _speed_test]] if Tablet.on else []) + [["QUIT", get_tree().quit]], true)
 
 
 func _clear() -> void:
@@ -474,13 +475,19 @@ func _next_volume() -> void:
 	sound.set_volume()
 
 
+## Half a minute of a fight that plays itself, drawn in different ways, to find out what slows the tablet down.
+func _speed_test() -> void:
+	start.call_deferred(Mode.COMPUTER)
+	var t := SpeedTest.new()
+	t.main = self
+	_overlay.add_child.call_deferred(t)
+
+
 func _next_picture() -> void:
 	Settings.picture = (Settings.picture + 1) % Tablet.PICTURES.size()
 	Settings.write()
 	for v in views:
 		v.set_picture()
-	for sun in get_tree().get_nodes_in_group("sun"):
-		Tablet.set_sun(sun)
 
 
 func _invert_text(i: int) -> String:

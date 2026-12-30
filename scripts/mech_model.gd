@@ -44,6 +44,8 @@ var _shin: Array = []
 var _arm: Array = []
 var _forearm: Array = []
 var _paint: StandardMaterial3D
+var _light: ShaderMaterial          # the tablet's one simple paint for the whole mech
+var _blob: MeshInstance3D          # and the shadow under it
 var _colour: Color
 var _walk := 0.0                   # 0 standing, 1 walking
 var _turn := 0.0                   # stepping on the spot while the legs turn
@@ -87,6 +89,10 @@ func setup(colour: Color) -> void:
 			if looks.has(look):
 				m.set_surface_override_material(i, looks[look])
 	_build_gun(looks.Dark, looks.Orange)
+	if Tablet.on:
+		_light = Tablet.lighten(self, _paint)
+		_blob = Tablet.blob()
+		add_child(_blob)
 
 
 ## Put every piece in its place. Angles are radians, `phase` is how far through the walk it is,
@@ -137,6 +143,9 @@ func pose(delta: float, m: Dictionary) -> void:
 		var way := Basis(Vector3.UP, m.hull)
 		gun_at = way.inverse() * (hull.global_transform * gun.position - get_parent().global_position)
 	_paint.albedo_color = _colour.lerp(Color.WHITE, m.glow)
+	if _light:
+		_light.set_shader_parameter("glow", m.glow)
+		_blob.position.y = 0.05 - m.above      # stays on the floor while it jumps
 
 
 ## Where a foot is during the walk. For the first part (`down`: half, less at a sprint) it stands on the floor while the mech moves
