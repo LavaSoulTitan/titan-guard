@@ -12,6 +12,7 @@ var pad := NO_PAD              # controller number
 var keyboard := false
 var touch: TouchControls = null   # the buttons on a tablet's screen, or null
 var invert_y := false          # pushing up looks down
+var look_speed := 1.0          # look sensitivity: 2 turns twice as fast, for the stick and the mouse
 var scripted := false          # tests set the values below themselves
 
 var move := Vector2.ZERO       # x = right, y = forward
@@ -95,6 +96,7 @@ func look(delta: float, slow: float) -> Vector2:
 		used_mouse = true
 		out += Vector2(mouse.x, -mouse.y) * Tuning.MOUSE_SPEED
 		mouse = Vector2.ZERO
+	out *= look_speed
 	return Vector2(out.x, -out.y) if invert_y else out
 
 

@@ -6,6 +6,7 @@ const VOLUMES := [["LOUD", 1.0], ["MEDIUM", 0.5], ["QUIET", 0.2], ["OFF", 0.0]]
 
 static var path := "user://settings.cfg"
 static var invert_y := [true, true]     # per player: pushing the stick up looks down
+static var look_speed := [1.0, 1.0]     # per player: look sensitivity, Tuning.LOOK_MIN to LOOK_MAX
 static var volume := 0                  # a row of VOLUMES
 static var opponents := 1               # computer mechs in a 1 player match (1 to 3)
 static var skill := 0                   # a row of Tuning.SKILLS
@@ -14,6 +15,7 @@ static var picture := 1                 # a row of Tablet.PICTURES (only used on
 
 static func read() -> void:
 	invert_y = [true, true]
+	look_speed = [1.0, 1.0]
 	volume = 0
 	opponents = 1
 	skill = 0
@@ -27,12 +29,14 @@ static func read() -> void:
 	picture = clampi(int(f.get_value("tablet", "picture", 1)), 0, Tablet.PICTURES.size() - 1)
 	for i in 2:
 		invert_y[i] = bool(f.get_value("aim", "invert_y_p%d" % (i + 1), true))
+		look_speed[i] = clampf(float(f.get_value("aim", "look_speed_p%d" % (i + 1), 1.0)), Tuning.LOOK_MIN, Tuning.LOOK_MAX)
 
 
 static func write() -> void:
 	var f := ConfigFile.new()
 	for i in 2:
 		f.set_value("aim", "invert_y_p%d" % (i + 1), invert_y[i])
+		f.set_value("aim", "look_speed_p%d" % (i + 1), look_speed[i])
 	f.set_value("sound", "volume", volume)
 	f.set_value("computer", "opponents", opponents)
 	f.set_value("computer", "skill", skill)

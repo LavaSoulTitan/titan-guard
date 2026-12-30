@@ -57,7 +57,14 @@ func _run() -> void:
 	main.pads = [0, 1]
 	main.show_menu()
 	check(main._buttons.get_child(0).text == "2 PLAYERS", "two controllers bring it back")
+	await process_frame
+	var tall: float = main._menu_box.get_child(0).get_combined_minimum_size().y
+	check(tall <= 1080.0, "the longest menu fits on the screen (%d of 1080)" % tall)
 	main.pads = []
+	main.show_menu()
+	await process_frame
+	tall = main._menu_box.get_child(0).get_combined_minimum_size().y
+	check(tall <= 1080.0, "and so does the menu for touch (%d of 1080)" % tall)
 	main.start(main.Mode.PRACTICE)
 	await secs(3.3)
 	check(main.state == main.State.FIGHT and touch.visible, "touch controls while playing")
@@ -88,6 +95,16 @@ func _run() -> void:
 	slide(1, button("FIRE"), Vector2(0, -60))
 	await secs(0.1)
 	check(a.pitch > pitch + 2.0, "dragging up looks up when it isn't inverted")
+	yaw = a.yaw
+	slide(1, button("FIRE"), Vector2(60, 0))
+	await secs(0.1)
+	var full := wrapf(yaw - a.yaw, -180.0, 180.0)
+	main._set_look(0, 0.5)
+	yaw = a.yaw
+	slide(1, button("FIRE"), Vector2(60, 0))
+	await secs(0.1)
+	check(full > 3.0 and absf(wrapf(yaw - a.yaw, -180.0, 180.0) - full * 0.5) < full * 0.2, "LOOK SENSITIVITY at 50% halves how far a drag turns")
+	main._set_look(0, 1.0)
 	finger(1, button("FIRE"), false)
 	finger(0, stick, false)
 	await secs(0.5)
