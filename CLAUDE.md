@@ -31,11 +31,12 @@ and is only a reference for mechs, weapons and rules.
 - Fire tablet too (the parent asked for a build, 2026-12-30), with touch controls: one player, or two with two controllers. Played on the tablet the same day.
 - Aim assist (2026-12-30): the parent picked "slow down near a target" plus "gentle pull", and not bending shots. Each player has
   OFF, LIGHT or STRONG. LIGHT as the default and all its numbers are guesses, not playtested.
+  Later that day the parent asked for a fourth, stronger level that also has forgiving shots: MAX (built, not playtested).
 - Open: the licence and the final name.
 
 ## Lessons kept from Mech Brawler
 - Shots go where they look like they go: one straight line in full 3D from the gun barrel.
-- Aim assist only moves the crosshair and never bends a shot, so a dodge still beats it. There are tests for it.
+- Aim assist stays weak enough that a dodge beats it. It moves the crosshair and never bends a shot, except on MAX. There are tests for it.
 - A hit makes a mech flinch (flash, rumble) but never stuns or slows it.
 - No rapid flashing: hit effects fade slowly (photosensitive safety).
 - Cover that hides a player's own mech turns see-through, on that player's half only.
@@ -50,6 +51,8 @@ and is only a reference for mechs, weapons and rules.
   the one source of truth for the camera, so the crosshair and the shots always agree.
 - Aim assist (mech._find_help, _pull; numbers in Tuning.AIM_HELPS): near a mech the crosshair turns slower and is drawn to it, only
   while the player moves or aims, never against the way they turn, never through cover, and it lets go at the mech's edge.
+  On MAX, Shots._curve also turns a shot that would miss by under `catch` metres into the mech, only over the last CATCH_FROM metres,
+  towards where the mech is now (a walking one must still be led), never round cover.
   Sticks and touch only: not the mouse, not the computer's mechs. It replaced a hidden help that bent near misses.
 - The menu must fit in 1080 (tests check): choices for two players go side by side (main._pair).
 - Sprint and dodge (mech._use_boost, _dodge): one store of energy, `boost`, numbers under "Boost" in tuning.gd. A sprint takes

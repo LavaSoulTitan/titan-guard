@@ -51,16 +51,20 @@ const PITCH_UP := 15.0
 const PITCH_START := -9.0
 
 # Aim assist, each player's own choice (controllers and touch; never the mouse or the computer's mechs).
-# It only moves the crosshair. Shots are never bent: they always go where the crosshair is.
+# It moves the crosshair. Shots go where the crosshair is, except on MAX, where near misses curve in.
 #   cone: it works this many degrees around a mech, weaker towards the edge
 #   slow: the crosshair turns this much slower on a mech (1 = no slower)
 #   pull: how fast the crosshair is drawn to a mech, degrees a second. Keep it well below what a
 #         dodging mech needs (about 50 at 28 m), so a dodge still gets away
+#   catch: forgiving shots: one that would miss a mech by less than this many metres curves into it
 const AIM_HELPS := [
-	{"name": "OFF", "cone": 0.0, "slow": 1.0, "pull": 0.0},
-	{"name": "LIGHT", "cone": 4.0, "slow": 0.6, "pull": 8.0},
-	{"name": "STRONG", "cone": 7.0, "slow": 0.4, "pull": 20.0},
+	{"name": "OFF", "cone": 0.0, "slow": 1.0, "pull": 0.0, "catch": 0.0},
+	{"name": "LIGHT", "cone": 4.0, "slow": 0.6, "pull": 8.0, "catch": 0.0},
+	{"name": "STRONG", "cone": 7.0, "slow": 0.4, "pull": 20.0, "catch": 0.0},
+	{"name": "MAX", "cone": 9.0, "slow": 0.35, "pull": 26.0, "catch": 1.5},
 ]
+const CATCH_FROM := 15.0       # metres before the mech where a forgiving shot may start to curve
+const CATCH_TURN := 60.0       # how sharply it curves, degrees a second
 # Not aim help: within this many degrees of a mech, the shot crosses the crosshair at that mech's distance.
 const MEET_CONE := 20.0
 

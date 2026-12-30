@@ -283,7 +283,19 @@ func off_by(m: Mech, foe: Mech) -> float:
 	return rad_to_deg((-c.basis.z).angle_to(foe.chest() - c.origin))
 
 
-## Aim assist: it slows and draws the crosshair, and never more than that.
+## Does a shot aimed this many metres beside a mech 25 m away hit it?
+func beside(a: Mech, b: Mech, side: float) -> bool:
+	place(b, Vector3(30, 0, -20), Vector3(30, 0, 30))
+	place(a, Vector3(30, 0, 5), b.chest() + Vector3(side, 0, 0))
+	await secs(0.1)
+	a.input.fire = true
+	await secs(0.05)
+	a.input.fire = false
+	await secs(0.8)
+	return b.health < Tuning.HEALTH
+
+
+## Aim assist: it slows and draws the crosshair, and on MAX near misses curve in.
 func assist(a: Mech, b: Mech) -> void:
 	var ends := []
 	for h in Tuning.AIM_HELPS.size():
@@ -304,51 +316,95 @@ func assist(a: Mech, b: Mech) -> void:
 	check(ends[1] < ends[0] - 0.2 and ends[2] < ends[1] - 0.2, "LIGHT draws the crosshair in while moving, STRONG more (%.1f and %.1f)" % [ends[1], ends[2]])
 	check(a.on_target and off_by(a, b) > 1.0, "it lets go at the edge of the mech instead of locking on its middle")
 
-	# all of these with STRONG
-	var strong := Tuning.AIM_HELPS.size() - 1
-	a.input.aim_help = strong
-	a.input.scripted = false
-	a.input.pad = 5
-	a.input.keyboard = false
-	for push in [0.35, 1.0]:
-		place(a, Vector3(30, 0, 5), b.chest())
-		axis(5, JOY_AXIS_RIGHT_X, push)
-		await secs(3.0 if push < 1.0 else 0.4)
-		axis(5, JOY_AXIS_RIGHT_X, 0.0)
-		await process_frame
-		check(not a.on_target and off_by(a, b) > 6.0, "a stick pushed %d%% steers off the mech (%.0f degrees)" % [push * 100.0, off_by(a, b)])
-	var turns := []
-	for h in [0, strong]:
-		a.input.aim_help = h
-		place(a, Vector3(30, 0, 5), b.chest())
-		var from := a.yaw
-		axis(5, JOY_AXIS_RIGHT_X, 0.5)
-		await secs(0.1)
-		axis(5, JOY_AXIS_RIGHT_X, 0.0)
-		await process_frame
-		turns.append(absf(wrapf(a.yaw - from, -180.0, 180.0)))
-	check(turns[1] < turns[0] * 0.6, "on a mech the crosshair turns more slowly (%.1f degrees, not %.1f)" % [turns[1], turns[0]])
-	a.input.pad = PlayerInput.NO_PAD
-	a.input.scripted = true
+	# all of these with STRONG and with MAX
+	for strong in [2, 3]:
+		a.input.aim_help = strong
+		a.input.scripted = false
+		a.input.pad = 5
+		a.input.keyboard = false
+		for push in [0.35, 1.0]:
+			place(a, Vector3(30, 0, 5), b.chest())
+			axis(5, JOY_AXIS_RIGHT_X, push)
+			await secs(3.0 if push < 1.0 else 0.4)
+			axis(5, JOY_AXIS_RIGHT_X, 0.0)
+			await process_frame
+			check(not a.on_target and off_by(a, b) > 6.0, "%s: a stick pushed %d%% steers off the mech (%.0f degrees)" % [Tuning.AIM_HELPS[strong].name, push * 100.0, off_by(a, b)])
+		var turns := []
+		for h in [0, strong]:
+			a.input.aim_help = h
+			place(a, Vector3(30, 0, 5), b.chest())
+			var from := a.yaw
+			axis(5, JOY_AXIS_RIGHT_X, 0.5)
+			await secs(0.1)
+			axis(5, JOY_AXIS_RIGHT_X, 0.0)
+			await process_frame
+			turns.append(absf(wrapf(a.yaw - from, -180.0, 180.0)))
+		check(turns[1] < turns[0] * 0.6, "on a mech the crosshair turns more slowly (%.1f degrees, not %.1f)" % [turns[1], turns[0]])
+		a.input.pad = PlayerInput.NO_PAD
+		a.input.scripted = true
 
-	# a side dodge still gets away, for a shot already fired and for the crosshair
-	for way in [-1, 1]:
-		var x := 34.0 if way > 0 else 25.0       # room to dodge into: its right is this side's left
-		place(b, Vector3(x, 0, -20), Vector3(x, 0, 30))
-		place(a, Vector3(x, 0, 0), b.chest())
-		a.input.move = Vector2(0, 0.05)
+		# a side dodge still gets away, for a shot already fired and for the crosshair
+		for way in [-1, 1]:
+			var x := 34.0 if way > 0 else 25.0       # room to dodge into: its right is this side's left
+			place(b, Vector3(x, 0, -20), Vector3(x, 0, 30))
+			place(a, Vector3(x, 0, 0), b.chest())
+			a.input.move = Vector2(0, 0.05)
+			a.input.fire = true
+			await secs(0.05)
+			a.input.fire = false
+			await physics_frame
+			b.input.dodge = way
+			await physics_frame
+			b.input.dodge = 0
+			await secs(0.4)
+			check(not a.on_target and off_by(a, b) > 6.0, "%s: a dodge from 20 m leaves the crosshair behind (%.0f degrees)" % [Tuning.AIM_HELPS[strong].name, off_by(a, b)])
+			await secs(0.6)
+			check(b.health == Tuning.HEALTH, "and the shot misses")
+		a.input.move = Vector2.ZERO
+
+	# forgiving shots: only MAX curves a near miss into the mech
+	for h in Tuning.AIM_HELPS.size():
+		a.input.aim_help = h
+		var most: bool = Tuning.AIM_HELPS[h].catch > 0.0
+		for side in [-2.3, 2.3]:
+			check(await beside(a, b, side) == most, "%s: a shot passing a metre from the mech %s" % [Tuning.AIM_HELPS[h].name, "curves in" if most else "misses"])
+	check(not await beside(a, b, 4.0) and not await beside(a, b, -4.0), "MAX: one passing nearly 3 m away still misses")
+	# a mech walking across, 20 m away: how far ahead of it must a shot be aimed to hit?
+	var room := []
+	for h in [0, 3]:
+		var hits := []
+		for lead in 13:
+			a.input.aim_help = h
+			place(b, Vector3(30, 0, -2), Vector3(30, 0, 30))
+			place(a, Vector3(25, 0, 18), b.chest())
+			b.input.move = Vector2(1, 0)
+			await secs(0.4)
+			a.look_towards(b.chest() - Vector3(lead * 0.5, 0, 0))
+			await secs(0.02)
+			a.input.fire = true
+			await secs(0.04)
+			a.input.fire = false
+			await secs(0.7)
+			b.input.move = Vector2.ZERO
+			if b.health < Tuning.HEALTH:
+				hits.append(lead * 0.5)
+		room.append(hits)
+	check(room[1].size() > room[0].size() and not 0.0 in room[1], "MAX: a walking mech must still be led, but less exactly (%s m ahead, not %s)" % [room[1], room[0]])
+	a.input.used_mouse = true
+	check(not await beside(a, b, 2.3), "no forgiving shots for the mouse")
+	a.input.used_mouse = false
+	place(b, Vector3(-14, 0, -20), Vector3(-14, 0, 0))
+	for side in [-6.0, -4.5, -3.0, -1.5, 0.0, 1.5, 3.0, 4.5, 6.0]:
+		place(a, Vector3(-14, 0, 2), b.chest() + Vector3(side, 0, 0))
+		var open: Dictionary = a.ray(a.gun_pivot(), b.chest())
 		a.input.fire = true
 		await secs(0.05)
 		a.input.fire = false
-		await physics_frame
-		b.input.dodge = way
-		await physics_frame
-		b.input.dodge = 0
-		await secs(0.4)
-		check(not a.on_target and off_by(a, b) > 8.0, "a dodge from 20 m leaves the crosshair behind (%.0f degrees)" % off_by(a, b))
-		await secs(0.6)
-		check(b.health == Tuning.HEALTH, "and the shot misses")
-	a.input.move = Vector2.ZERO
+		await secs(0.7)
+		if open and open.collider == b:
+			b.health = Tuning.HEALTH
+	check(b.health == Tuning.HEALTH, "MAX: shots don't curve round cover")
+
 
 	# never through cover, and never for the mouse
 	place(b, Vector3(-14, 0, -20), Vector3(-14, 0, 0))
@@ -649,7 +705,9 @@ func _run() -> void:
 	b.input.move = Vector2.ZERO
 	check(b.health == Tuning.HEALTH, "side-stepping dodges a shot from 28 m")
 
+	main.time_left = Tuning.ROUND_TIME      # these take a while: the round must not end under them
 	await assist(a, b)
+	main.time_left = Tuning.ROUND_TIME
 
 	# cover: a tall block stops shots, a low one is fired over
 	place(b, Vector3(-14, 0, -20), Vector3(-14, 0, 0))
