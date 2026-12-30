@@ -546,14 +546,41 @@ func _run() -> void:
 	a.input.move = Vector2.ZERO
 	check(a.position.x < Arena.HALF.x and a.position.y < 0.1, "a mech can't jump over the wall")
 
-	# heat
+	# ammo: a magazine lasts 6 to 7 seconds of firing, then nothing until the reload button is pressed
 	place(a, Vector3(30, 0, 30), Vector3(30, 3, 41))
+	var fired_before: int = main.sound.played.get("shot", 0)
 	a.input.fire = true
-	await secs(4.0)
-	check(a.overheat_left > 0.0, "holding fire overheats the gun")
+	var lasted := 0.0
+	while a.ammo > 0 and lasted < 10.0:
+		await physics_frame
+		lasted += 1.0 / 120.0
+	check(lasted > 6.0 and lasted < 7.0, "a magazine of %d shots lasts %.1f s of firing" % [Tuning.MAGAZINE, lasted])
+	await secs(3.0)
+	check(a.ammo == 0 and a.reload_left == 0.0, "empty, it doesn't reload by itself")
+	check(main.sound.played.shot - fired_before == Tuning.MAGAZINE and main.sound.played.get("empty", 0) == 1, "it fires no more, and clicks once")
+	a.input.reload = true
+	await secs(0.05)
+	a.input.reload = false
+	await secs(Tuning.RELOAD_TIME - 0.2)
+	check(a.reload_left > 0.0 and main.sound.played.shot - fired_before == Tuning.MAGAZINE, "it can't fire while it reloads")
+	check(a._tip > 0.0, "and the barrel tips up")
+	await secs(0.3)
+	check(a.ammo > Tuning.MAGAZINE - 4 and main.sound.played.shot - fired_before > Tuning.MAGAZINE, "then it is full and fires again")
 	a.input.fire = false
-	await secs(2.5)
-	check(a.overheat_left <= 0.0 and a.heat < 5.0, "it cools down again")
+	for i in 3:
+		a.ammo = 5
+		a.input.reload = true
+		await secs(0.05)
+		a.input.reload = false
+		await secs(Tuning.RELOAD_TIME)
+	check(a.ammo == Tuning.MAGAZINE, "it can reload before it is empty, as often as it likes")
+	a.input.reload = true
+	await secs(0.05)
+	a.input.reload = false
+	check(a.reload_left == 0.0, "a full magazine isn't reloaded")
+	a.ammo = 0
+	place(a, Vector3(30, 0, 30), Vector3(30, 3, 41))
+	check(a.ammo == Tuning.MAGAZINE, "a new round starts with a full magazine")
 
 	# a knock-out wins the round, two rounds win the match
 	place(b, Vector3(30, 0, -20), Vector3(30, 0, 30))
@@ -577,7 +604,7 @@ func _run() -> void:
 	check(main.state == main.State.MATCH_END, "two rounds win the match")
 
 	var heard: Dictionary = main.sound.played
-	for s in ["jump", "land", "step", "shot", "hit", "hit_cover", "too_hot", "knock_out", "count", "go", "round_won"]:
+	for s in ["jump", "land", "step", "shot", "hit", "hit_cover", "reload", "loaded", "empty", "knock_out", "count", "go", "round_won"]:
 		check(heard.get(s, 0) > 0, "sound played: %s (%d times)" % [s, heard.get(s, 0)])
 	# 9 m walked in a second is about three footsteps
 	main.show_menu()
@@ -636,7 +663,7 @@ func _run() -> void:
 	Settings.read()
 	check(Settings.invert_y == [true, false], "each player's choice is remembered")
 	await sensitivity()
-	check(main.shots.live_count() > 0 and main.mechs[0].heat == 0.0, "RT fires")
+	check(main.shots.live_count() > 0 and main.mechs[1].ammo < Tuning.MAGAZINE and main.mechs[0].ammo == Tuning.MAGAZINE, "RT fires")
 	for x in [JOY_AXIS_LEFT_Y, JOY_AXIS_RIGHT_X, JOY_AXIS_TRIGGER_RIGHT]:
 		axis(5, x, 0.0)
 	await secs(0.5)
@@ -656,6 +683,12 @@ func _run() -> void:
 	await secs(0.3)
 	check(main.mechs[0].ducking and not main.mechs[1].ducking, "B crouches, and holding it doesn't stand up again")
 	button(3, JOY_BUTTON_B, false)
+	main.mechs[0].ammo = 3
+	main.mechs[1].ammo = 3
+	button(3, JOY_BUTTON_X, true)
+	await secs(0.1)
+	check(main.mechs[0].reload_left > 0.0 and main.mechs[1].reload_left == 0.0, "X reloads, for that player only")
+	button(3, JOY_BUTTON_X, false)
 	button(3, JOY_BUTTON_START, true)
 	await process_frame
 	await process_frame
@@ -724,6 +757,27 @@ func _run() -> void:
 			await physics_frame
 		hurt.append(main.mechs[0].max_health - main.mechs[0].health)
 	check(hurt[0] < hurt[1], "EASY hurts a side-stepping player less than HARD (%d and %d damage in 8 s)" % hurt)
+	# the computer reloads too: empty on every level, and out of sight before that on NORMAL and HARD
+	for level in 3:
+		Settings.skill = level
+		await begin(main.Mode.COMPUTER)
+		me = main.mechs[0]
+		foe = main.mechs[1]
+		brain = main.brains[0]
+		place(me, Vector3(6, 0, 34), Vector3(6, 3, 0))
+		place(foe, Vector3(24, 0, 14), Vector3(6, 3, 34))
+		await secs(0.3)
+		foe.ammo = 0
+		await secs(0.1)
+		check(foe.reload_left > 0.0 and (brain.mode == Brain.Mode.HIDE) == Tuning.SKILLS[level].hides,
+			"%s: empty, it reloads%s" % [Tuning.SKILLS[level].name, " behind cover" if Tuning.SKILLS[level].hides else " where it stands"])
+		await secs(Tuning.RELOAD_TIME)
+		check(foe.ammo > Tuning.MAGAZINE - 4 and not brain._dry, "and it can fire again")
+		foe.ammo = 5
+		brain._unseen_for = 9.0
+		brain.sees = false
+		brain._reload()
+		check(foe.input.reload == (level > 0), "out of sight with 5 shots left, it %s" % ("tops up" if level > 0 else "doesn't think of reloading"))
 	# tactics: dealt at random, all different, and the group spreads out
 	Settings.opponents = 3
 	Settings.skill = 0

@@ -42,10 +42,15 @@ and is only a reference for mechs, weapons and rules.
 ## Code (scripts/)
 - tuning.gd: every feel number in one place (speed, jump, aim, camera, gun, match). All guesses until playtested.
 - main.gd: menu, split screen, rounds, pause, who has which controller, the clock.
-- mech.gd: walking, jumping, aiming, gun heat, health. `camera_transform()` is
+- mech.gd: walking, jumping, aiming, ammo, health. `camera_transform()` is
   the one source of truth for the camera, so the crosshair and the shots always agree.
 - Sprint and dodge (mech._use_boost, _dodge): one store of energy, `boost`, numbers under "Boost" in tuning.gd. A sprint takes
   longer strides (MechModel.stride, RUN_DOWN) so the feet still never skid.
+- Ammo (mech._shoot, "Blaster" in tuning.gd): the parent asked to try a magazine and a reload button in place of overheating (2026-12-30).
+  The magazine's size follows from MAGAZINE_TIME and SHOT_GAP, reloads never run out. X on a controller, R, or RELOAD on the tablet.
+  Claude's guesses: 2 s to reload, no reloading by itself when empty (it clicks, and the display says what to press), the barrel tips up so
+  others can see it. Computer mechs reload when empty (Brain._reload); NORMAL and HARD go behind cover for it and top up out of sight (`top_up`).
+  Damage measured before and after: EASY and NORMAL the same; HARD alone does about a fifth more, even with a longer rest between bursts.
 - Crouch (mech._duck, B or C, tap on and off; the parent asked for a way to duck): 1.1 m lower, slower, a shorter hit shape. Aim at
   `mech.chest()`, not position + CHEST, or shots go over a crouched mech. Computer mechs don't crouch yet.
 - mech_model.gd: what a mech looks like: the Rustback model (models/rustback.glb), its paint, the shoulder blaster and every
@@ -102,7 +107,7 @@ and is only a reference for mechs, weapons and rules.
   the speed has sunk. Shown to work in a test in 0.7 (24 to 47 FPS, steady for 3 minutes); in real play in 0.8 it held 43 to 50 FPS for 10 minutes, one opponent. Logs "SPEED now".
   Try it on a PC: `godot --path . --rendering-method gl_compatibility -- --tablet`.
 - touch_controls.gd: the on-screen stick and buttons for player 1, read by player_input.gd like a controller. A connected controller
-  replaces them. The health, boost and heat bars move to the top while they show. Layout and TOUCH_SPEED are guesses.
+  replaces them. The health, boost and ammo bars move to the top while they show. Layout and TOUCH_SPEED are guesses.
 - shots.gd: pooled bullets and sparks. player_input.gd: one player's buttons (`scripted` lets tests press them).
 - player_view.gd: one player's camera and heads-up display.
 - arena.gd: the STEEL DECK: where everything is and what stops a shot (PIECES: every piece gets a twin), and the see-through
@@ -128,6 +133,7 @@ Icons: tools/make_icon.gd. The cloud can export too, but only with a throwaway k
 0. The parent and the designer playtest Tanker (2 PLAYERS and 1 PLAYER) and listen to its tracks. Claude's guesses to judge:
    the same rules as the Rustback, a hit column 3.4 m wide, the crouch, the paints (orange; teal as player 2's twin), the
    track sound. Then: should the computer use Tanker, and should mechs differ in speed or health?
+   Also playtest the ammo and reload: the 2 seconds, the X button, and whether an empty gun should reload by itself.
 1. The parent and the designer playtest 1 PLAYER; tune Tuning.SKILLS, AI_HEALTH, AI_POWER, the Boost numbers and the rest (all guesses).
 2. For the parent to check when playing: leading a moving mech. A shot aimed beside a mech now crosses the crosshair at
    that mech's distance (Tuning.MEET_CONE, mech._aim); before, it crossed far behind and passed up to a metre to one side.

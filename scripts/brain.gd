@@ -3,7 +3,7 @@ extends Node
 ## Plays one mech for the computer in a 1 player match.
 ##
 ## It is held to what a player can do: it presses the same walk, jump and fire buttons, it
-## turns no faster than a controller stick does, its gun heats up the same, and it gets no
+## turns no faster than a controller stick does, its gun runs empty and reloads the same, and it gets no
 ## aim help. How good it is comes from one row of Tuning.SKILLS.
 ##
 ## Each one has a tactic (a row of Tuning.TACTICS), dealt at random every round and changed
@@ -12,7 +12,7 @@ extends Node
 ## a flanker where the player isn't looking. Posts are kept apart, so a group surrounds the
 ## player instead of moving as one swarm.
 ##
-## The better ones go behind cover for a moment when hurt or hot. Most opponents that are badly
+## The better ones go behind cover for a moment when hurt or empty. Most opponents that are badly
 ## hurt, whatever their skill, sprint away and hide, then come back as a sniper.
 
 enum Mode { FIGHT, HIDE, RUN }
@@ -52,7 +52,7 @@ var _side := 1.0               # which way it side-steps
 var _side_left := 0.0
 var _burst := 0.0              # seconds of firing left
 var _rest := 0.0               # seconds of pause left
-var _cooling := false
+var _dry := false              # it ran empty and hasn't reloaded yet
 var _miss := Vector2.ZERO      # how far off its aim is at the moment, degrees
 var _miss_to := Vector2.ZERO
 var _miss_left := 0.0
@@ -90,7 +90,7 @@ func reset() -> void:
 	_side_left = 1.0 + slot * 0.7
 	_burst = 0.0
 	_rest = 0.0
-	_cooling = false
+	_dry = false
 	_miss = Vector2.ZERO
 	_stuck = 0.0
 	_no_spread = 0.0
@@ -153,6 +153,7 @@ func _physics_process(delta: float) -> void:
 	inp.fire = false
 	inp.jump = false
 	inp.sprint = false
+	inp.reload = false
 	inp.dodge = 0
 	inp.used_mouse = true          # no aim help for the computer
 	_foe = null
@@ -166,6 +167,7 @@ func _physics_process(delta: float) -> void:
 	if mode == Mode.FIGHT:
 		_think_again(delta)
 	_look_for_foe(delta)
+	_reload()
 	_pick_mode(delta)
 	var go := _where_to_walk(delta)
 	_turn(delta)
@@ -184,21 +186,26 @@ func _look_for_foe(delta: float) -> void:
 		_unseen_for += delta
 
 
+## It presses reload when it runs empty. The better ones also top up while they can't see the player, as a person would.
+func _reload() -> void:
+	if mech.ammo <= 0:
+		_dry = true
+	elif mech.reload_left <= 0.0:
+		_dry = false
+	mech.input.reload = mech.reload_left <= 0.0 and (_dry or (_unseen_for > 0.5 and mech.ammo < Tuning.MAGAZINE * skill.top_up))
+
+
 func _pick_mode(delta: float) -> void:
-	if mech.heat >= skill.heat_stop or mech.overheat_left > 0.0:
-		_cooling = true
-	elif mech.heat < 30.0:
-		_cooling = false
 	if mode != Mode.RUN and not ran and not brave and mech.health < mech.max_health * Tuning.AI_LOW:
 		ran = true
 		_hide(Mode.RUN)
 	elif mode == Mode.FIGHT:
-		if skill.hides and (_cooling or _hurt >= mech.max_health * Tuning.AI_HIDE_HURT):
+		if skill.hides and (_dry or _hurt >= mech.max_health * Tuning.AI_HIDE_HURT):
 			_hide(Mode.HIDE)
 	else:
 		_hiding_for += delta
 		var enough := Tuning.AI_RUN_TIME if mode == Mode.RUN else Tuning.AI_HIDE_TIME
-		if (_at_spot >= enough and not _cooling) or _hiding_for > enough + 6.0:
+		if (_at_spot >= enough and not _dry) or _hiding_for > enough + 6.0:
 			if mode == Mode.RUN:
 				tactic = Tuning.TACTICS.filter(func(t): return t.name == "snipe")[0]
 				_rethink = 999.0       # it stays a sniper for the rest of the round
@@ -441,7 +448,7 @@ func _turn(delta: float) -> void:
 
 
 func _fire(delta: float) -> void:
-	var ready: bool = sees and my_turn and not _cooling and _seen_for >= skill.react and _off < 2.0
+	var ready: bool = sees and my_turn and mech.ammo > 0 and mech.reload_left <= 0.0 and _seen_for >= skill.react and _off < 2.0
 	_rest -= delta
 	if ready and _burst <= 0.0 and _rest <= 0.0:
 		_burst = skill.burst

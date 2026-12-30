@@ -69,10 +69,10 @@ const SHOT_SPEED := 60.0
 const SHOT_DAMAGE := 8.0
 const SHOT_GAP := 0.2          # seconds between shots
 const SHOT_LIFE := 2.0
-const HEAT_PER_SHOT := 6.0     # out of 100
-const COOL_DELAY := 0.35       # stop firing this long before the gun cools
-const COOL_RATE := 45.0        # heat lost a second
-const OVERHEAT_TIME := 2.0     # an overheated gun can't fire for this long
+const MAGAZINE_TIME := 6.4     # seconds of firing without a stop before it is empty (the parent asked for 6 to 7)
+const MAGAZINE := int(MAGAZINE_TIME / SHOT_GAP + 0.5)    # so a faster gun holds more shots; this one holds 32
+const RELOAD_TIME := 2.0       # it can't fire for this long; every reload fills the magazine, and they never run out
+const AMMO_LOW := 0.25         # the display warns when less than this part of the magazine is left
 
 # Being hit. Longer than SHOT_GAP on purpose: rapid flashing is unsafe for some people's eyes.
 const HIT_GLOW := 0.5
@@ -88,17 +88,17 @@ const TARGET_RESPAWN := 3.0    # practice targets come back after this long
 # Computer opponents (1 player). Every one of these is a guess.
 #   turn: how fast it turns, as a part of a player's full stick     react: seconds from seeing you to firing
 #   miss: how far its aim wanders, degrees                          lead: how well it aims ahead of a moving mech (0 to 1)
-#   burst / rest: seconds it fires, then pauses                     heat_stop: it stops firing at this gun heat
-#   hides: it goes behind cover when hurt or hot                    speed: part of full walking speed
+#   burst / rest: seconds it fires, then pauses                     top_up: out of sight, it reloads with less than this part left
+#   hides: it goes behind cover when hurt or empty                  speed: part of full walking speed
 #   shooters: how many opponents fire at the same time; the others wait their turn
 #   dodge: chance that it dodges after being hit (0 to 1)
 const SKILLS := [
 	{"name": "EASY", "turn": 0.5, "react": 0.7, "miss": 3.0, "lead": 0.3, "burst": 0.8, "rest": 1.4,
-		"heat_stop": 999.0, "hides": false, "speed": 0.7, "shooters": 1, "dodge": 0.0},
+		"top_up": 0.0, "hides": false, "speed": 0.7, "shooters": 1, "dodge": 0.0},
 	{"name": "NORMAL", "turn": 0.75, "react": 0.4, "miss": 1.6, "lead": 0.7, "burst": 1.4, "rest": 0.9,
-		"heat_stop": 85.0, "hides": true, "speed": 0.85, "shooters": 1, "dodge": 0.15},
-	{"name": "HARD", "turn": 1.0, "react": 0.2, "miss": 0.8, "lead": 1.0, "burst": 2.2, "rest": 0.5,
-		"heat_stop": 80.0, "hides": true, "speed": 1.0, "shooters": 2, "dodge": 0.4},
+		"top_up": 0.3, "hides": true, "speed": 0.85, "shooters": 1, "dodge": 0.15},
+	{"name": "HARD", "turn": 1.0, "react": 0.2, "miss": 0.8, "lead": 1.0, "burst": 2.2, "rest": 0.9,
+		"top_up": 0.6, "hides": true, "speed": 1.0, "shooters": 2, "dodge": 0.4},
 ]
 const AI_HEALTH := [200.0, 110.0, 70.0]    # each opponent's health when there are 1, 2 or 3 of them
 const AI_POWER := [1.0, 0.7, 0.45]        # and how hard its shots hit, as a part of a player's
