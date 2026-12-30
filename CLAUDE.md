@@ -27,11 +27,13 @@ and is only a reference for mechs, weapons and rules.
   first. Set a triangle limit before modelling. Printing work (pins, sockets, fit checks) waits until a mech is really
   going to be printed; there is no printer yet.
 - Fire tablet too (the parent asked for a build, 2026-12-30), with touch controls: one player, or two with two controllers. Played on the tablet the same day.
+- Aim assist (2026-12-30): the parent picked "slow down near a target" plus "gentle pull", and not bending shots. Each player has
+  OFF, LIGHT or STRONG. LIGHT as the default and all its numbers are guesses, not playtested.
 - Open: the licence and the final name.
 
 ## Lessons kept from Mech Brawler
 - Shots go where they look like they go: one straight line in full 3D from the gun barrel.
-- Aim help stays light, so a side-step dodges a shot. There is a test for it.
+- Aim assist only moves the crosshair and never bends a shot, so a dodge still beats it. There are tests for it.
 - A hit makes a mech flinch (flash, rumble) but never stuns or slows it.
 - No rapid flashing: hit effects fade slowly (photosensitive safety).
 - Cover that hides a player's own mech turns see-through, on that player's half only.
@@ -44,6 +46,10 @@ and is only a reference for mechs, weapons and rules.
 - main.gd: menu, split screen, rounds, pause, who has which controller, the clock.
 - mech.gd: walking, jumping, aiming, gun heat, health. `camera_transform()` is
   the one source of truth for the camera, so the crosshair and the shots always agree.
+- Aim assist (mech._find_help, _pull; numbers in Tuning.AIM_HELPS): near a mech the crosshair turns slower and is drawn to it, only
+  while the player moves or aims, never against the way they turn, never through cover, and it lets go at the mech's edge.
+  Sticks and touch only: not the mouse, not the computer's mechs. It replaced a hidden help that bent near misses.
+- The menu must fit in 1080 (tests check): choices for two players go side by side (main._pair).
 - Sprint and dodge (mech._use_boost, _dodge): one store of energy, `boost`, numbers under "Boost" in tuning.gd. A sprint takes
   longer strides (MechModel.stride, RUN_DOWN) so the feet still never skid.
 - Crouch (mech._duck, B or C, tap on and off; the parent asked for a way to duck): 1.1 m lower, slower, a shorter hit shape. Aim at
@@ -74,7 +80,7 @@ and is only a reference for mechs, weapons and rules.
   35,000 triangles (the Rustback has 22,000), plus the treads. Never edit the .glb by hand. Models keep any gun a plain
   solid toy shape.
 - settings.gd: remembered choices (the mech per player; inverted aim per player, default on; look sensitivity per player, a slider the parent asked
-  for, 1.0 = the speeds in tuning.gd, never used by the computer's mechs; sound volume) in user://settings.cfg; tests use another file.
+  for, 1.0 = the speeds in tuning.gd, never used by the computer's mechs; aim assist per player; sound volume) in user://settings.cfg; tests use another file.
 - brain.gd: plays one mech for the computer. It only presses a player's buttons and turns no faster than a stick; its
   skill is one row of Tuning.SKILLS. Each is dealt a different tactic at random every round and changes it now and then
   (Tuning.TACTICS, Brain.deal; the parent asked for this after they all swarmed together), and they steer apart (AI_APART),

@@ -130,6 +130,7 @@ func _add_mech(title: String, pid: int, colour: Color, paint: Color, kind := 0) 
 	m.made_sound.connect(sound.play_at)
 	m.input.invert_y = Settings.invert_y[pid]
 	m.input.look_speed = Settings.look_speed[pid]
+	m.input.aim_help = Settings.aim_help[pid]
 	_world.add_child(m)
 	mechs.append(m)
 	return m
@@ -437,11 +438,7 @@ func _show_buttons(title: String, rows: Array, options := false) -> void:
 	for r in rows:
 		if r[0] is Callable:
 			if r.size() == 4:
-				var pair := HBoxContainer.new()
-				pair.add_theme_constant_override("separation", 14)
-				_buttons.add_child(pair)
-				_choice(r[0], r[1], pair)
-				_choice(r[2], r[3], pair)
+				_pair(r[0], r[1], r[2], r[3])
 			else:
 				_choice(r[0], r[1])
 			continue
@@ -453,12 +450,21 @@ func _show_buttons(title: String, rows: Array, options := false) -> void:
 		b.pressed.connect(r[1], CONNECT_DEFERRED)
 		_buttons.add_child(b)
 	if options:
-		for i in (1 if (solo and state != State.MENU) or (Tablet.on and pads.size() < 2) else 2):
-			_choice(_invert_text.bind(i), _flip_invert.bind(i))
-			_look_slider(i)
-		_choice(func(): return "SOUND: " + Settings.VOLUMES[Settings.volume][0], _next_volume)
+		var people := 1 if (solo and state != State.MENU) or (Tablet.on and pads.size() < 2) else 2
+		if people == 1:
+			_choice(_invert_text.bind(0, true), _flip_invert.bind(0))
+			_look_slider(0)
+			_choice(_help_text.bind(0, true), _next_help.bind(0))
+		else:                  # side by side, or the menu gets taller than the screen
+			_pair(_invert_text.bind(0), _flip_invert.bind(0), _invert_text.bind(1), _flip_invert.bind(1))
+			_look_slider(0)
+			_look_slider(1)
+			_pair(_help_text.bind(0), _next_help.bind(0), _help_text.bind(1), _next_help.bind(1))
+		var loud := func(): return "SOUND: " + Settings.VOLUMES[Settings.volume][0]
 		if Tablet.on:
-			_choice(func(): return "PICTURE: " + Tablet.PICTURES[Settings.picture].name, _next_picture)
+			_pair(loud, _next_volume, func(): return "PICTURE: " + Tablet.PICTURES[Settings.picture].name, _next_picture)
+		else:
+			_choice(loud, _next_volume)
 	_menu.visible = true
 	# the first big button
 	var big := _buttons.get_children().filter(func(x): return x is Button and x.custom_minimum_size.y >= 70)
@@ -468,6 +474,15 @@ func _show_buttons(title: String, rows: Array, options := false) -> void:
 ## How high a small button is: on the tablet big enough for a finger, unless two controllers add more rows.
 func _row() -> int:
 	return 66 if Tablet.on and pads.size() < 2 else 50
+
+
+## Two choices side by side, one for each player.
+func _pair(says_1: Callable, change_1: Callable, says_2: Callable, change_2: Callable) -> void:
+	var pair := HBoxContainer.new()
+	pair.add_theme_constant_override("separation", 14)
+	_buttons.add_child(pair)
+	_choice(says_1, change_1, pair)
+	_choice(says_2, change_2, pair)
 
 
 func _choice(says: Callable, change: Callable, pair: Node = null) -> void:
@@ -534,6 +549,17 @@ func _set_look(i: int, v: float) -> void:
 		mechs[i].input.look_speed = v
 
 
+func _help_text(i: int, alone := false) -> String:
+	return ("AIM ASSIST: " if alone else "P%d ASSIST: " % (i + 1)) + Tuning.AIM_HELPS[Settings.aim_help[i]].name
+
+
+func _next_help(i: int) -> void:
+	Settings.aim_help[i] = (Settings.aim_help[i] + 1) % Tuning.AIM_HELPS.size()
+	Settings.write()
+	if i < mechs.size() and (i == 0 or not solo):
+		mechs[i].input.aim_help = Settings.aim_help[i]
+
+
 func _mech_text(i: int, alone := false) -> String:
 	return ("MECH: " if alone else "P%d: " % (i + 1)) + Mech.KINDS[Settings.mech[i]].name
 
@@ -582,8 +608,8 @@ func _next_picture() -> void:
 		v.set_picture()
 
 
-func _invert_text(i: int) -> String:
-	return "PLAYER %d UP/DOWN AIM: %s" % [i + 1, "INVERTED" if Settings.invert_y[i] else "NORMAL"]
+func _invert_text(i: int, alone := false) -> String:
+	return ("UP/DOWN AIM: " if alone else "P%d AIM: " % (i + 1)) + ("INVERTED" if Settings.invert_y[i] else "NORMAL")
 
 
 func _flip_invert(i: int) -> void:
