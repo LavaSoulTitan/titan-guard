@@ -546,7 +546,7 @@ func _speed_test() -> void:
 	_overlay.add_child.call_deferred(t)
 
 
-## About eight minutes that need nobody: the fight slows down as the tablet makes it, then one cure after another is tried.
+## About fifteen minutes that need nobody: the fight slows down as the tablet makes it, then one cure after another is tried.
 func _slowdown_test() -> void:
 	start.call_deferred(Mode.COMPUTER)
 	var t := CureTest.new()

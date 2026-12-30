@@ -76,7 +76,7 @@ and is only a reference for mechs, weapons and rules.
   One player's 3D is drawn straight to the screen (PlayerView.whole; two players still need a picture each, copied to the screen afterwards):
   OPEN: on the tablet the speed sinks with time (48 to 60 FPS down to 10 in 2 to 4 minutes, in real play too, on the child's and the parent's
   profile), whatever is hidden, with the chips cool and mostly waiting. Mech Brawler's debug-notes.md has the same. So drawing less is no cure.
-  cure_test.gd (SLOWDOWN TEST on the tablet's menu, about 8 minutes, unattended) tries possible cures and logs lines starting CURE.
+  cure_test.gd (SLOWDOWN TEST on the tablet's menu, about 15 minutes, unattended) tries possible cures and logs lines starting CURE.
   Try it on a PC: `godot --path . --rendering-method gl_compatibility -- --tablet`.
 - touch_controls.gd: the on-screen stick and buttons for player 1, read by player_input.gd like a controller. A connected controller
   replaces them. The health, boost and heat bars move to the top while they show. Layout and TOUCH_SPEED are guesses.
