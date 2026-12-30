@@ -4,7 +4,8 @@ A 3D mech-versus-mech game made with Godot 4 for a Windows PC. Two players share
 screen, side by side, with an Xbox controller each, or one player fights the computer.
 
 This is an early playable test in the first arena, a cargo platform at sea, to find out whether the cameras, controls and
-opponents feel right. Every mech is a Rustback, the first real model, in different paint.
+opponents feel right. There are two mechs to pick from: the Rustback, which walks, and Tanker, which drives on two
+triangular tank tracks. The computer's mechs are Rustbacks in different paint.
 More mechs, weapons and arenas come later.
 
 ## Play it
@@ -28,6 +29,18 @@ sprinting, or two quick dodges, and it fills again after a short rest.
 
 Crouched, the mech is about a metre lower and slower, so shots at its head go over and a single container hides it.
 Jumping, sprinting or dodging stands it up again.
+
+## Pick a mech
+The two small buttons at the top of the main menu, **P1** and **P2**, show each player's mech. Highlight one and press
+A to change it. The choice is remembered.
+
+- **RUSTBACK** walks on two legs.
+- **TANKER** drives on two tank tracks. The tracks turn to the way it drives while its body keeps aiming, and when it
+  crouches they slide apart and the body sits down between them. It is wider, so it is easier to hit and fits
+  through fewer gaps. Its tracks stop shots, wherever they are.
+
+Both have the same speed, jump, dodge, health and blaster, so a match between them is fair. If both players pick the
+same mech, player 2's is painted another colour.
 
 Up/down aiming is inverted (stick up looks down). Each player can change it on the main menu or the pause screen.
 

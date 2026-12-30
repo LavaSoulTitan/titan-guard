@@ -277,6 +277,125 @@ func sensitivity() -> void:
 	main._set_look(1, 1.0)
 
 
+## Tanker, the mech on tracks: same rules as the Rustback, but it drives, and its tracks stop shots.
+func tanker() -> void:
+	check(main._mech_text(0) == "P1: RUSTBACK" and main._mech_text(1) == "P2: RUSTBACK", "the menu starts with a Rustback for each player")
+	main._next_mech(0)
+	check(main._mech_text(0) == "P1: TANKER", "a press picks Tanker")
+	Settings.mech = [0, 0]
+	Settings.read()
+	check(Settings.mech == [1, 0], "and the pick is remembered")
+	main.pads = [3, 5]
+	await begin(main.Mode.VERSUS)
+	var a: Mech = main.mechs[0]
+	var b: Mech = main.mechs[1]
+	var model := a.model as TankerModel
+	check(model != null and not b.model is TankerModel, "player 1 is a Tanker and player 2 a Rustback")
+	check(a.paint == Mech.KINDS[1].paint[0] and b.paint == Mech.KINDS[0].paint[0], "each in its own paint")
+	check(a.max_health == b.max_health and a._top_speed() == b._top_speed(), "same health and speed, so the match is fair")
+	var eye := b.camera_transform()
+	var ahead := eye.basis.inverse() * (a.chest() - eye.origin)
+	check(absf(ahead.x) < 0.2 and absf(ahead.y) < 0.2, "the other player starts with the crosshair on its body (%.2f m off)" % Vector2(ahead.x, ahead.y).length())
+
+	# driving: the treads run exactly as far as it drives
+	for way in [Vector2(0, 1), Vector2(0, -1), Vector2(1, 0), Vector2(0.7, 0.7)]:
+		var start := Vector3(30, 0, 0) if way.y < 0.0 else Vector3(30, 0, 30) if way.x == 0.0 else Vector3(10, 0, 32)
+		place(a, start, Vector3(start.x, 3, -30))
+		await secs(0.3)
+		main.sound.played.clear()
+		a.input.move = way
+		await secs(0.8)
+		var slid := 0.0
+		var down := 0
+		var off := 0.0
+		var spun := 0.0
+		var drove := 0.0
+		var was := {}
+		var wheel: Node3D = model._wheels[0][0][0]
+		var turn_was := wheel.rotation.x
+		var at_was := a.position
+		for i in 60:
+			await process_frame
+			a._pose(0.0)               # as it will be drawn this frame
+			var now := {}
+			for side in 2:
+				for k in TankerModel.LINKS:
+					var p := model.link_at(side, k)
+					if p.y < 0.08:
+						now[side * 100 + k] = p
+						if was.has(side * 100 + k):
+							slid += Vector2(p.x - was[side * 100 + k].x, p.z - was[side * 100 + k].z).length()
+							down += 1
+			was = now
+			spun += absf(angle_difference(turn_was, wheel.rotation.x))
+			turn_was = wheel.rotation.x
+			drove += a.position.distance_to(at_was)
+			at_was = a.position
+			var tip: Vector3 = model.gun.global_transform * Vector3(0, 0, TankerModel.GUN_BARREL / MechModel.SIZE)
+			off = maxf(off, tip.distance_to(a.muzzle()))
+		var name := "forwards" if way == Vector2(0, 1) else "backwards" if way.y < 0.0 else "sideways" if way.y == 0.0 else "at a slant"
+		var speed := slid / maxf(down, 1.0) * 60.0
+		check(down > 600 and speed < 0.1, "Tanker driving %s: a tread on the floor stays put (slides %.3f m/s)" % [name, speed])
+		check(absf(spun * 0.336 - drove) < 0.05 * drove and drove > 5.0, "its wheels turn as far as it drives (%.1f of %.1f m)" % [spun * 0.336, drove])
+		var going := Vector3(a.velocity.x, 0, a.velocity.z).normalized()
+		var points := absf(going.dot(model.global_transform.basis.z))
+		check(points > 0.99, "its tracks point the way it drives (%.0f degrees off)" % rad_to_deg(acos(minf(points, 1.0))))
+		check(off < 0.2, "shots leave from the front of the blaster (%.2f m off)" % off)
+		check(main.sound.played.get("track", 0) > 3 and main.sound.played.get("step", 0) == 0, "tracks clatter, with no footsteps (%d)" % main.sound.played.get("track", 0))
+	a.input.move = Vector2.ZERO
+	await secs(1.0)
+	a._pose(0.0)
+	var rest: Vector3 = model.gun.global_transform * Vector3(0, 0, TankerModel.GUN_BARREL / MechModel.SIZE)
+	check(rest.distance_to(a.muzzle()) < 0.05, "standing still they match exactly (%.3f m)" % rest.distance_to(a.muzzle()))
+
+	# what a shot hits: the tracks as well as the body, wherever they are
+	place(a, Vector3(30, 0, 15), Vector3(30, 3, -30))
+	place(b, Vector3(30, 0, -15), Vector3(30, 3, 30))
+	await secs(0.5)
+	var front := b.ray(Vector3(31.3, 0.5, -10), Vector3(31.3, 0.5, 40))
+	check(front and front.collider == a and absf(front.position.z - 13.1) < 0.15, "a shot at the bottom of a track stops on the track (%.1f m in front of the middle)" % ((15.0 - front.position.z) if front else 0.0))
+	var over := b.ray(Vector3(31.3, 2.3, -10), Vector3(31.3, 2.3, 13.6))
+	check(over.is_empty(), "and one over the slope of the track flies on")
+	var wide := b.ray(Vector3(32.2, 1.0, -10), Vector3(32.2, 1.0, 40))
+	check(not wide or wide.collider != a, "standing, a shot 2.2 m to one side misses")
+	var gun := a.gun_pivot().y
+	await duck(a)
+	await secs(0.5)
+	a._pose(0.0)
+	await physics_frame
+	check(model._out > TankerModel.SPREAD - 0.01, "crouching, its tracks slide apart")
+	check(gun - a.gun_pivot().y > 0.8, "and the body sits down between them (the blaster is %.1f m lower)" % (gun - a.gun_pivot().y))
+	rest = model.gun.global_transform * Vector3(0, 0, TankerModel.GUN_BARREL / MechModel.SIZE)
+	check(rest.distance_to(a.muzzle()) < 0.05, "shots still leave from the blaster (%.3f m off)" % rest.distance_to(a.muzzle()))
+	wide = b.ray(Vector3(32.2, 1.0, -10), Vector3(32.2, 1.0, 40))
+	check(wide and wide.collider == a, "now that shot hits the track")
+	var own := a.ray(a.gun_pivot(), a.position + Vector3(2.2, 0.1, -0.5))
+	check(not own or own.collider != a, "its own shots pass its own tracks")
+	var health := a.health
+	main.shots.fire(b, Vector3(32.2, 1.0, 0), Vector3(32.2, 1.0, 1), Vector3(32.2, 1.0, 40))
+	await secs(0.5)
+	check(a.health < health, "a shot that lands on a track hurts (%d health left)" % a.health)
+	await duck(a)
+	await secs(0.5)
+	a._pose(0.0)
+	check(model._out < 0.01 and absf(gun - a.gun_pivot().y) < 0.02, "it stands up again as it was")
+
+	# two Tankers
+	main.show_menu()
+	main._next_mech(1)
+	await begin(main.Mode.VERSUS)
+	check(main.mechs[0].kind == 1 and main.mechs[1].kind == 1 and main.mechs[0].paint != main.mechs[1].paint, "two Tankers get different paint")
+	# against the computer, whose mechs stay Rustbacks
+	main.show_menu()
+	main.pads = []
+	await begin(main.Mode.COMPUTER)
+	check(main.mechs[0].kind == 1 and main.mechs[1].kind == 0, "1 player: a Tanker against the computer's Rustbacks")
+	check(main.mechs[0].paint == Mech.KINDS[1].paint[0], "in its own paint")
+	main.show_menu()
+	Settings.mech = [0, 0]
+	Settings.write()
+
+
 func _run() -> void:
 	Settings.path = "user://test_settings_%d.cfg" % OS.get_process_id()      # never the real one; its own, so two runs at once don't clash
 	DirAccess.remove_absolute(Settings.path)
@@ -751,6 +870,7 @@ func _run() -> void:
 	check(not AudioServer.is_bus_mute(0), "and it comes back on")
 	main.show_menu()
 	check(not paused and main.mechs.is_empty(), "back to the menu")
+	await tanker()
 	DirAccess.remove_absolute(Settings.path)
 	print("%d of %d checks passed" % [checks - fails, checks])
 	quit(1 if fails else 0)

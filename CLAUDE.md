@@ -21,6 +21,11 @@ and is only a reference for mechs, weapons and rules.
 - From the same playtest: one-paced, so sprint (LT) and a low, fast side dodge (LB left, RB right: the parent's pick) in short bursts; three opponents were too
   hard on every level; opponents must not all walk at the player (snipe, flank, hide when badly hurt); the hit sound's clear
   ring is wanted, as it tells you that you hit. All built 2026-12-29, not playtested yet.
+- Tanker (2026-12-30): the designer's second mech, on two triangular tank tracks in place of legs, picked from three
+  concepts (A) and named by the designer. Built and not playtested. Its rules are the Rustback's for now.
+- How mechs are made (the parent, 2026-12-30): modelled as solid parts with real joints in the 3D modelling tool, for the game
+  first. Set a triangle limit before modelling. Printing work (pins, sockets, fit checks) waits until a mech is really
+  going to be printed; there is no printer yet.
 - Open: the licence and the final name.
 
 ## Lessons kept from Mech Brawler
@@ -47,9 +52,25 @@ and is only a reference for mechs, weapons and rules.
   bends the leg to get it there, so a foot on the floor never skids. Looks only, except `gun_at` (where the gun
   really is after leaning, bobbing and crouching), which mech.gd uses so shots start at the barrel you see.
   A sprint is its own movement, not a faster walk (the parent asked, 2026-12-29): RUN_* numbers, long strides with both feet
-  off the floor, body leaning in. Every mech is a Rustback in its own paint (main.gd PAINT, RIVALS) for now.
+  off the floor, body leaning in. Players' paint is in Mech.KINDS; the computer's mechs are Rustbacks in their own paint (main.gd RIVALS).
   The model is toy size, faces +Z and has no textures; legs and arms turn about X only.
-- settings.gd: remembered choices (inverted aim per player, default on; look sensitivity per player, a slider the parent asked
+- Mech.KINDS (mech.gd): the mechs a player can pick, each a row: name, `radius` of the column that shots hit and cover stops,
+  `chest` height others aim at, its two paints. `mech.kind` is the row; set it before the mech goes into the game. Same rules
+  for every kind for now. The menu's top row (P1 / P2, main._next_mech) changes Settings.mech; if both players pick the same
+  kind, player 2 gets its second paint (main._paint). The computer's mechs and the practice targets are Rustbacks (kind 0).
+- tanker_model.gd (TankerModel extends MechModel): what Tanker looks like and how it moves. The body is models/tanker.glb; the
+  treads are made in code, 46 links a track drawn as one MultiMesh. Each link is moved round its track by exactly how far the
+  mech drove (`_belt`), so a link on the floor never slides, and the outer track runs further in a turn. mech.gd's leg
+  direction is the way the tracks point. Crouching, the tracks slide apart (SPREAD) and the hull sits down between them (SIT).
+  `gait()` and `step_sound` give it a clatter ("track") every CLATTER metres in place of footsteps.
+- A mech's parts outside its column: `MechModel.solids()` gives corner points and `solid_at()` where each is now; mech.gd
+  makes them bodies on Arena.HIT_LAYER that only shots see (`Mech.ray` says the mech was hit), so a shot never flies
+  through a track you can see. They don't stop walking: a crouched Tanker's tracks can poke into cover beside it.
+- models/tanker.glb is made by `python3 tools/make_tanker.py <design>.json models/tanker.glb` (then `--import`) from the
+  printable 3D design exported as .json (the design is not in the repository). It drops what can't be seen and thins the rest:
+  35,000 triangles (the Rustback has 22,000), plus the treads. Never edit the .glb by hand. Models keep any gun a plain
+  solid toy shape.
+- settings.gd: remembered choices (the mech per player; inverted aim per player, default on; look sensitivity per player, a slider the parent asked
   for, 1.0 = the speeds in tuning.gd, never used by the computer's mechs; sound volume) in user://settings.cfg; tests use another file.
 - brain.gd: plays one mech for the computer. It only presses a player's buttons and turns no faster than a stick; its
   skill is one row of Tuning.SKILLS. Each is dealt a different tactic at random every round and changes it now and then
@@ -82,6 +103,9 @@ and is only a reference for mechs, weapons and rules.
 `godot --headless --path . --fixed-fps 60 --quit-after 60000 -s tests/run_tests.gd`
 
 ## Next
+0. The parent and the designer playtest Tanker (2 PLAYERS and 1 PLAYER) and listen to its tracks. Claude's guesses to judge:
+   the same rules as the Rustback, a hit column 3.4 m wide, the crouch, the paints (orange; teal as player 2's twin), the
+   track sound. Then: should the computer use Tanker, and should mechs differ in speed or health?
 1. The parent and the designer playtest 1 PLAYER; tune Tuning.SKILLS, AI_HEALTH, AI_POWER, the Boost numbers and the rest (all guesses).
 2. For the parent to check when playing: leading a moving mech. A shot aimed beside a mech now crosses the crosshair at
    that mech's distance (Tuning.MEET_CONE, mech._aim); before, it crossed far behind and passed up to a metre to one side.

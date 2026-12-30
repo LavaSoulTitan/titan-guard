@@ -1,7 +1,7 @@
 class_name Mech
 extends CharacterBody3D
 ## One mech, about 5 m tall: how it walks, jumps, aims, shoots and gets hurt. Forward is -Z.
-## What it looks like is in mech_model.gd.
+## What it looks like is in mech_model.gd (and tanker_model.gd for Tanker, which drives on tracks).
 ## The hull turns to where the player looks and the legs turn to where they walk.
 ## The gun sits on the right shoulder, and shots leave from its barrel.
 
@@ -14,8 +14,18 @@ const CHEST := Vector3(0, 3.1, 0)                # standing; chest() is where it
 const TALL := 5.0                                # the shape that shots hit
 const GUN_PIVOT := Tuning.GUN_PIVOT              # on the right shoulder
 const BARREL := 1.9                              # from the pivot to the end of the barrel
+## The mechs a player can pick; `kind` is a row. Their rules are the same (speed, jump, health, blaster) so a match is fair.
+##   radius: half the width of the shape that shots hit and that cover stops      chest: the height others aim at
+##   paint: its own, and the one player 2 gets when both players pick the same mech
+## What each looks like is in MechModel (Rustback) and TankerModel.
+const KINDS := [
+	{"name": "RUSTBACK", "radius": 1.3, "chest": 3.1, "paint": [Color("66753a"), Color("2f62a8")]},
+	{"name": "TANKER", "radius": 1.7, "chest": 3.5, "paint": [Color("b8541d"), Color("2a7f86")]},
+]
+const TANKER := 1
 
 var pid := 0
+var kind := 0                      # a row of KINDS; set it before the mech goes into the game
 var team := 0                      # shots from the same team do nothing
 var colour := Color.WHITE          # its shots and its health bar
 var paint := Color.WHITE           # its body
@@ -44,6 +54,8 @@ var _dodge_wait := 0.0
 var _brake := 0.0                  # seconds of hard braking left after a dodge
 var _shape := CapsuleShape3D.new()
 var _shape_at := CollisionShape3D.new()
+var _parts: Array[StaticBody3D] = []   # more of it that shots hit, outside that shape (see MechModel.solids)
+var _mine: Array[RID] = []             # everything of its own, which its own shots pass
 var _run := 0.0                    # 0 walking, 1 sprinting: how the legs move
 var _gap := 0.0
 var _cool_wait := 0.0
@@ -61,7 +73,7 @@ var _crouch := 0.0                 # how much shorter the legs are (0 to 1)
 var _ducked := 0.0                 # 0 standing, 1 crouched
 var _cam_y := 0.0                  # the height the camera follows
 
-var model := MechModel.new()
+var model: MechModel
 var _legs := 0.0                   # which way the legs face, radians
 var _stride := 0.0
 var _fall := 0.0
@@ -71,13 +83,29 @@ var _floor_y := 0.0                # the height of the floor it last stood on
 func _ready() -> void:
 	collision_layer = Arena.MECH_LAYER
 	collision_mask = Arena.WORLD_LAYER | Arena.MECH_LAYER | Arena.FENCE_LAYER
-	_shape.radius = 1.3
+	_shape.radius = KINDS[kind].radius
 	_shape.height = TALL
 	_shape_at.shape = _shape
 	_shape_at.position.y = TALL / 2.0
 	add_child(_shape_at)
+	model = TankerModel.new() if kind == TANKER else MechModel.new()
 	model.setup(paint)
 	add_child(model)
+	_mine = [get_rid()]
+	for points: PackedVector3Array in model.solids():
+		var shape := ConvexPolygonShape3D.new()
+		shape.points = points
+		var at := CollisionShape3D.new()
+		at.shape = shape
+		var part := StaticBody3D.new()
+		part.collision_layer = Arena.HIT_LAYER
+		part.collision_mask = 0
+		part.top_level = true          # it is put in its place by _pose, turned the way the model is
+		part.set_meta("mech", self)
+		part.add_child(at)
+		add_child(part)
+		_parts.append(part)
+		_mine.append(part.get_rid())
 
 
 ## Back to full health at a start spot, with the crosshair on `look_at_point`.
@@ -236,7 +264,12 @@ func _top_speed() -> float:
 
 ## The middle of its body, where others aim.
 func chest() -> Vector3:
-	return global_position + CHEST - Vector3(0, Tuning.DUCK * _low(), 0)
+	return global_position + chest_up() - Vector3(0, Tuning.DUCK * _low(), 0)
+
+
+## From its feet to the middle of its body when it stands.
+func chest_up() -> Vector3:
+	return Vector3(0, KINDS[kind].chest, 0)
 
 
 ## A low, fast hop straight to the left or right, whichever way the stick points.
@@ -280,7 +313,7 @@ func gun_pivot() -> Vector3:
 
 
 func muzzle() -> Vector3:
-	return gun_pivot() + (aim_point - gun_pivot()).normalized() * BARREL
+	return gun_pivot() + (aim_point - gun_pivot()).normalized() * model.barrel
 
 
 ## Find what the crosshair is on, then point the gun at that spot.
@@ -350,8 +383,11 @@ func _shoot(delta: float, free: bool) -> void:
 
 ## The first thing between two spots (cover or another mech), or nothing.
 func ray(from: Vector3, to: Vector3) -> Dictionary:
-	var q := PhysicsRayQueryParameters3D.create(from, to, Arena.WORLD_LAYER | Arena.MECH_LAYER, [get_rid()])
-	return get_world_3d().direct_space_state.intersect_ray(q)
+	var q := PhysicsRayQueryParameters3D.create(from, to, Arena.WORLD_LAYER | Arena.MECH_LAYER | Arena.HIT_LAYER, _mine)
+	var hit := get_world_3d().direct_space_state.intersect_ray(q)
+	if hit and hit.collider.has_meta("mech"):
+		hit.collider = hit.collider.get_meta("mech")      # a part of a mech counts as that mech
+	return hit
 
 
 ## A hit makes a mech flinch (flash and rumble) but never stops it moving.
@@ -395,10 +431,10 @@ func _pose(delta: float) -> void:
 	var turned := angle_difference(legs, _legs)
 	var before := floori(_stride / PI + 0.5)
 	# turning on the spot it shuffles its feet round
-	_stride += speed * delta * MechModel.stride(_run) + (absf(turned) * 2.5 if absf(speed) <= 0.5 else 0.0)
+	_stride += speed * delta * model.gait(_run) + (absf(turned) * 2.5 if absf(speed) <= 0.5 else 0.0)
 	# a foot comes down each time the legs are furthest apart
 	if floori(_stride / PI + 0.5) != before and is_on_floor() and alive and absf(speed) > 1.5:
-		made_sound.emit("step", global_position, minf(absf(speed) / Tuning.WALK_SPEED, 1.4))
+		made_sound.emit(model.step_sound, global_position, minf(absf(speed) / Tuning.WALK_SPEED, 1.4))
 	_fall = move_toward(_fall, 0.0 if alive else 1.0, delta * 2.2)
 	if is_on_floor():
 		_floor_y = global_position.y
@@ -409,3 +445,5 @@ func _pose(delta: float) -> void:
 	})
 	if alive:
 		model.point_gun(aim_point)
+	for i in _parts.size():
+		_parts[i].global_transform = model.solid_at(i)

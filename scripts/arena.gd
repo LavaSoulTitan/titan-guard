@@ -13,6 +13,7 @@ const SPAWNS := [Vector3(0, 0, 32), Vector3(0, 0, -32)]
 const WORLD_LAYER := 1                 # physics layers
 const MECH_LAYER := 2
 const FENCE_LAYER := 4                 # keeps mechs on the deck above the wall; shots fly over it, out to sea
+const HIT_LAYER := 8                   # parts of a mech that stop shots but not other mechs (Tanker's tracks)
 const WALL_HIGH := 3.5
 
 var cover: Array = []                  # [middle of its base, size] of every piece of cover
