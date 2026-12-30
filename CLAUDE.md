@@ -76,7 +76,7 @@ and is only a reference for mechs, weapons and rules.
   One player's 3D is drawn straight to the screen (PlayerView.whole; two players still need a picture each, copied to the screen afterwards):
   The speed sinks with time on this tablet (48 to 10 FPS in minutes, whatever is drawn; Mech Brawler's debug-notes.md has the same), as
   finished pictures wait ever longer for the screen. screen_watch.gd cures it by asking Android for new screen buffers when a match starts and when
-  the speed has sunk. Shown to work in a test in 0.7 (24 to 47 FPS, steady for 3 minutes); in real play from 0.8, not measured yet. Logs "SPEED now".
+  the speed has sunk. Shown to work in a test in 0.7 (24 to 47 FPS, steady for 3 minutes); in real play in 0.8 it held 43 to 50 FPS for 10 minutes, one opponent. Logs "SPEED now".
   Try it on a PC: `godot --path . --rendering-method gl_compatibility -- --tablet`.
 - touch_controls.gd: the on-screen stick and buttons for player 1, read by player_input.gd like a controller. A connected controller
   replaces them. The health, boost and heat bars move to the top while they show. Layout and TOUCH_SPEED are guesses.
