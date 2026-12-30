@@ -2,13 +2,13 @@
 
 importer="wav"
 type="AudioStreamWAV"
-uid="uid://d3cx65iyw23xq"
-path="res://.godot/imported/too_hot.wav-d057d238539e7057bf0fcdb3cc5b51cb.sample"
+uid="uid://bttw1enjjvw58"
+path="res://.godot/imported/loaded.wav-e17cf68b472afe3b4351d4c2c0eac4d9.sample"
 
 [deps]
 
-source_file="res://audio/too_hot.wav"
-dest_files=["res://.godot/imported/too_hot.wav-d057d238539e7057bf0fcdb3cc5b51cb.sample"]
+source_file="res://audio/loaded.wav"
+dest_files=["res://.godot/imported/loaded.wav-e17cf68b472afe3b4351d4c2c0eac4d9.sample"]
 
 [params]
 

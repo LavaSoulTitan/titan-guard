@@ -1,6 +1,6 @@
 class_name PlayerView
 extends SubViewportContainer
-## One player's picture: a camera behind their mech, with their own crosshair, health and heat.
+## One player's picture: a camera behind their mech, with their own crosshair, health and ammo.
 
 var mech: Mech
 var arena: Arena
@@ -121,6 +121,15 @@ func _draw_hud() -> void:
 		if mech.hit_mark > 0.0:
 			for d in [Vector2(1, 1), Vector2(-1, 1), Vector2(1, -1), Vector2(-1, -1)]:
 				_hud.draw_line(mid + d * 24.0, mid + d * 38.0, col, t + 1.5, true)
+	# round the crosshair, where the player is looking: a ring that fills while it reloads, or what to press when it is empty
+	if mech.reload_left > 0.0:
+		_hud.draw_arc(mid, 46.0, 0, TAU, 48, Color(0, 0, 0, 0.45), 9.0, true)
+		_hud.draw_arc(mid, 46.0, -PI / 2.0, -PI / 2.0 + TAU * _loaded(), 48, Color("ff9a3d"), 5.0, true)
+	elif mech.ammo <= 0 and mech.alive:
+		var press := mech.input.reload_button()
+		var words := "EMPTY: PRESS RELOAD" if press == "RELOAD" else "EMPTY: PRESS %s TO RELOAD" % press
+		_hud.draw_string_outline(font, mid + Vector2(-250, 84), words, HORIZONTAL_ALIGNMENT_CENTER, 500, 28, 8, Color(0, 0, 0, 0.7))
+		_hud.draw_string(font, mid + Vector2(-250, 84), words, HORIZONTAL_ALIGNMENT_CENTER, 500, 28, Color("ff9a3d"))
 	# an X where cover will stop the shot before it gets to the crosshair
 	if mech.blocked != null and not camera.is_position_behind(mech.blocked):
 		var b := camera.unproject_position(mech.blocked) / k
@@ -138,15 +147,19 @@ func _draw_hud() -> void:
 	_bar(Rect2(40, 1022, 348, 20), mech.health / mech.max_health, mech.colour)
 	if mech.input.touch:
 		_hud.draw_set_transform_matrix(up.translated(Vector2(0, 68 * k)))
-	# energy for sprinting and dodging, above the gun heat
+	# energy for sprinting and dodging, above the ammo
 	_hud.draw_rect(Rect2(w - 264, 904, 240, 72), Color(0.05, 0.07, 0.12, 0.75))
 	_hud.draw_string(font, Vector2(w - 248, 934), "BOOST", HORIZONTAL_ALIGNMENT_LEFT, 208, 22, Color(1, 1, 1, 0.5) if mech.tired else Color.WHITE)
 	_bar(Rect2(w - 248, 946, 208, 14), mech.boost / 100.0, Color("7f8b99") if mech.tired or mech.boost < Tuning.DODGE_COST else Color("6fe0c8"))
-	# gun heat, bottom right
-	var hot := mech.overheat_left > 0.0
+	# ammo, bottom right
+	var loading := mech.reload_left > 0.0
+	var part := float(mech.ammo) / Tuning.MAGAZINE
+	var low := part < Tuning.AMMO_LOW
 	_hud.draw_rect(Rect2(w - 264, 984, 240, 72), Color(0.05, 0.07, 0.12, 0.75))
-	_hud.draw_string(font, Vector2(w - 248, 1014), "TOO HOT!" if hot else "GUN HEAT", HORIZONTAL_ALIGNMENT_LEFT, 208, 22, Color("ff5a4a") if hot else Color.WHITE)
-	_bar(Rect2(w - 248, 1026, 208, 14), mech.heat / 100.0, Color("ff5a4a") if hot else Color("ff9a3d"))
+	_hud.draw_string(font, Vector2(w - 248, 1014), "RELOADING" if loading else "AMMO", HORIZONTAL_ALIGNMENT_LEFT, 208, 22)
+	if not loading:
+		_hud.draw_string(font, Vector2(w - 148, 1014), "%d / %d" % [mech.ammo, Tuning.MAGAZINE], HORIZONTAL_ALIGNMENT_RIGHT, 108, 22, Color("ff5a4a") if low else Color.WHITE)
+	_bar(Rect2(w - 248, 1026, 208, 14), _loaded() if loading else part, Color("7f8b99") if loading else Color("ff5a4a") if low else Color("ff9a3d"))
 	_hud.draw_set_transform(Vector2.ZERO, 0.0, Vector2(k, k))
 	# a soft edge when hit; it fades slowly, so a burst of hits glows instead of flashing
 	if mech.hit_flash > 0.0:
@@ -155,6 +168,11 @@ func _draw_hud() -> void:
 		var a := atan2(from.x, -from.z) - PI / 2.0
 		_hud.draw_arc(mid, 150.0, a - 0.4, a + 0.4, 24, Color(1, 0.5, 0.35, 0.8 * mech.hit_flash / Tuning.HIT_GLOW), 12.0, true)
 		_hud.draw_rect(Rect2(7, 7, w - 14, 1066), Color(1, 0.5, 0.35, 0.45 * mech.hit_flash / Tuning.HIT_GLOW), false, 14.0)
+
+
+## How much of the reload is done, 0 to 1.
+func _loaded() -> float:
+	return 1.0 - mech.reload_left / Tuning.RELOAD_TIME
 
 
 func _bar(r: Rect2, part: float, c: Color) -> void:

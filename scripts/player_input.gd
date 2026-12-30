@@ -2,9 +2,9 @@ class_name PlayerInput
 extends RefCounted
 ## What one player is pressing. Each player has a controller, the keyboard and mouse, or both.
 ##   Controller: left stick moves, right stick aims, RT fires, A jumps, LT sprints, LB and RB dodge left and right,
-##               B crouches and stands up again.
+##               B crouches and stands up again, X reloads.
 ##   Keyboard:   WASD moves, mouse aims, left button fires, Space jumps, Shift sprints, Q and E dodge left and right,
-##               C crouches.
+##               C crouches, R reloads.
 
 const NO_PAD := -1
 
@@ -13,6 +13,7 @@ var keyboard := false
 var touch: TouchControls = null   # the buttons on a tablet's screen, or null
 var invert_y := false          # pushing up looks down
 var look_speed := 1.0          # look sensitivity: 2 turns twice as fast, for the stick and the mouse
+var aim_help := 0              # a row of Tuning.AIM_HELPS
 var scripted := false          # tests set the values below themselves
 
 var move := Vector2.ZERO       # x = right, y = forward
@@ -21,10 +22,12 @@ var jump := false              # true for one tick when jump is pressed
 var sprint := false            # held
 var dodge := 0                 # -1 (left) or 1 (right) for one tick when that dodge button is pressed
 var duck := false              # true for one tick when crouch is pressed
+var reload := false            # true for one tick when reload is pressed
 var mouse := Vector2.ZERO      # mouse movement since the last look()
-var used_mouse := false        # the last aiming was done with the mouse (no aim help)
+var used_mouse := false        # the last aiming was done with the mouse (no aim assist)
 var _jump_held := false
 var _duck_held := false
+var _reload_held := false
 var _left_held := false
 var _right_held := false
 
@@ -38,6 +41,7 @@ func poll() -> void:
 	var j := false
 	var r := false
 	var c := false
+	var l := false
 	var dl := false
 	var dr := false
 	if pad != NO_PAD:
@@ -47,6 +51,7 @@ func poll() -> void:
 		j = Input.is_joy_button_pressed(pad, JOY_BUTTON_A)
 		r = Input.get_joy_axis(pad, JOY_AXIS_TRIGGER_LEFT) > 0.35
 		c = Input.is_joy_button_pressed(pad, JOY_BUTTON_B)
+		l = Input.is_joy_button_pressed(pad, JOY_BUTTON_X)
 		dl = Input.is_joy_button_pressed(pad, JOY_BUTTON_LEFT_SHOULDER)
 		dr = Input.is_joy_button_pressed(pad, JOY_BUTTON_RIGHT_SHOULDER)
 	if keyboard:
@@ -56,6 +61,7 @@ func poll() -> void:
 		j = j or Input.is_physical_key_pressed(KEY_SPACE)
 		r = r or Input.is_physical_key_pressed(KEY_SHIFT)
 		c = c or Input.is_physical_key_pressed(KEY_C)
+		l = l or Input.is_physical_key_pressed(KEY_R)
 		dl = dl or Input.is_physical_key_pressed(KEY_Q)
 		dr = dr or Input.is_physical_key_pressed(KEY_E)
 	if touch:
@@ -64,6 +70,7 @@ func poll() -> void:
 		j = j or touch.pressed("JUMP")
 		r = r or touch.sprint
 		c = c or touch.pressed("CROUCH")
+		l = l or touch.pressed("RELOAD")
 		dl = dl or touch.pressed("DODGE L")
 		dr = dr or touch.pressed("DODGE R")
 	move = m.limit_length(1.0)
@@ -73,12 +80,14 @@ func poll() -> void:
 	sprint = r
 	duck = c and not _duck_held
 	_duck_held = c
+	reload = l and not _reload_held
+	_reload_held = l
 	dodge = int(dr and not _right_held) - int(dl and not _left_held)
 	_left_held = dl
 	_right_held = dr
 
 
-## How far to turn this frame, in degrees (x = right, y = up). `slow` is the aim help.
+## How far to turn this frame, in degrees (x = right, y = up). `slow` is the aim assist.
 func look(delta: float, slow: float) -> Vector2:
 	var out := Vector2.ZERO
 	if pad != NO_PAD and not scripted:
@@ -90,7 +99,7 @@ func look(delta: float, slow: float) -> Vector2:
 	if touch and not scripted:
 		var t := touch.take_look()
 		if t != Vector2.ZERO:
-			used_mouse = false     # a thumb gets the same light aim help as a stick
+			used_mouse = false     # a thumb gets the same aim assist as a stick
 			out += t * slow
 	if mouse != Vector2.ZERO:
 		used_mouse = true
@@ -98,6 +107,16 @@ func look(delta: float, slow: float) -> Vector2:
 		mouse = Vector2.ZERO
 	out *= look_speed
 	return Vector2(out.x, -out.y) if invert_y else out
+
+
+## The aim assist to use now: none while aiming with the mouse.
+func assist() -> Dictionary:
+	return Tuning.AIM_HELPS[0 if used_mouse else aim_help]
+
+
+## What to press to reload, for the display.
+func reload_button() -> String:
+	return "RELOAD" if touch else "X" if pad != NO_PAD else "R"
 
 
 func rumble(weak: float, strong: float, time: float) -> void:

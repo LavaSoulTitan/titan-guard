@@ -23,6 +23,7 @@ const KINDS := [
 	{"name": "TANKER", "radius": 1.7, "chest": 3.5, "paint": [Color("b8541d"), Color("2a7f86")]},
 ]
 const TANKER := 1
+const RELOAD_TIP := 0.7                          # radians
 
 var pid := 0
 var kind := 0                      # a row of KINDS; set it before the mech goes into the game
@@ -41,8 +42,8 @@ var can_act := false               # false during the countdown
 var yaw := 0.0                     # degrees
 var pitch := Tuning.PITCH_START
 
-var heat := 0.0
-var overheat_left := 0.0
+var ammo := Tuning.MAGAZINE        # shots left before it must reload
+var reload_left := 0.0             # seconds until the reload is done; 0 = not reloading
 var boost := 100.0                 # energy for sprinting and dodging
 var tired := false                 # it ran empty: no sprinting until it has filled a bit
 var sprinting := false
@@ -58,10 +59,13 @@ var _parts: Array[StaticBody3D] = []   # more of it that shots hit, outside that
 var _mine: Array[RID] = []             # everything of its own, which its own shots pass
 var _run := 0.0                    # 0 walking, 1 sprinting: how the legs move
 var _gap := 0.0
-var _cool_wait := 0.0
+var _clicked := false              # the empty gun has clicked since the trigger was pulled
+var _tip := 0.0                    # how far the barrel is tipped up for a reload (0 to 1)
 
 var aim_point := Vector3.ZERO      # where the shots are going
 var on_target := false             # the crosshair is on another mech
+var _help_to: Mech = null          # the mech the aim assist helps with, or null
+var _near := 0.0                   # 1 with the crosshair on it, 0 at the edge of the assist's reach
 var blocked = null                 # a spot where cover stops the shot early, or null
 var hit_flash := 0.0               # this mech was just hit
 var hit_from := Vector3.ZERO       # where the mech that hit it was standing
@@ -114,8 +118,10 @@ func reset(at: Vector3, look_at_point: Vector3) -> void:
 	velocity = Vector3.ZERO
 	health = max_health
 	alive = true
-	heat = 0.0
-	overheat_left = 0.0
+	ammo = Tuning.MAGAZINE
+	reload_left = 0.0
+	_clicked = false
+	_tip = 0.0
 	boost = 100.0
 	tired = false
 	sprinting = false
@@ -177,8 +183,8 @@ func camera_transform() -> Transform3D:
 
 func _process(delta: float) -> void:
 	if alive:
-		var slow := Tuning.HELP_SLOW if on_target else 1.0
-		var turn := input.look(delta, slow)
+		var turn := input.look(delta, lerpf(1.0, input.assist().slow, _near))
+		turn += _pull(turn, delta)
 		yaw = wrapf(yaw - turn.x, -180.0, 180.0)
 		pitch = clampf(pitch + turn.y, Tuning.PITCH_DOWN, Tuning.PITCH_UP)
 	else:
@@ -323,28 +329,13 @@ func _aim() -> void:
 	# start level with the mech, so cover behind it is ignored
 	var from: Vector3 = c.origin + dir * (cam.offset.z + 2.5)
 	var hit := ray(from, c.origin + dir * 150.0)
-	on_target = false
 	aim_point = hit.position if hit else c.origin + dir * 100.0
-	if hit and hit.collider in foes:
-		on_target = true
-	elif not input.used_mouse:
-		# light aim help: nearly on a mech counts as partly on it
-		for f: Mech in foes:
-			if not f.alive:
-				continue
-			var chest := f.chest()
-			if rad_to_deg(dir.angle_to(chest - c.origin)) < Tuning.HELP_CONE:
-				var see := ray(gun_pivot(), chest)
-				if see and see.collider == f:
-					on_target = true
-					# compare at the same distance, or the floor behind would pull the shot
-					var same := c.origin + dir * (chest - c.origin).dot(dir)
-					aim_point = same.lerp(chest, Tuning.HELP_PULL)
-					break
+	on_target = hit and hit.collider in foes
+	_find_help(c, from, hit.collider if on_target else null)
 	if not on_target:
 		# Aiming beside a mech (to lead it, say): the shot crosses the crosshair at that mech's
 		# distance. Otherwise it would cross far behind, on the back wall, and pass the mech
-		# to one side of the crosshair. This is not aim help: nothing is pulled towards the mech.
+		# to one side of the crosshair. This is not aim assist: nothing is pulled towards the mech.
 		var limit := c.origin.distance_to(aim_point) - 1.0
 		var nearest := deg_to_rad(Tuning.MEET_CONE)
 		for f: Mech in foes:
@@ -359,23 +350,74 @@ func _aim() -> void:
 		blocked = way.position
 
 
+## Aim assist: which mech the crosshair is near enough to be helped with, and how near.
+## `on` is the mech it is on already, or null.
+func _find_help(c: Transform3D, from: Vector3, on: Mech) -> void:
+	_help_to = null
+	_near = 0.0
+	var cone: float = input.assist().cone
+	if cone <= 0.0:
+		return
+	for f: Mech in foes:
+		if not f.alive:
+			continue
+		var to := f.chest() - c.origin
+		# from the crosshair to the edge of the mech, in degrees
+		var gap := 0.0 if f == on else maxf(rad_to_deg((-c.basis.z).angle_to(to) - atan(KINDS[f.kind].radius / to.length())), 0.0)
+		var near := 1.0 - gap / cone
+		# never through cover: both the player and the gun must have a clear line to it
+		if near > _near and (f == on or (_clear(from, f) and _clear(gun_pivot(), f))):
+			_near = near
+			_help_to = f
+
+
+func _clear(from: Vector3, f: Mech) -> bool:
+	var see := ray(from, f.chest())
+	return see and see.collider == f
+
+
+## Aim assist: how far the crosshair is drawn to the mech this frame, in degrees (x = right, y = up).
+## Only while the player is moving or aiming, never against the way they turn, and it lets go once
+## the crosshair is on the mech, so it doesn't lock on.
+func _pull(turn: Vector2, delta: float) -> Vector2:
+	if _help_to == null or on_target or not can_act or not _help_to.alive or (turn == Vector2.ZERO and input.move == Vector2.ZERO):
+		return Vector2.ZERO
+	var c := camera_transform()
+	var to := c.basis.inverse() * (_help_to.chest() - c.origin)
+	var way := Vector2(rad_to_deg(atan2(to.x, -to.z)), rad_to_deg(atan2(to.y, -to.z)))
+	if way.dot(turn) < 0.0:
+		return Vector2.ZERO
+	return way.limit_length(input.assist().pull * _near * delta)
+
+
 func _shoot(delta: float, free: bool) -> void:
 	_gap -= delta
-	_cool_wait -= delta
-	if overheat_left > 0.0:
-		overheat_left -= delta
-		heat = 100.0 * maxf(overheat_left, 0.0) / Tuning.OVERHEAT_TIME
+	if not input.fire:
+		_clicked = false
+	if not free:
 		return
-	if _cool_wait <= 0.0:
-		heat = maxf(heat - Tuning.COOL_RATE * delta, 0.0)
-	if not (free and input.fire and _gap <= 0.0):
+	if reload_left > 0.0:
+		reload_left -= delta
+		if reload_left <= 0.0:
+			reload_left = 0.0
+			ammo = Tuning.MAGAZINE
+			input.rumble(0.3, 0.2, 0.08)
+			made_sound.emit("loaded", muzzle(), 1.0)
+		return
+	if input.reload and ammo < Tuning.MAGAZINE:
+		reload_left = Tuning.RELOAD_TIME
+		made_sound.emit("reload", muzzle(), 1.0)
+		return
+	if not input.fire or _gap > 0.0:
+		return
+	if ammo <= 0:
+		# empty: one dull click for each pull of the trigger. It only reloads when the player says so.
+		if not _clicked:
+			_clicked = true
+			made_sound.emit("empty", muzzle(), 1.0)
 		return
 	_gap = Tuning.SHOT_GAP
-	_cool_wait = Tuning.COOL_DELAY
-	heat += Tuning.HEAT_PER_SHOT
-	if heat >= 100.0:
-		overheat_left = Tuning.OVERHEAT_TIME
-		made_sound.emit("too_hot", muzzle(), 1.0)
+	ammo -= 1
 	# if the barrel pokes into cover, the shot starts (and stops) at that cover
 	made_sound.emit("shot", muzzle(), 1.0)
 	shots.fire(self, gun_pivot(), muzzle(), aim_point)
@@ -445,5 +487,8 @@ func _pose(delta: float) -> void:
 	})
 	if alive:
 		model.point_gun(aim_point)
+		# the barrel tips up while it reloads, so the other player can see it too
+		_tip = move_toward(_tip, 1.0 if reload_left > 0.25 else 0.0, delta * 4.0)
+		model.gun.rotation.x -= RELOAD_TIP * smoothstep(0.0, 1.0, _tip)
 	for i in _parts.size():
 		_parts[i].global_transform = model.solid_at(i)

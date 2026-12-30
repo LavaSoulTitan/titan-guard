@@ -18,6 +18,7 @@ More mechs, weapons and arenas come later.
 | Move | Left stick | W A S D |
 | Aim | Right stick | Mouse |
 | Fire | RT | Left button |
+| Reload | X | R |
 | Jump | A | Space |
 | Sprint | Hold LT | Hold Shift |
 | Dodge left, right | LB, RB | Q, E |
@@ -54,14 +55,16 @@ With one controller, player 2 has it and player 1 uses the keyboard and mouse.
 ## Fire tablet
 `tools\build_android.ps1` makes the tablet app. It is played with touch:
 - **Left thumb:** move. The stick appears where the thumb lands; push well past its ring to sprint.
-- **Right thumb:** drag anywhere to aim. FIRE, JUMP, CROUCH and the two DODGE arrows are buttons, and you can drag from them too.
+- **Right thumb:** drag anywhere to aim. FIRE, RELOAD, JUMP, CROUCH and the two DODGE arrows are buttons, and you can drag from them too.
 - The pause button is next to the clock. **PICTURE** on the menu or pause screen chooses FAST, MEDIUM or SHARP.
 
 A connected controller replaces the touch controls, and two controllers add 2 PLAYERS.
 
 ## Rules
 Best of 3 rounds, 90 seconds each, 200 health. Knock the other mech out, or have more
-health when the time runs out. Firing heats the gun; if it gets too hot it stops for 2 seconds.
+health when the time runs out. The blaster holds 32 shots, about six and
+a half seconds of firing. Press reload to fill it again, at any time: it takes 2 seconds, in which it can't fire, and you can
+do it as often as you like. An empty blaster only clicks until you reload.
 An orange X shows where cover will stop your shot before it reaches the crosshair.
 
 ## 1 player
