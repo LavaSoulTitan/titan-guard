@@ -48,6 +48,9 @@ Up/down aiming is inverted (stick up looks down). Each player can change it on t
 **LOOK SENSITIVITY** on the same screens is a slider for each player: how fast the stick or the mouse turns the view.
 Highlight it and push left for slower or right for faster (10% to 200%, 100% is the normal speed), or drag it with the mouse.
 
+**AIM ASSIST** on the same screens is each player's own choice: OFF, LIGHT, STRONG or MAX. The crosshair slows down near an
+opponent and is gently drawn to them. On MAX, near misses also curve in. It works with controllers and touch, not the mouse.
+
 **SOUND** on the same screens switches between loud, medium, quiet and off.
 
 With one controller, player 2 has it and player 1 uses the keyboard and mouse.
