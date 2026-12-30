@@ -10,6 +10,7 @@ const NO_PAD := -1
 
 var pad := NO_PAD              # controller number
 var keyboard := false
+var touch: TouchControls = null   # the buttons on a tablet's screen, or null
 var invert_y := false          # pushing up looks down
 var scripted := false          # tests set the values below themselves
 
@@ -56,6 +57,14 @@ func poll() -> void:
 		c = c or Input.is_physical_key_pressed(KEY_C)
 		dl = dl or Input.is_physical_key_pressed(KEY_Q)
 		dr = dr or Input.is_physical_key_pressed(KEY_E)
+	if touch:
+		m += touch.move
+		f = f or touch.pressed("FIRE")
+		j = j or touch.pressed("JUMP")
+		r = r or touch.sprint
+		c = c or touch.pressed("CROUCH")
+		dl = dl or touch.pressed("DODGE L")
+		dr = dr or touch.pressed("DODGE R")
 	move = m.limit_length(1.0)
 	fire = f
 	jump = j and not _jump_held
@@ -77,6 +86,11 @@ func look(delta: float, slow: float) -> Vector2:
 			used_mouse = false
 			s = s.normalized() * pow(s.length(), Tuning.STICK_CURVE)
 			out = Vector2(s.x, -s.y) * Tuning.TURN_SPEED * delta * slow
+	if touch and not scripted:
+		var t := touch.take_look()
+		if t != Vector2.ZERO:
+			used_mouse = false     # a thumb gets the same light aim help as a stick
+			out += t * slow
 	if mouse != Vector2.ZERO:
 		used_mouse = true
 		out += Vector2(mouse.x, -mouse.y) * Tuning.MOUSE_SPEED

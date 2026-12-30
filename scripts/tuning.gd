@@ -41,6 +41,7 @@ const STICK_DEADZONE := 0.18
 const STICK_CURVE := 1.7       # above 1: small pushes turn slowly, big ones fast
 const TURN_SPEED := Vector2(150.0, 85.0)   # degrees a second at full stick (sideways, up/down)
 const MOUSE_SPEED := 0.12      # degrees for each pixel of mouse movement
+const TOUCH_SPEED := 0.16      # degrees for each step of a finger; the screen is 1080 steps high
 const PITCH_DOWN := -40.0
 const PITCH_UP := 15.0
 const PITCH_START := -9.0

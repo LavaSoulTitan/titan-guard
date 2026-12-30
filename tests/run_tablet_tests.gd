@@ -1,0 +1,133 @@
+extends SceneTree
+## Checks what is different on the tablet: godot --headless --path . --fixed-fps 60 --quit-after 9000 -s tests/run_tablet_tests.gd
+
+var main: Node
+var touch: TouchControls
+var failed := 0
+var passed := 0
+
+
+func check(ok: bool, what: String) -> void:
+	passed += int(ok)
+	failed += int(not ok)
+	print("ok    " if ok else "FAIL  ", what)
+
+
+func secs(t: float) -> void:
+	for i in int(t * 120.0):
+		await physics_frame
+
+
+## Where a button is, on a screen 1080 high.
+func button(what: String) -> Vector2:
+	return TouchControls.BUTTONS[what][0] + Vector2(touch.size.x / touch._k(), 0)
+
+
+func finger(i: int, at: Vector2, down: bool) -> void:
+	var e := InputEventScreenTouch.new()
+	e.index = i
+	e.position = at * touch._k()
+	e.pressed = down
+	root.push_input(e, true)
+
+
+func slide(i: int, at: Vector2, by: Vector2) -> void:
+	var e := InputEventScreenDrag.new()
+	e.index = i
+	e.position = at * touch._k()
+	e.relative = by * touch._k()
+	root.push_input(e, true)
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	Settings.path = "user://test_settings_%d.cfg" % OS.get_process_id()
+	DirAccess.remove_absolute(Settings.path)
+	Tablet.on = true
+	root.size = Vector2i(1920, 1200)
+	main = load("res://main.tscn").instantiate()
+	root.add_child(main)
+	await process_frame
+	touch = main._touch
+	check(not touch.visible, "no touch controls on the menu")
+	check(main._buttons.get_child(0).text == "1 PLAYER", "no 2 PLAYERS without two controllers")
+	main.pads = [0, 1]
+	main.show_menu()
+	check(main._buttons.get_child(0).text == "2 PLAYERS", "two controllers bring it back")
+	main.pads = []
+	main.start(main.Mode.PRACTICE)
+	await secs(3.3)
+	check(main.state == main.State.FIGHT and touch.visible, "touch controls while playing")
+	check(touch.size.is_equal_approx(main._split.size) and touch.size.y > 100.0, "they fill the screen")
+	var a: Mech = main.mechs[0]
+
+	var z := a.position.z
+	var stick := Vector2(300, 700)
+	finger(0, stick, true)
+	slide(0, stick + Vector2(0, -115), Vector2(0, -115))
+	await secs(0.8)
+	check(a.position.z < z - 4.0 and not a.sprinting, "left thumb up walks forward")
+	slide(0, stick + Vector2(0, -230), Vector2(0, -115))
+	await secs(0.3)
+	check(a.sprinting, "further up sprints")
+
+	# with the left thumb still down, the right one fires and aims from the same button
+	var yaw := a.yaw
+	var pitch := a.pitch
+	finger(1, button("FIRE"), true)
+	slide(1, button("FIRE") + Vector2(60, 0), Vector2(60, 0))
+	await secs(0.2)
+	check(main.shots.live_count() > 0 or a.heat > 0.0, "holding FIRE shoots")
+	check(a.yaw < yaw - 3.0, "and dragging right from it turns right")
+	check(touch.move.y > 0.9, "while the stick keeps going")
+	Settings.invert_y[0] = false
+	a.input.invert_y = false
+	slide(1, button("FIRE"), Vector2(0, -60))
+	await secs(0.1)
+	check(a.pitch > pitch + 2.0, "dragging up looks up when it isn't inverted")
+	finger(1, button("FIRE"), false)
+	finger(0, stick, false)
+	await secs(0.5)
+	check(a.input.move == Vector2.ZERO and not a.input.fire, "letting go stops both")
+
+	finger(0, button("JUMP"), true)
+	finger(0, button("JUMP"), false)
+	await secs(0.3)
+	check(not a.is_on_floor(), "a tap shorter than a tick still jumps")
+	await secs(1.5)
+	finger(0, button("CROUCH"), true)
+	finger(0, button("CROUCH"), false)
+	await secs(0.2)
+	check(a.ducking, "CROUCH crouches")
+	a.boost = 100.0
+	var side := a.position
+	finger(0, button("DODGE L"), true)
+	finger(0, button("DODGE L"), false)
+	await secs(0.3)
+	check((a.position - side).dot(Basis(Vector3.UP, deg_to_rad(a.yaw)).x) < -2.0, "DODGE L goes left")
+
+	# pausing drops every finger, so nothing is stuck down afterwards
+	finger(0, stick, true)
+	slide(0, stick + Vector2(0, -115), Vector2(0, -115))
+	main.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	check(main.paused and not touch.visible and touch.move == Vector2.ZERO, "the Back button pauses and lets go")
+	main.resume()
+	check(touch.visible and not main.paused, "carry on brings the controls back")
+	var p := TouchControls.PAUSE.get_center() + Vector2(touch.size.x / touch._k() / 2.0, 0)
+	finger(3, p, true)
+	finger(3, p, false)
+	check(main.paused, "the pause button pauses")
+	main._next_picture()
+	check(is_equal_approx(main.views[0]._view.scaling_3d_scale, Tablet.PICTURES[2].scale), "PICTURE changes the view at once")
+	main.resume()
+	main._on_pad(0, true)
+	check(not touch.visible and a.input.touch == null and a.input.pad == 0, "a controller takes over from touch")
+	main._on_pad(0, false)
+	main.resume()
+	check(touch.visible and a.input.touch == touch, "and touch comes back when it is switched off")
+	DirAccess.remove_absolute(Settings.path)
+	print("%d passed, %d failed" % [passed, failed])
+	quit(1 if failed else 0)

@@ -13,6 +13,7 @@ func _ready() -> void:
 	stretch = true
 	clip_contents = true
 	_view.msaa_3d = Viewport.MSAA_4X
+	set_picture()
 	_view.world_3d = get_tree().root.find_world_3d()
 	add_child(_view)
 	camera.fov = mech.cam.fov
@@ -23,6 +24,11 @@ func _ready() -> void:
 	_hud.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_hud.draw.connect(_draw_hud)
 	_view.add_child(_hud)
+
+
+## The tablet's PICTURE choice; does nothing on the PC.
+func set_picture() -> void:
+	Tablet.set_view(_view)
 
 
 func _process(_delta: float) -> void:
@@ -91,11 +97,16 @@ func _draw_hud() -> void:
 			_hud.draw_line(b - d * 10.0, b + d * 10.0, Color(0, 0, 0, 0.6), 7.0, true)
 			_hud.draw_line(b - d * 10.0, b + d * 10.0, Color("ff9a3d"), 3.0, true)
 
-	# health, bottom left
+	# health, bottom left (with touch controls these three go to the top, out from under the thumbs)
+	var up := Transform2D(0.0, Vector2(k, k), 0.0, Vector2(0, -952 * k))
+	if mech.input.touch:
+		_hud.draw_set_transform_matrix(up)
 	_hud.draw_rect(Rect2(24, 972, 380, 84), Color(0.05, 0.07, 0.12, 0.75))
 	_hud.draw_string(font, Vector2(40, 1008), mech.name, HORIZONTAL_ALIGNMENT_LEFT, 250, 26, mech.colour)
 	_hud.draw_string(font, Vector2(288, 1008), str(int(ceilf(mech.health))), HORIZONTAL_ALIGNMENT_RIGHT, 100, 26)
 	_bar(Rect2(40, 1022, 348, 20), mech.health / mech.max_health, mech.colour)
+	if mech.input.touch:
+		_hud.draw_set_transform_matrix(up.translated(Vector2(0, 68 * k)))
 	# energy for sprinting and dodging, above the gun heat
 	_hud.draw_rect(Rect2(w - 264, 904, 240, 72), Color(0.05, 0.07, 0.12, 0.75))
 	_hud.draw_string(font, Vector2(w - 248, 934), "BOOST", HORIZONTAL_ALIGNMENT_LEFT, 208, 22, Color(1, 1, 1, 0.5) if mech.tired else Color.WHITE)
@@ -105,6 +116,7 @@ func _draw_hud() -> void:
 	_hud.draw_rect(Rect2(w - 264, 984, 240, 72), Color(0.05, 0.07, 0.12, 0.75))
 	_hud.draw_string(font, Vector2(w - 248, 1014), "TOO HOT!" if hot else "GUN HEAT", HORIZONTAL_ALIGNMENT_LEFT, 208, 22, Color("ff5a4a") if hot else Color.WHITE)
 	_bar(Rect2(w - 248, 1026, 208, 14), mech.heat / 100.0, Color("ff5a4a") if hot else Color("ff9a3d"))
+	_hud.draw_set_transform(Vector2.ZERO, 0.0, Vector2(k, k))
 	# a soft edge when hit; it fades slowly, so a burst of hits glows instead of flashing
 	if mech.hit_flash > 0.0:
 		# and a curve round the crosshair on the side the shot came from (top = from in front)

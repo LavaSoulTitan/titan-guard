@@ -308,6 +308,7 @@ void sky() {
 	env.fog_light_color = Color("a9c0cf")
 	env.fog_density = 0.0011
 	env.fog_sky_affect = 0.0
+	Tablet.set_sky(env)
 	var we := WorldEnvironment.new()
 	we.environment = env
 	to.add_child(we)
@@ -317,6 +318,8 @@ void sky() {
 	sun.light_energy = 2.1
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 130.0
+	Tablet.set_sun(sun)
+	sun.add_to_group("sun")
 	sun.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY
 	to.add_child(sun)
 	var fill := DirectionalLight3D.new()       # soft blue light on the shaded side

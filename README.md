@@ -35,6 +35,14 @@ Up/down aiming is inverted (stick up looks down). Each player can change it on t
 
 With one controller, player 2 has it and player 1 uses the keyboard and mouse.
 
+## Fire tablet
+`tools\build_android.ps1` makes the tablet app. It is played with touch:
+- **Left thumb:** move. The stick appears where the thumb lands; push well past its ring to sprint.
+- **Right thumb:** drag anywhere to aim. FIRE, JUMP, CROUCH and the two DODGE arrows are buttons, and you can drag from them too.
+- The pause button is next to the clock. **PICTURE** on the menu or pause screen chooses FAST, MEDIUM or SHARP.
+
+A connected controller replaces the touch controls, and two controllers add 2 PLAYERS.
+
 ## Rules
 Best of 3 rounds, 90 seconds each, 200 health. Knock the other mech out, or have more
 health when the time runs out. Firing heats the gun; if it gets too hot it stops for 2 seconds.
