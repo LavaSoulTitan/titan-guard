@@ -39,6 +39,9 @@ var hull: Node3D
 var gun: Node3D
 var foot: Array = []               # left, right
 var gun_at := Mech.GUN_PIVOT       # where the gun turns, from the mech's feet; shots start from here
+var gun_home := Vector3.ZERO       # where the gun sits on the hull when no cover pushes it
+var gun_back := 0.55               # how far the gun reaches behind where it turns, and to each side (metres)
+var gun_wide := 0.27
 var barrel := Mech.BARREL          # from there to the end of the barrel
 var step_sound := "step"          # what is heard each time gait() has gone half way round
 var _pelvis: Node3D
@@ -77,6 +80,18 @@ func solids() -> Array:
 
 func solid_at(_i: int) -> Transform3D:
 	return global_transform
+
+
+## The floor its feet cover where that is more than the round body mech.gd walks with, so mech.gd can keep them
+## out of the cover: [middle, half size] for each, metres, x to its right and y behind it, turned with its legs.
+## `duck` is how far it has crouched. The Rustback's feet stay inside its body.
+func footprints(_duck: float) -> Array:
+	return []
+
+
+## Slide the gun off its post by this much (metres, in the world): cover pushes it back over the mech (see mech.gd).
+func shift_gun(by: Vector3) -> void:
+	gun.position = gun_home + (gun.get_parent() as Node3D).global_transform.basis.inverse() * by
 
 
 func reset() -> void:
@@ -159,7 +174,7 @@ func pose(delta: float, m: Dictionary) -> void:
 		_forearm[i].rotation.x = -1.2 + 0.4 * swing + 0.4 * _air + 0.8 * fall
 	if fall == 0.0:
 		var way := Basis(Vector3.UP, m.hull)
-		gun_at = way.inverse() * (hull.global_transform * gun.position - get_parent().global_position)
+		gun_at = way.inverse() * (hull.global_transform * gun_home - get_parent().global_position)
 	_paint.albedo_color = _colour.lerp(Color.WHITE, m.glow)
 	if _light:
 		_light.set_shader_parameter("glow", m.glow)
@@ -237,6 +252,7 @@ func _build_gun(dark: Material, trim: Material) -> void:
 	_tube(post, 0.17, GUN_POST, Vector3(0, -GUN_POST / 2.0 - 0.1, 0), dark, false)
 	gun = Node3D.new()
 	gun.position = post.position
+	gun_home = gun.position
 	hull.add_child(gun)
 	_box(gun, Vector3(0.5, 0.48, 1.15), Vector3(0, 0, 0.05), _paint)
 	_box(gun, Vector3(0.53, 0.14, 0.42), Vector3(0, 0.2, -0.2), trim)

@@ -25,6 +25,11 @@ const DUCK := 1.1              # metres lower; behind a single container (3.7 m)
 const DUCK_SPEED := 4.0        # walking speed while crouched
 const DUCK_CAM := 0.6          # the camera goes down this far with it
 
+# Cover moves what sticks out of a mech's round body instead of passing through it.
+const FEET_PUSH := 12.0        # metres a second, the fastest cover shoves a mech whose feet (Tanker's tracks) are in it
+const GUN_GIVE := 1.3          # metres, the furthest cover slides a gun back over its mech
+const GUN_SLIDE := 14.0        # metres a second, how fast the gun slides there and back
+
 # Jumping: tons of metal, so a hard shove up, a fast drop and a heavy landing. No floating.
 const JUMP_CROUCH := 0.07      # seconds the legs bend before the push
 const JUMP_SPEED := 17.0       # gives a jump about 3.2 m high (a barrier is 2 m)

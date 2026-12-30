@@ -70,6 +70,9 @@ Things nobody has judged yet are in [todo.md](todo.md). Numbers are in scripts/t
 - **Tanker** (the designer's idea and name): two big triangular tank tracks in place of legs, picked over four small tracks
   and legs ending in tracks. Settled: driving and crouch. To jump, the tracks tip down at the front and push off (the parent
   asked), and the track sound was made clearer; both played, "all looks good".
+- Nothing a player sees passes through cover (the parent saw Tanker's widened tracks and a gun tip do it). The widening
+  crouch stays, so cover slides Tanker aside as its tracks slide out, and where there is no room it stands back up. A gun
+  that would be inside a container slides back over its mech, and shots start from where it is drawn.
 - New mechs are modelled for the game first, as solid parts with real joints, with a triangle limit set before modelling.
   That keeps 3D printing possible later. Pins, sockets and fit checks wait until there is a printer: they took a good share
   of the work on Tanker and players never see them.

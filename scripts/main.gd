@@ -125,6 +125,7 @@ func _add_mech(title: String, pid: int, colour: Color, paint: Color, kind := 0) 
 	m.colour = colour
 	m.paint = paint
 	m.shots = shots
+	m.arena = arena
 	m.knocked_out.connect(_on_knocked_out)
 	m.stomped.connect(dust.burst)
 	m.made_sound.connect(sound.play_at)

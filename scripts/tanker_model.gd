@@ -11,6 +11,7 @@ const TANKER := preload("res://models/tanker.glb")
 const GUN := Vector3(0.45, 5.0, 0.09)   # where the blaster turns: x = right, y = up, z = back
 const GUN_BARREL := 1.16                # from there to the front of the blaster
 const HALF := 1.2855                    # from the middle of the mech to the middle of a track
+const TRACK_FLOOR := Vector2(0.4, 1.9)  # half the floor one track covers: across and along
 ## The loop a track runs round, seen from the side: how far back, how high and how big (to the outside of the
 ## tread plates) each of its three end wheels is. Front, rear, drive wheel on top.
 const LOOP := [Vector3(-1.5, 0.45, 0.402), Vector3(1.5, 0.45, 0.402), Vector3(0.15, 1.992, 0.462)]
@@ -67,6 +68,9 @@ func setup(colour: Color) -> void:
 	add_child(body)
 	hull = body.find_child("Hull")
 	gun = body.find_child("Blaster")
+	gun_home = gun.position
+	gun_back = 0.35
+	gun_wide = 0.29
 	_hull_at = hull.position
 	_paint = _worn(colour)
 	var dark := _worn(Color("33363c"))
@@ -177,7 +181,7 @@ func pose(delta: float, m: Dictionary) -> void:
 		_forearm[i].rotation.x = -1.71 + 0.2 * _air * (1.0 - _rise) + 0.26 * fall
 	if fall == 0.0:
 		var way := Basis(Vector3.UP, m.hull)
-		gun_at = way.inverse() * (hull.global_transform * gun.position - get_parent().global_position)
+		gun_at = way.inverse() * (hull.global_transform * gun_home - get_parent().global_position)
 	else:
 		gun.rotation.x = lerpf(gun.rotation.x, 0.45, fall)      # the blaster droops
 	_paint.albedo_color = _colour.lerp(Color.WHITE, m.glow)
@@ -193,6 +197,13 @@ func solids() -> Array:
 		for x in [-0.42, 0.42]:
 			block.append(Vector3(x, _path[i].y, _path[i].x))
 	return [block, block]
+
+
+## The floor under each track: it reaches further than the round body, and further still when they slide out.
+## A hair narrower than the tracks, so that driving along a wall it is the body that touches.
+func footprints(duck: float) -> Array:
+	var out := SPREAD * smoothstep(0.0, 0.55, duck)
+	return [[Vector2(-HALF - out, 0), TRACK_FLOOR], [Vector2(HALF + out, 0), TRACK_FLOOR]]
 
 
 func solid_at(i: int) -> Transform3D:

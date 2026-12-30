@@ -38,7 +38,8 @@ A to change it. The choice is remembered. On the tablet's touch screen there is 
 - **RUSTBACK** walks on two legs.
 - **TANKER** drives on two tank tracks. The tracks turn to the way it drives while its body keeps aiming, and when it
   crouches they slide apart and the body sits down between them. To jump, its tracks tip down at the front and push off the floor. It is wider, so it is easier to hit and fits
-  through fewer gaps. Its tracks stop shots, wherever they are.
+  through fewer gaps. Its tracks stop shots, wherever they are. Crouching beside cover slides it aside to make room for
+  its tracks; where there is no room it stands back up.
 
 Both have the same speed, jump, dodge, health and blaster, so a match between them is fair. If both players pick the
 same mech, player 2's is painted another colour.

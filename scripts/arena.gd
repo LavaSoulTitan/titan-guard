@@ -15,6 +15,7 @@ const MECH_LAYER := 2
 const FENCE_LAYER := 4                 # keeps mechs on the deck above the wall; shots fly over it, out to sea
 const HIT_LAYER := 8                   # parts of a mech that stop shots but not other mechs (Tanker's tracks)
 const WALL_HIGH := 3.5
+const STEP_UP := 0.3                   # feet this close to the top of a piece of cover are over it, not beside it
 
 var cover: Array = []                  # [middle of its base, size] of every piece of cover
 var grid := AStarGrid2D.new()          # where a mech can walk, for the computer opponents
@@ -73,6 +74,48 @@ func _ready() -> void:
 		Tablet.flat_shadows(self)
 		_joined = Tablet.join_arena(self, _solid)
 	_make_grid()
+
+
+# ---------- keeping wide feet out of the cover ----------
+
+## The shortest move that takes a rectangle on the floor out of the cover and the wall round the deck, as (x, z)
+## metres; nothing if it is clear. `mid` is its middle (x, z), `half` half its size, `turn` the way it faces
+## (radians about Y, as a mech's legs), and `feet` how high it is: cover it stands on top of doesn't count.
+## For feet that reach further than a mech's round body, such as Tanker's tracks.
+func push_out(mid: Vector2, half: Vector2, turn: float, feet: float) -> Vector2:
+	var u := Vector2(cos(turn), -sin(turn))
+	var v := Vector2(sin(turn), cos(turn))
+	var reach := Vector2(absf(u.x) * half.x + absf(v.x) * half.y, absf(u.y) * half.x + absf(v.y) * half.y)
+	var push := Vector2.ZERO
+	if feet < WALL_HIGH - STEP_UP:
+		push.x = minf(HALF.x - reach.x - mid.x, 0.0) + maxf(-HALF.x + reach.x - mid.x, 0.0)
+		push.y = minf(HALF.y - reach.y - mid.y, 0.0) + maxf(-HALF.y + reach.y - mid.y, 0.0)
+	for c in cover:
+		if feet >= c[1].y - STEP_UP:
+			continue
+		var gap := mid - Vector2(c[0].x, c[0].z)
+		var box := Vector2(c[1].x, c[1].z) / 2.0
+		if absf(gap.x) >= box.x + reach.x or absf(gap.y) >= box.y + reach.y:
+			continue
+		# the four ways the two could be told apart: along the cover's sides and along the rectangle's
+		var least := Vector2.ZERO
+		var depth := INF
+		for axis: Vector2 in [Vector2.RIGHT, Vector2.DOWN, u, v]:
+			var along := axis.dot(gap)
+			var over := absf(axis.x) * box.x + absf(axis.y) * box.y + absf(axis.dot(u)) * half.x + absf(axis.dot(v)) * half.y - absf(along)
+			if over < depth:
+				depth = over
+				least = axis * (over if along >= 0.0 else -over)
+		if depth > 0.0:
+			push = Vector2(wider(push.x, least.x), wider(push.y, least.y))
+	return push
+
+
+## Two pushes along one line: the bigger one if they agree, what is left of them if they don't.
+static func wider(a: float, b: float) -> float:
+	if a * b < 0.0:
+		return a + b
+	return a if absf(a) > absf(b) else b
 
 
 # ---------- finding a way round the cover (computer opponents) ----------

@@ -78,6 +78,8 @@ var _ducked := 0.0                 # 0 standing, 1 crouched
 var _cam_y := 0.0                  # the height the camera follows
 
 var model: MechModel
+var arena: Arena                   # where the cover is, to keep feet out of it; none in a bare test
+var _gun_off := Vector3.ZERO       # how far cover has slid the gun off its post
 var _legs := 0.0                   # which way the legs face, radians
 var _stride := 0.0
 var _fall := 0.0
@@ -141,6 +143,7 @@ func reset(at: Vector3, look_at_point: Vector3) -> void:
 	_landed = 0.0
 	_crouch = 0.0
 	_ducked = 0.0
+	_gun_off = Vector3.ZERO
 	model.reset()
 	_cam_y = at.y
 	look_towards(look_at_point)
@@ -225,6 +228,8 @@ func _physics_process(delta: float) -> void:
 		stomped.emit(global_position, _landed)
 		made_sound.emit("land", global_position, _landed)
 	_landed = maxf(_landed - delta / Tuning.LAND_TIME, 0.0)
+	_clear_feet(delta)
+	_clear_gun(delta)
 	_cam_y = lerpf(_cam_y, global_position.y, 1.0 - exp(-delta / Tuning.CAM_LAG))
 	_aim()
 	_shoot(delta, free)
@@ -315,7 +320,71 @@ func _jump(delta: float, free: bool) -> void:
 # ---------- aiming and shooting ----------
 
 func gun_pivot() -> Vector3:
+	return _gun_post() + _gun_off
+
+
+## Where the gun turns when no cover is in its way.
+func _gun_post() -> Vector3:
 	return global_position + Basis(Vector3.UP, deg_to_rad(yaw)) * model.gun_at
+
+
+# ---------- cover moves what sticks out of the round body ----------
+# The mech walks as one upright column (_shape). Feet and a gun that reach past it would pass through cover,
+# so cover shoves the feet (and the mech with them) and slides the gun back. Shots start from where the gun is drawn.
+
+## How far its feet are inside cover with the legs turned this way, as the push (x, z) that gets them out, and
+## whether cover pushes from two sides at once (no room).
+func _feet_push(legs: float, duck: float) -> Array:
+	var push := Vector2.ZERO
+	var squeezed := false
+	if arena:
+		var turn := Basis(Vector3.UP, legs)
+		for f: Array in model.footprints(duck):
+			var mid := global_position + turn * Vector3(f[0].x, 0, f[0].y)
+			var p := arena.push_out(Vector2(mid.x, mid.z), f[1], legs, global_position.y)
+			squeezed = squeezed or p.dot(push) < -0.0004
+			push = Vector2(Arena.wider(push.x, p.x), Arena.wider(push.y, p.y))
+	return [push, squeezed]
+
+
+## On the floor, cover shoves a mech whose feet are in it, as when Tanker's tracks slide out next to a container.
+## Where there is no room for that, it stands back up. In the air the feet are left alone, so a jump onto a crate
+## is what it was.
+func _clear_feet(delta: float) -> void:
+	if not is_on_floor():
+		return
+	var feet := _feet_push(_legs, _low())
+	var push: Vector2 = feet[0]
+	if feet[1]:
+		ducking = false
+	if push.length() < 0.002:
+		return
+	var step := Vector3(push.x, 0, push.y).limit_length(Tuning.FEET_PUSH * delta)
+	var out := step.normalized()
+	velocity -= out * minf(velocity.dot(out), 0.0)      # it slides along the cover, as its body does
+	var stopped := move_and_collide(step)
+	if push.length() > 0.05 and stopped and absf(stopped.get_normal().y) < 0.7 and stopped.get_remainder().length() > 0.01:
+		ducking = false
+
+
+## Cover slides the gun back over the mech, so that no part of it is inside a container.
+func _clear_gun(delta: float) -> void:
+	var post := _gun_post()
+	var along := (aim_point - gun_pivot()).normalized()
+	var want := Vector3.ZERO
+	var space := get_world_3d().direct_space_state
+	for far: float in [model.barrel, model.barrel * 0.4, -model.gun_back]:
+		var spot := post + along * far
+		var from := Vector3(global_position.x, spot.y, global_position.z)
+		var reach := spot + (spot - from).normalized() * model.gun_wide * 2.0      # twice: the wall may be at a slant
+		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(from, reach, Arena.WORLD_LAYER))
+		if not hit or absf(hit.normal.y) > 0.5:
+			continue
+		var wall := Vector3(hit.normal.x, 0, hit.normal.z).normalized()
+		var deep: float = (hit.position - spot).dot(wall) + model.gun_wide
+		if deep > 0.0:
+			want = Vector3(Arena.wider(want.x, wall.x * deep), 0, Arena.wider(want.z, wall.z * deep))
+	_gun_off = _gun_off.move_toward(want.limit_length(Tuning.GUN_GIVE), Tuning.GUN_SLIDE * delta)
 
 
 func muzzle() -> Vector3:
@@ -467,9 +536,16 @@ func _pose(delta: float) -> void:
 		if absf(angle_difference(to, hull)) > PI / 2.0 + 0.1:
 			to += PI
 			speed = -speed
-		_legs = lerp_angle(_legs, to, minf(delta * 10.0, 1.0))
+		# beside cover they turn no faster than the cover can slide the mech out of their way
+		var step := minf(delta * 10.0, 1.0)
+		while step > 0.02 and _feet_push(lerp_angle(_legs, to, step), _low())[0].length() > 0.06:
+			step *= 0.5
+		_legs = lerp_angle(_legs, to, step)
 	else:
-		_legs = lerp_angle(_legs, hull, minf(delta * 4.0, 1.0))
+		# standing still they turn to face the way the hull does, but never into cover
+		var to := lerp_angle(_legs, hull, minf(delta * 4.0, 1.0))
+		if _feet_push(to, _low())[0].length() <= _feet_push(_legs, _low())[0].length() + 0.0005:
+			_legs = to
 	var turned := angle_difference(legs, _legs)
 	var before := floori(_stride / PI + 0.5)
 	# turning on the spot it shuffles its feet round
@@ -485,6 +561,7 @@ func _pose(delta: float) -> void:
 		"turning": absf(turned) / maxf(delta, 0.001), "crouch": _crouch, "on_floor": is_on_floor(),
 		"up": velocity.y, "run": _run, "duck": _low(), "back": speed < 0.0, "above": maxf(global_position.y - _floor_y, 0.0), "fall": _fall, "glow": 0.45 * hit_flash / Tuning.HIT_GLOW, "dodge": dodging,
 	})
+	model.shift_gun(_gun_off)
 	if alive:
 		model.point_gun(aim_point)
 		# the barrel tips up while it reloads, so the other player can see it too

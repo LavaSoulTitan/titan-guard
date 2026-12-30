@@ -31,7 +31,10 @@ Each script opens with a comment saying what it does; this file covers what span
 - The walk is worked out while playing, not recorded: each foot is told where to be and the leg follows, so a foot on the floor
   never skids. Tanker's treads work the same way: each link moves by exactly how far the mech drove. Both are tested.
 - Parts outside a mech's hit column: `MechModel.solids()` and `solid_at()` describe them, and mech.gd makes bodies on
-  `Arena.HIT_LAYER` that only shots see. They don't stop walking, so a crouched Tanker's tracks can poke into cover.
+  `Arena.HIT_LAYER` that only shots see.
+- A mech walks as one round column, so cover moves what reaches past it. Feet listed by `MechModel.footprints()` (Tanker's
+  tracks) shove the mech out of cover (`Mech._clear_feet`, `Arena.push_out`), on the floor only, and legs never turn into
+  cover. A gun in cover slides back over its mech (`Mech._clear_gun`); `gun_pivot()` and the shots move with it.
 - `gait()` and `step_sound` decide what a mech sounds like as it moves; Tanker gives one clank per CLATTER metres.
 - The Rustback model is toy size, faces +Z and has no textures; its legs and arms turn about X only.
 
