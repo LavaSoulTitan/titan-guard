@@ -74,9 +74,9 @@ and is only a reference for mechs, weapons and rules.
   (version 0.1 did, after 2 minutes at 20 to 25 FPS; 0.2 stayed level at 41 FPS). The cover and wall are one mesh per player (join_arena); the
   shader leaves out see-through pieces. Sharpness and mechs cost nothing measurable, the arena did. speed_test.gd: SPEED TEST on the tablet's menu, half a minute, says what costs time.
   One player's 3D is drawn straight to the screen (PlayerView.whole; two players still need a picture each, copied to the screen afterwards):
-  OPEN: on the tablet the speed sinks with time (48 to 60 FPS down to 10 in 2 to 4 minutes, in real play too, on the child's and the parent's
-  profile), whatever is hidden, with the chips cool and mostly waiting. Mech Brawler's debug-notes.md has the same. So drawing less is no cure.
-  cure_test.gd (SLOWDOWN TEST on the tablet's menu, about 15 minutes, unattended) tries possible cures and logs lines starting CURE.
+  The speed sinks with time on this tablet (48 to 10 FPS in minutes, whatever is drawn; Mech Brawler's debug-notes.md has the same), as
+  finished pictures wait ever longer for the screen. screen_watch.gd cures it by asking Android for new screen buffers when a match starts and when
+  the speed has sunk. Shown to work in a test in 0.7 (24 to 47 FPS, steady for 3 minutes); in real play from 0.8, not measured yet. Logs "SPEED now".
   Try it on a PC: `godot --path . --rendering-method gl_compatibility -- --tablet`.
 - touch_controls.gd: the on-screen stick and buttons for player 1, read by player_input.gd like a controller. A connected controller
   replaces them. The health, boost and heat bars move to the top while they show. Layout and TOUCH_SPEED are guesses.

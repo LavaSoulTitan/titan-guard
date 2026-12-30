@@ -39,6 +39,7 @@ var _back: ColorRect            # behind everything; hidden while the 3D is draw
 var _split: Control
 var _overlay: Control
 var _touch: TouchControls      # the tablet's on-screen controls, or null
+var _watch: ScreenWatch        # keeps the tablet from slowing down, or null
 var _menu: Control
 var _menu_box: Control
 var _buttons: VBoxContainer
@@ -107,6 +108,8 @@ func start(what: Mode) -> void:
 	_menu.visible = false
 	_set_paused(false)
 	_start_round()
+	if _watch:
+		_watch.new_match()
 
 
 func _add_mech(title: String, pid: int, colour: Color, paint: Color) -> Mech:
@@ -396,7 +399,7 @@ func show_menu() -> void:
 	var two := [] if Tablet.on and pads.size() < 2 else [["2 PLAYERS", start.bind(Mode.VERSUS)]]
 	_show_buttons("TITAN GUARD", two + [["1 PLAYER", start.bind(Mode.COMPUTER)],
 		[_opponents_text, _next_opponents], [_skill_text, _next_skill],
-		["PRACTICE", start.bind(Mode.PRACTICE)]] + ([[func(): return "SLOWDOWN TEST", _slowdown_test]] if Tablet.on and pads.size() < 2 else []) + [["QUIT", get_tree().quit]], true)
+		["PRACTICE", start.bind(Mode.PRACTICE)]] + ([[func(): return "SPEED TEST", _speed_test]] if Tablet.on and pads.size() < 2 else []) + [["QUIT", get_tree().quit]], true)
 
 
 func _clear() -> void:
@@ -546,14 +549,6 @@ func _speed_test() -> void:
 	_overlay.add_child.call_deferred(t)
 
 
-## About fifteen minutes that need nobody: the fight slows down as the tablet makes it, then one cure after another is tried.
-func _slowdown_test() -> void:
-	start.call_deferred(Mode.COMPUTER)
-	var t := CureTest.new()
-	t.main = self
-	_overlay.add_child.call_deferred(t)
-
-
 func _next_picture() -> void:
 	Settings.picture = (Settings.picture + 1) % Tablet.PICTURES.size()
 	Settings.write()
@@ -597,6 +592,8 @@ func _build_ui() -> void:
 		_touch.visible = false
 		_touch.pause_pressed.connect(pause.bind("PAUSED"))
 		add_child(_touch)
+		_watch = ScreenWatch.new()
+		add_child(_watch)
 	_menu = ColorRect.new()
 	_menu.color = Color(0.04, 0.05, 0.09, 0.82)
 	_menu.set_anchors_preset(Control.PRESET_FULL_RECT)

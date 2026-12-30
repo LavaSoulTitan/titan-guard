@@ -169,15 +169,24 @@ func _run() -> void:
 	main.show_menu()
 	await secs(0.1)
 	check(main._overlay.get_child_count() == 0 and not root.disable_3d and root.scaling_3d_scale == 1.0 and main._back.visible and touch.modulate.a == 1.0, "and leaves nothing changed")
-	main._slowdown_test()
-	await secs(0.1)
-	var cure: CureTest = main._overlay.get_child(0)
-	cure.hurry = 20.0
-	await secs(60.0)
-	check(cure._step == "done" and cure.results.size() == CureTest.CURES.size() + CureTest.LIMITS.size(), "the slowdown test tries every cure (%s)" % cure._step)
-	main.show_menu()
-	await secs(0.1)
-	check(Engine.max_fps == 0, "and undoes them all")
+	# the speed sinking: ask for new screen buffers, but not over and over when that doesn't help
+	var w: ScreenWatch = main._watch
+	w.set_process(false)
+	var was := w.asked
+	main.start(main.Mode.COMPUTER)
+	check(w.asked == was + 1, "a new match gets new screen buffers")
+	for v in [47.0, 47.0, 47.0, 46.0, 40.0, 47.0]:
+		w.look(v, 5.0)
+	check(w.asked == was + 1, "a steady speed is left alone")
+	w.look(30.0, 5.0)
+	check(w.asked == was + 2, "a sinking one gets new buffers")
+	for i in 20:
+		w.look(47.0, 5.0)
+	check(w.asked == was + 2 and w._gap == ScreenWatch.GAP, "once is enough when it helps")
+	for i in 60:
+		w.look(24.0, 5.0)
+	check(w.asked > was + 3 and w.asked <= was + 7, "always slow: it tries less and less often (%d in 5 minutes)" % (w.asked - was - 2))
+	w.set_process(true)
 	main.pads = [0, 1]
 	main.start(main.Mode.VERSUS)
 	check(not main.views[0].whole and main.views[0]._view is SubViewport and main.views[1]._view != main.views[0]._view and main._back.visible, "two players still have a picture each")
