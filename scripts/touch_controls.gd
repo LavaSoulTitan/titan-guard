@@ -16,6 +16,7 @@ const BUTTONS := {
 	"CROUCH": [Vector2(-90, 1000), 65.0],
 	"DODGE L": [Vector2(-470, 700), 70.0],
 	"DODGE R": [Vector2(-90, 600), 70.0],
+	"RELOAD": [Vector2(-285, 575), 70.0],
 }
 const PAUSE := Rect2(170, 20, 80, 66)     # from the middle of the screen, next to the clock
 

@@ -90,7 +90,7 @@ func _run() -> void:
 	finger(1, button("FIRE"), true)
 	slide(1, button("FIRE") + Vector2(60, 0), Vector2(60, 0))
 	await secs(0.2)
-	check(main.shots.live_count() > 0 or a.heat > 0.0, "holding FIRE shoots")
+	check(main.shots.live_count() > 0 or a.ammo < Tuning.MAGAZINE, "holding FIRE shoots")
 	check(a.yaw < yaw - 3.0, "and dragging right from it turns right")
 	check(touch.move.y > 0.9, "while the stick keeps going")
 	Settings.invert_y[0] = false
@@ -122,6 +122,16 @@ func _run() -> void:
 	finger(0, button("CROUCH"), false)
 	await secs(0.2)
 	check(a.ducking, "CROUCH crouches")
+	a.ammo = 3
+	finger(0, button("RELOAD"), true)
+	finger(0, button("RELOAD"), false)
+	await secs(0.1)
+	check(a.reload_left > 0.0 and a.input.reload_button() == "RELOAD", "RELOAD reloads")
+	for one in TouchControls.BUTTONS:
+		for two in TouchControls.BUTTONS:
+			if one < two:
+				var room: float = (TouchControls.BUTTONS[one][0] - TouchControls.BUTTONS[two][0]).length()
+				check(room > (TouchControls.BUTTONS[one][1] + TouchControls.BUTTONS[two][1]) * 1.05, "%s and %s don't overlap" % [one, two])
 	a.boost = 100.0
 	var side := a.position
 	finger(0, button("DODGE L"), true)

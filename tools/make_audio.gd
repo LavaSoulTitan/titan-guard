@@ -79,13 +79,26 @@ func _initialize() -> void:
 		noise(b, 0.0, 0.2, 2200, 400, 1.0, 22.0)
 		tone(b, 0.0, 0.1, 140, 70, 0.7, 28.0)
 		band(b, 0.02, 0.2, 1200, 2.0, 0.3, 20.0))
-	# the gun is too hot: a valve clunks open, steam vents, metal ticks as it cools
-	make("too_hot", 1.1, func(b: Buf):
-		tone(b, 0.0, 0.08, 160, 70, 0.9, 30.0)
-		metal(b, 0.0, 0.15, 500, 0.3, 25.0)
-		noise(b, 0.02, 1.0, 8000, 3000, 0.8, 3.5, 1500.0)
-		for i in 5:
-			metal(b, 0.3 + i * 0.14 + _r.randf() * 0.06, 0.08, 2000 + _r.randf() * 900, 0.1, 50.0, 4))
+	# reloading: a heavy catch lets go, the magazine drags out, a breath of air
+	make("reload", 0.8, func(b: Buf):
+		tone(b, 0.0, 0.1, 170, 70, 0.9, 28.0)
+		metal(b, 0.0, 0.2, 230, 0.4, 22.0, 6, 0.9)
+		band(b, 0.1, 0.4, 420, 1.3, 0.9, 7.0)
+		noise(b, 0.08, 0.5, 5000, 1800, 0.35, 8.0, 900.0)
+		tone(b, 0.5, 0.14, 120, 55, 0.8, 24.0)
+		metal(b, 0.5, 0.2, 160, 0.35, 22.0, 6, 1.0))
+	# loaded: the full magazine slams home and the bolt locks, so you know it is ready without looking
+	make("loaded", 0.45, func(b: Buf):
+		tone(b, 0.0, 0.16, 190, 55, 1.2, 20.0)
+		noise(b, 0.0, 0.03, 8000, 3000, 0.7, 80.0)
+		metal(b, 0.0, 0.25, 210, 0.5, 18.0, 7, 0.8)
+		tone(b, 0.13, 0.1, 260, 110, 0.7, 34.0)
+		metal(b, 0.13, 0.25, 340, 0.35, 20.0, 6, 0.8))
+	# pulling the trigger on an empty gun: a dull, dead knock
+	make("empty", 0.16, func(b: Buf):
+		tone(b, 0.0, 0.08, 210, 100, 0.8, 42.0)
+		metal(b, 0.0, 0.1, 300, 0.3, 40.0, 5, 1.0)
+		noise(b, 0.0, 0.02, 4000, 1500, 0.5, 110.0))
 	# knocked out: a blast, the frame groans, then it crashes to the floor
 	make("knock_out", 2.2, func(b: Buf):
 		noise(b, 0.0, 0.04, 10000, 3000, 1.0, 60.0)

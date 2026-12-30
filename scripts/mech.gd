@@ -23,6 +23,7 @@ const KINDS := [
 	{"name": "TANKER", "radius": 1.7, "chest": 3.5, "paint": [Color("b8541d"), Color("2a7f86")]},
 ]
 const TANKER := 1
+const RELOAD_TIP := 0.7                          # radians
 
 var pid := 0
 var kind := 0                      # a row of KINDS; set it before the mech goes into the game
@@ -41,8 +42,8 @@ var can_act := false               # false during the countdown
 var yaw := 0.0                     # degrees
 var pitch := Tuning.PITCH_START
 
-var heat := 0.0
-var overheat_left := 0.0
+var ammo := Tuning.MAGAZINE        # shots left before it must reload
+var reload_left := 0.0             # seconds until the reload is done; 0 = not reloading
 var boost := 100.0                 # energy for sprinting and dodging
 var tired := false                 # it ran empty: no sprinting until it has filled a bit
 var sprinting := false
@@ -58,7 +59,8 @@ var _parts: Array[StaticBody3D] = []   # more of it that shots hit, outside that
 var _mine: Array[RID] = []             # everything of its own, which its own shots pass
 var _run := 0.0                    # 0 walking, 1 sprinting: how the legs move
 var _gap := 0.0
-var _cool_wait := 0.0
+var _clicked := false              # the empty gun has clicked since the trigger was pulled
+var _tip := 0.0                    # how far the barrel is tipped up for a reload (0 to 1)
 
 var aim_point := Vector3.ZERO      # where the shots are going
 var on_target := false             # the crosshair is on another mech
@@ -116,8 +118,10 @@ func reset(at: Vector3, look_at_point: Vector3) -> void:
 	velocity = Vector3.ZERO
 	health = max_health
 	alive = true
-	heat = 0.0
-	overheat_left = 0.0
+	ammo = Tuning.MAGAZINE
+	reload_left = 0.0
+	_clicked = false
+	_tip = 0.0
 	boost = 100.0
 	tired = false
 	sprinting = false
@@ -388,21 +392,32 @@ func _pull(turn: Vector2, delta: float) -> Vector2:
 
 func _shoot(delta: float, free: bool) -> void:
 	_gap -= delta
-	_cool_wait -= delta
-	if overheat_left > 0.0:
-		overheat_left -= delta
-		heat = 100.0 * maxf(overheat_left, 0.0) / Tuning.OVERHEAT_TIME
+	if not input.fire:
+		_clicked = false
+	if not free:
 		return
-	if _cool_wait <= 0.0:
-		heat = maxf(heat - Tuning.COOL_RATE * delta, 0.0)
-	if not (free and input.fire and _gap <= 0.0):
+	if reload_left > 0.0:
+		reload_left -= delta
+		if reload_left <= 0.0:
+			reload_left = 0.0
+			ammo = Tuning.MAGAZINE
+			input.rumble(0.3, 0.2, 0.08)
+			made_sound.emit("loaded", muzzle(), 1.0)
+		return
+	if input.reload and ammo < Tuning.MAGAZINE:
+		reload_left = Tuning.RELOAD_TIME
+		made_sound.emit("reload", muzzle(), 1.0)
+		return
+	if not input.fire or _gap > 0.0:
+		return
+	if ammo <= 0:
+		# empty: one dull click for each pull of the trigger. It only reloads when the player says so.
+		if not _clicked:
+			_clicked = true
+			made_sound.emit("empty", muzzle(), 1.0)
 		return
 	_gap = Tuning.SHOT_GAP
-	_cool_wait = Tuning.COOL_DELAY
-	heat += Tuning.HEAT_PER_SHOT
-	if heat >= 100.0:
-		overheat_left = Tuning.OVERHEAT_TIME
-		made_sound.emit("too_hot", muzzle(), 1.0)
+	ammo -= 1
 	# if the barrel pokes into cover, the shot starts (and stops) at that cover
 	made_sound.emit("shot", muzzle(), 1.0)
 	shots.fire(self, gun_pivot(), muzzle(), aim_point)
@@ -472,5 +487,8 @@ func _pose(delta: float) -> void:
 	})
 	if alive:
 		model.point_gun(aim_point)
+		# the barrel tips up while it reloads, so the other player can see it too
+		_tip = move_toward(_tip, 1.0 if reload_left > 0.25 else 0.0, delta * 4.0)
+		model.gun.rotation.x -= RELOAD_TIP * smoothstep(0.0, 1.0, _tip)
 	for i in _parts.size():
 		_parts[i].global_transform = model.solid_at(i)
