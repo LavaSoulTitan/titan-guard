@@ -49,7 +49,8 @@ and is only a reference for mechs, weapons and rules.
   A sprint is its own movement, not a faster walk (the parent asked, 2026-12-29): RUN_* numbers, long strides with both feet
   off the floor, body leaning in. Every mech is a Rustback in its own paint (main.gd PAINT, RIVALS) for now.
   The model is toy size, faces +Z and has no textures; legs and arms turn about X only.
-- settings.gd: remembered choices (inverted aim per player, default on; sound volume) in user://settings.cfg; tests use another file.
+- settings.gd: remembered choices (inverted aim per player, default on; look sensitivity per player, a slider the parent asked
+  for, 1.0 = the speeds in tuning.gd, never used by the computer's mechs; sound volume) in user://settings.cfg; tests use another file.
 - brain.gd: plays one mech for the computer. It only presses a player's buttons and turns no faster than a stick; its
   skill is one row of Tuning.SKILLS. Each is dealt a different tactic at random every round and changes it now and then
   (Tuning.TACTICS, Brain.deal; the parent asked for this after they all swarmed together), and they steer apart (AI_APART),

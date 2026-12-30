@@ -116,6 +116,7 @@ func _add_mech(title: String, pid: int, colour: Color, paint: Color) -> Mech:
 	m.stomped.connect(dust.burst)
 	m.made_sound.connect(sound.play_at)
 	m.input.invert_y = Settings.invert_y[pid]
+	m.input.look_speed = Settings.look_speed[pid]
 	_world.add_child(m)
 	mechs.append(m)
 	return m
@@ -409,6 +410,7 @@ func _show_buttons(title: String, rows: Array, options := false) -> void:
 	if options:
 		for i in (1 if solo and state != State.MENU else 2):
 			_choice(_invert_text.bind(i), _flip_invert.bind(i))
+			_look_slider(i)
 		_choice(func(): return "SOUND: " + Settings.VOLUMES[Settings.volume][0], _next_volume)
 	_menu.visible = true
 	_buttons.get_child(0).grab_focus()
@@ -424,6 +426,58 @@ func _choice(says: Callable, change: Callable) -> void:
 		sound.play("click")
 		b.text = says.call())
 	_buttons.add_child(b)
+
+
+## A bar that fills up, as big as a small button: left and right (or dragging it) change it.
+func _look_slider(i: int) -> void:
+	var s := HSlider.new()
+	s.min_value = Tuning.LOOK_MIN
+	s.max_value = Tuning.LOOK_MAX
+	s.step = Tuning.LOOK_STEP
+	s.value = Settings.look_speed[i]
+	s.custom_minimum_size = Vector2(460, 50)
+	for part in [["slider", Color("1a1d26")], ["grabber_area", Color("3a4a68")], ["grabber_area_highlight", Color("4a6494")]]:
+		var box := StyleBoxFlat.new()
+		box.bg_color = part[1]
+		box.set_corner_radius_all(3)
+		box.content_margin_top = 25
+		box.content_margin_bottom = 25
+		s.add_theme_stylebox_override(part[0], box)
+	var handle := GradientTexture2D.new()
+	handle.gradient = Gradient.new()
+	handle.gradient.colors = [Color("dfe6f2"), Color("dfe6f2")]
+	handle.width = 8
+	handle.height = 50
+	for icon in ["grabber", "grabber_highlight", "grabber_disabled"]:
+		s.add_theme_icon_override(icon, handle)
+	var l := _label(s, 22)
+	l.set_anchors_preset(Control.PRESET_FULL_RECT)
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	l.add_theme_constant_override("outline_size", 6)
+	l.add_theme_color_override("font_outline_color", Color("0b0e16"))
+	l.text = _look_text(i)
+	s.value_changed.connect(func(v: float):
+		_set_look(i, v)
+		sound.play("click")
+		l.text = _look_text(i))
+	# the same outline as a highlighted button
+	s.focus_entered.connect(s.queue_redraw)
+	s.focus_exited.connect(s.queue_redraw)
+	s.draw.connect(func():
+		if s.has_focus():
+			s.draw_style_box(s.get_theme_stylebox("focus", "Button"), Rect2(Vector2.ZERO, s.size)))
+	_buttons.add_child(s)
+
+
+func _look_text(i: int) -> String:
+	return "PLAYER %d LOOK SENSITIVITY: %d%%" % [i + 1, roundi(Settings.look_speed[i] * 100.0)]
+
+
+func _set_look(i: int, v: float) -> void:
+	Settings.look_speed[i] = v
+	Settings.write()
+	if i < mechs.size():
+		mechs[i].input.look_speed = v
 
 
 func _opponents_text() -> String:
