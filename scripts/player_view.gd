@@ -5,24 +5,59 @@ extends SubViewportContainer
 var mech: Mech
 var arena: Arena
 var camera := Camera3D.new()
-var _view := SubViewport.new()
+var whole := false             # draw straight to the screen; only for one player on the tablet
+var _own := SubViewport.new()
+var _view: Viewport = _own     # what this player's picture is drawn in now
 var _hud := Control.new()
 
 
 func _ready() -> void:
 	stretch = true
 	clip_contents = true
-	_view.msaa_3d = Viewport.MSAA_4X
-	_view.world_3d = get_tree().root.find_world_3d()
-	add_child(_view)
+	_own.msaa_3d = Viewport.MSAA_4X
+	_own.world_3d = get_tree().root.find_world_3d()
 	camera.fov = mech.cam.fov
 	camera.far = 1500.0
 	camera.cull_mask = Arena.camera_mask(mech.pid)
-	_view.add_child(camera)
-	camera.make_current()
+	_hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_hud.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_hud.draw.connect(_draw_hud)
-	_view.add_child(_hud)
+	set_whole(whole)
+
+
+## Two players each need a picture of their own, which is then copied to the screen. One player on the tablet doesn't, and
+## leaving it out saves the graphics chip going over every dot of the screen a few more times.
+func set_whole(yes: bool) -> void:
+	whole = yes
+	for n in [camera, _hud]:
+		if n.get_parent():
+			n.get_parent().remove_child(n)
+	if _own.get_parent():
+		remove_child(_own)
+	get_viewport().scaling_3d_scale = 1.0
+	_view = get_viewport() if whole else _own
+	if not whole:
+		add_child(_own)
+	var to: Node = self if whole else _own
+	to.add_child(camera)
+	to.add_child(_hud)
+	camera.make_current()
+	set_picture()
+
+
+func _exit_tree() -> void:
+	if whole:
+		get_viewport().scaling_3d_scale = 1.0
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE and not _own.is_inside_tree():
+		_own.free()
+
+
+## The tablet's PICTURE choice; does nothing on the PC.
+func set_picture() -> void:
+	Tablet.set_view(_view)
 
 
 func _process(_delta: float) -> void:
@@ -32,7 +67,9 @@ func _process(_delta: float) -> void:
 
 
 func _physics_process(_delta: float) -> void:
-	arena.set_ghosts(mech.pid, _in_the_way())
+	# the tablet looks 30 times a second, the PC 120
+	if not Tablet.on or Engine.get_physics_frames() % 4 == 0:
+		arena.set_ghosts(mech.pid, _in_the_way())
 
 
 ## Cover between the camera and the mech's legs, chest or head.
@@ -91,11 +128,16 @@ func _draw_hud() -> void:
 			_hud.draw_line(b - d * 10.0, b + d * 10.0, Color(0, 0, 0, 0.6), 7.0, true)
 			_hud.draw_line(b - d * 10.0, b + d * 10.0, Color("ff9a3d"), 3.0, true)
 
-	# health, bottom left
+	# health, bottom left (with touch controls these three go to the top, out from under the thumbs)
+	var up := Transform2D(0.0, Vector2(k, k), 0.0, Vector2(0, -952 * k))
+	if mech.input.touch:
+		_hud.draw_set_transform_matrix(up)
 	_hud.draw_rect(Rect2(24, 972, 380, 84), Color(0.05, 0.07, 0.12, 0.75))
 	_hud.draw_string(font, Vector2(40, 1008), mech.name, HORIZONTAL_ALIGNMENT_LEFT, 250, 26, mech.colour)
 	_hud.draw_string(font, Vector2(288, 1008), str(int(ceilf(mech.health))), HORIZONTAL_ALIGNMENT_RIGHT, 100, 26)
 	_bar(Rect2(40, 1022, 348, 20), mech.health / mech.max_health, mech.colour)
+	if mech.input.touch:
+		_hud.draw_set_transform_matrix(up.translated(Vector2(0, 68 * k)))
 	# energy for sprinting and dodging, above the gun heat
 	_hud.draw_rect(Rect2(w - 264, 904, 240, 72), Color(0.05, 0.07, 0.12, 0.75))
 	_hud.draw_string(font, Vector2(w - 248, 934), "BOOST", HORIZONTAL_ALIGNMENT_LEFT, 208, 22, Color(1, 1, 1, 0.5) if mech.tired else Color.WHITE)
@@ -105,6 +147,7 @@ func _draw_hud() -> void:
 	_hud.draw_rect(Rect2(w - 264, 984, 240, 72), Color(0.05, 0.07, 0.12, 0.75))
 	_hud.draw_string(font, Vector2(w - 248, 1014), "TOO HOT!" if hot else "GUN HEAT", HORIZONTAL_ALIGNMENT_LEFT, 208, 22, Color("ff5a4a") if hot else Color.WHITE)
 	_bar(Rect2(w - 248, 1026, 208, 14), mech.heat / 100.0, Color("ff5a4a") if hot else Color("ff9a3d"))
+	_hud.draw_set_transform(Vector2.ZERO, 0.0, Vector2(k, k))
 	# a soft edge when hit; it fades slowly, so a burst of hits glows instead of flashing
 	if mech.hit_flash > 0.0:
 		# and a curve round the crosshair on the side the shot came from (top = from in front)

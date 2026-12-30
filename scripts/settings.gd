@@ -10,6 +10,7 @@ static var look_speed := [1.0, 1.0]     # per player: look sensitivity, Tuning.L
 static var volume := 0                  # a row of VOLUMES
 static var opponents := 1               # computer mechs in a 1 player match (1 to 3)
 static var skill := 0                   # a row of Tuning.SKILLS
+static var picture := 1                 # a row of Tablet.PICTURES (only used on the tablet)
 
 
 static func read() -> void:
@@ -18,12 +19,14 @@ static func read() -> void:
 	volume = 0
 	opponents = 1
 	skill = 0
+	picture = 1
 	var f := ConfigFile.new()
 	if f.load(path) != OK:
 		return
 	volume = clampi(int(f.get_value("sound", "volume", 0)), 0, VOLUMES.size() - 1)
 	opponents = clampi(int(f.get_value("computer", "opponents", 1)), 1, 3)
 	skill = clampi(int(f.get_value("computer", "skill", 0)), 0, Tuning.SKILLS.size() - 1)
+	picture = clampi(int(f.get_value("tablet", "picture", 1)), 0, Tablet.PICTURES.size() - 1)
 	for i in 2:
 		invert_y[i] = bool(f.get_value("aim", "invert_y_p%d" % (i + 1), true))
 		look_speed[i] = clampf(float(f.get_value("aim", "look_speed_p%d" % (i + 1), 1.0)), Tuning.LOOK_MIN, Tuning.LOOK_MAX)
@@ -37,4 +40,5 @@ static func write() -> void:
 	f.set_value("sound", "volume", volume)
 	f.set_value("computer", "opponents", opponents)
 	f.set_value("computer", "skill", skill)
+	f.set_value("tablet", "picture", picture)
 	f.save(path)

@@ -42,6 +42,8 @@ static func _shader(code: String) -> ShaderMaterial:
 
 ## Painted, worn metal. The colour comes from the mesh (see MeshMaker).
 static func paint() -> ShaderMaterial:
+	if not _paint and Tablet.on:
+		_paint = Tablet.paint()
 	if not _paint:
 		_paint = _shader("""shader_type spatial;
 uniform sampler2D noise : repeat_enable, filter_linear_mipmap_anisotropic;
@@ -67,7 +69,7 @@ void fragment() {
 
 ## Flat steel plates with rivets, a painted ring and a striped edge. No bumps and no painted shadows.
 static func floor_paint() -> ShaderMaterial:
-	var m := _shader("""shader_type spatial;
+	var m := _shader(Tablet.FLOOR if Tablet.on else """shader_type spatial;
 uniform sampler2D noise : repeat_enable, filter_linear_mipmap_anisotropic;
 uniform vec2 half_size;
 varying vec3 w;
@@ -204,13 +206,15 @@ static func surroundings(to: Node3D) -> void:
 		_ship(far, s[0], s[1])
 	var n := MeshInstance3D.new()
 	n.mesh = far.done(paint())
+	n.name = "Far"
 	to.add_child(n)
 	var sea := MeshInstance3D.new()
+	sea.name = "Sea"
 	sea.mesh = PlaneMesh.new()
 	sea.mesh.size = Vector2(3000, 3000)
 	sea.position.y = SEA
 	sea.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	sea.material_override = _shader("""shader_type spatial;
+	sea.material_override = _shader(Tablet.SEA if Tablet.on else """shader_type spatial;
 uniform sampler2D noise : repeat_enable, filter_linear_mipmap_anisotropic;
 varying vec3 w;
 void vertex() { w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
@@ -230,6 +234,7 @@ void fragment() {
 	ROUGHNESS = mix(0.14, 0.6, foam);
 	SPECULAR = 0.6;
 }""")
+	sea.material_override.render_priority = 1      # drawn last, so what the deck hides costs nothing
 	to.add_child(sea)
 
 
@@ -279,7 +284,7 @@ static func _ship(m: MeshMaker, pos: Vector3, turn: float) -> void:
 
 
 static func light(to: Node3D) -> void:
-	var sky := _shader("""shader_type sky;
+	var sky := _shader(Tablet.SKY if Tablet.on else """shader_type sky;
 uniform sampler2D noise : repeat_enable, filter_linear;
 float cloud(vec2 q) { return texture(noise, q * 0.045).r * 0.65 + texture(noise, q * 0.13).r * 0.35; }
 void sky() {
@@ -308,7 +313,9 @@ void sky() {
 	env.fog_light_color = Color("a9c0cf")
 	env.fog_density = 0.0011
 	env.fog_sky_affect = 0.0
+	Tablet.set_sky(env)
 	var we := WorldEnvironment.new()
+	we.name = "Sky"
 	we.environment = env
 	to.add_child(we)
 	var sun := DirectionalLight3D.new()
@@ -317,6 +324,7 @@ void sky() {
 	sun.light_energy = 2.1
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 130.0
+	Tablet.set_sun(sun)
 	sun.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY
 	to.add_child(sun)
 	var fill := DirectionalLight3D.new()       # soft blue light on the shaded side

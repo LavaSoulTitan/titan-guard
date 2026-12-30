@@ -21,6 +21,7 @@ and is only a reference for mechs, weapons and rules.
 - From the same playtest: one-paced, so sprint (LT) and a low, fast side dodge (LB left, RB right: the parent's pick) in short bursts; three opponents were too
   hard on every level; opponents must not all walk at the player (snipe, flank, hide when badly hurt); the hit sound's clear
   ring is wanted, as it tells you that you hit. All built 2026-12-29, not playtested yet.
+- Fire tablet too (the parent asked for a build, 2026-12-30), with touch controls: one player, or two with two controllers. Played on the tablet the same day.
 - Open: the licence and the final name.
 
 ## Lessons kept from Mech Brawler
@@ -67,6 +68,18 @@ and is only a reference for mechs, weapons and rules.
 - dust.gd: dust thrown out by take-offs and landings.
 - sound.gd: plays audio/*.wav, quieter the further it is from the nearest player; LEVELS sets the mix. The files are made by
   tools/make_audio.gd (run it, then `--import`); never edit them by hand.
+- tablet.gd: all that differs on the tablet (`Tablet.on`): the Compatibility renderer (project.godot, only for mobile), the 3D drawn at
+  part of the screen's sharpness (the PICTURE choice, PICTURES), painted-on shadows, cheap paint, each mech joined into about 13 meshes, an FPS
+  counter by the clock. The PC is unchanged. NEVER turn MSAA on there: with a scale below 1 it leaks memory on Mali chips until the game is closed
+  (version 0.1 did, after 2 minutes at 20 to 25 FPS; 0.2 stayed level at 41 FPS). The cover and wall are one mesh per player (join_arena); the
+  shader leaves out see-through pieces. Sharpness and mechs cost nothing measurable, the arena did. speed_test.gd: SPEED TEST on the tablet's menu, half a minute, says what costs time.
+  One player's 3D is drawn straight to the screen (PlayerView.whole; two players still need a picture each, copied to the screen afterwards):
+  The speed sinks with time on this tablet (48 to 10 FPS in minutes, whatever is drawn; Mech Brawler's debug-notes.md has the same), as
+  finished pictures wait ever longer for the screen. screen_watch.gd cures it by asking Android for new screen buffers when a match starts and when
+  the speed has sunk. Shown to work in a test in 0.7 (24 to 47 FPS, steady for 3 minutes); in real play in 0.8 it held 43 to 50 FPS for 10 minutes, one opponent. Logs "SPEED now".
+  Try it on a PC: `godot --path . --rendering-method gl_compatibility -- --tablet`.
+- touch_controls.gd: the on-screen stick and buttons for player 1, read by player_input.gd like a controller. A connected controller
+  replaces them. The health, boost and heat bars move to the top while they show. Layout and TOUCH_SPEED are guesses.
 - shots.gd: pooled bullets and sparks. player_input.gd: one player's buttons (`scripted` lets tests press them).
 - player_view.gd: one player's camera and heads-up display.
 - arena.gd: the STEEL DECK: where everything is and what stops a shot (PIECES: every piece gets a twin), and the see-through
@@ -80,6 +93,13 @@ and is only a reference for mechs, weapons and rules.
 ## Tests
 `godot --headless --path . --import`, then
 `godot --headless --path . --fixed-fps 60 --quit-after 60000 -s tests/run_tests.gd`
+
+Tablet and touch: the same command with `-s tests/run_tablet_tests.gd`.
+
+## Tablet build
+`powershell -ExecutionPolicy Bypass -File tools\build_android.ps1` on the parent's PC makes ..\builds\TitanGuard.apk (add -Install for a
+tablet on USB). First put version/code in export_presets.cfg up by one. The package is com.titanguard.game, no permissions.
+Icons: tools/make_icon.gd. The cloud can export too, but only with a throwaway key, so never hand out that APK.
 
 ## Next
 1. The parent and the designer playtest 1 PLAYER; tune Tuning.SKILLS, AI_HEALTH, AI_POWER, the Boost numbers and the rest (all guesses).

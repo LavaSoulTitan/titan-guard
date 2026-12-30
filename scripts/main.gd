@@ -35,8 +35,11 @@ var views: Array = []
 var pads: Array = []           # connected controllers, first switched on first
 var _order: Array = []         # every controller seen, so one that sleeps and wakes keeps its place
 var _world: Node
+var _back: ColorRect            # behind everything; hidden while the 3D is drawn straight to the screen
 var _split: Control
 var _overlay: Control
+var _touch: TouchControls      # the tablet's on-screen controls, or null
+var _watch: ScreenWatch        # keeps the tablet from slowing down, or null
 var _menu: Control
 var _menu_box: Control
 var _buttons: VBoxContainer
@@ -47,6 +50,7 @@ var _note: Label
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	Settings.read()
+	Tablet.start(get_tree().root)
 	Brain.rng.randomize()
 	pads = Input.get_connected_joypads()
 	pads.sort()
@@ -95,13 +99,17 @@ func start(what: Mode) -> void:
 		var v := PlayerView.new()
 		v.mech = mechs[i]
 		v.arena = arena
+		v.whole = Tablet.on and solo
 		v.process_mode = Node.PROCESS_MODE_PAUSABLE
 		_split.add_child(v)
 		views.append(v)
+	_back.visible = not views[0].whole
 	_layout()
 	_menu.visible = false
 	_set_paused(false)
 	_start_round()
+	if _watch:
+		_watch.new_match()
 
 
 func _add_mech(title: String, pid: int, colour: Color, paint: Color) -> Mech:
@@ -160,6 +168,7 @@ func _start_round() -> void:
 	time_left = Tuning.ROUND_TIME
 	wait = Tuning.COUNTDOWN
 	state = State.COUNTDOWN
+	_show_touch()
 	_let_act(false)
 
 
@@ -251,6 +260,7 @@ func _on_knocked_out(m: Mech, _by: Mech) -> void:
 func _end_match() -> void:
 	state = State.MATCH_END
 	message = ""
+	_show_touch()
 	_show_buttons("%s THE MATCH!" % _winner_text(0 if wins[0] > wins[1] else 1), [
 		["PLAY AGAIN", start.bind(mode)], ["MAIN MENU", show_menu]])
 
@@ -276,9 +286,10 @@ func _run_targets(delta: float) -> void:
 func assign_pads() -> void:
 	if mechs.is_empty():
 		return
-	mechs[0].input.keyboard = true
+	mechs[0].input.keyboard = not Tablet.on
 	if solo:
 		mechs[0].input.pad = pads[0] if pads.size() > 0 else PlayerInput.NO_PAD
+		_show_touch()
 		return
 	var want := [PlayerInput.NO_PAD, PlayerInput.NO_PAD]
 	if pads.size() == 1:
@@ -287,6 +298,16 @@ func assign_pads() -> void:
 		want = [pads[0], pads[1]]
 	for i in 2:
 		mechs[i].input.pad = want[i]
+
+
+## The tablet's on-screen controls: for one player without a controller, and only while playing.
+func _show_touch() -> void:
+	if not _touch:
+		return
+	var use: bool = solo and not mechs.is_empty() and mechs[0].input.pad == PlayerInput.NO_PAD
+	if not mechs.is_empty():
+		mechs[0].input.touch = _touch if use else null
+	_touch.visible = use and not paused and state in [State.COUNTDOWN, State.FIGHT, State.ROUND_END]
 
 
 func _on_pad(device: int, connected: bool) -> void:
@@ -310,7 +331,10 @@ func _on_pad(device: int, connected: bool) -> void:
 				m.input.pad = PlayerInput.NO_PAD
 				if playing:
 					pause("%s: CONTROLLER SWITCHED OFF" % m.name)
+	_show_touch()
 	_note.text = _pad_note()
+	if Tablet.on and state == State.MENU:
+		show_menu()               # 2 PLAYERS is only there with two controllers
 
 
 func _pad_in_use(device: int) -> bool:
@@ -318,6 +342,8 @@ func _pad_in_use(device: int) -> bool:
 
 
 func _pad_note() -> String:
+	if Tablet.on:
+		return ["Two Xbox controllers switched on add a 2 PLAYERS button.", "1 controller found: it plays instead of the touch controls."][pads.size()] if pads.size() < 2 else "2 controllers found."
 	match pads.size():
 		0: return "No controllers found. Switch on two Xbox controllers to play with 2 players."
 		1: return "1 controller found. 2 players: player 1 uses the keyboard and mouse, player 2 the controller."
@@ -343,7 +369,8 @@ func _input(event: InputEvent) -> void:
 
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and state in [State.COUNTDOWN, State.FIGHT] and not paused:
+	# leaving the app, or the tablet's Back button
+	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_WM_GO_BACK_REQUEST] and state in [State.COUNTDOWN, State.FIGHT] and not paused:
 		pause()
 
 
@@ -360,17 +387,19 @@ func resume() -> void:
 func _set_paused(yes: bool) -> void:
 	paused = yes
 	get_tree().paused = yes
-	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if yes else Input.MOUSE_MODE_CAPTURED
+	_show_touch()
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if yes or Tablet.on else Input.MOUSE_MODE_CAPTURED
 
 
 func show_menu() -> void:
 	_clear()
 	state = State.MENU
 	message = ""
-	_show_buttons("TITAN GUARD", [["2 PLAYERS", start.bind(Mode.VERSUS)],
-		["1 PLAYER", start.bind(Mode.COMPUTER)],
+	_show_touch()
+	var two := [] if Tablet.on and pads.size() < 2 else [["2 PLAYERS", start.bind(Mode.VERSUS)]]
+	_show_buttons("TITAN GUARD", two + [["1 PLAYER", start.bind(Mode.COMPUTER)],
 		[_opponents_text, _next_opponents], [_skill_text, _next_skill],
-		["PRACTICE", start.bind(Mode.PRACTICE)], ["QUIT", get_tree().quit]], true)
+		["PRACTICE", start.bind(Mode.PRACTICE)]] + ([[func(): return "SPEED TEST", _speed_test]] if Tablet.on and pads.size() < 2 else []) + [["QUIT", get_tree().quit]], true)
 
 
 func _clear() -> void:
@@ -380,6 +409,7 @@ func _clear() -> void:
 	for v in views:
 		v.free()
 	views.clear()
+	_back.visible = true
 	mechs.clear()
 	brains.clear()
 	if _world:
@@ -408,18 +438,25 @@ func _show_buttons(title: String, rows: Array, options := false) -> void:
 		b.pressed.connect(r[1], CONNECT_DEFERRED)
 		_buttons.add_child(b)
 	if options:
-		for i in (1 if solo and state != State.MENU else 2):
+		for i in (1 if (solo and state != State.MENU) or (Tablet.on and pads.size() < 2) else 2):
 			_choice(_invert_text.bind(i), _flip_invert.bind(i))
 			_look_slider(i)
 		_choice(func(): return "SOUND: " + Settings.VOLUMES[Settings.volume][0], _next_volume)
+		if Tablet.on:
+			_choice(func(): return "PICTURE: " + Tablet.PICTURES[Settings.picture].name, _next_picture)
 	_menu.visible = true
 	_buttons.get_child(0).grab_focus()
+
+
+## How high a small button is: on the tablet big enough for a finger, unless two controllers add more rows.
+func _row() -> int:
+	return 66 if Tablet.on and pads.size() < 2 else 50
 
 
 func _choice(says: Callable, change: Callable) -> void:
 	var b := Button.new()
 	b.text = says.call()
-	b.custom_minimum_size = Vector2(460, 50)
+	b.custom_minimum_size = Vector2(460, _row())
 	b.add_theme_font_size_override("font_size", 22)
 	b.pressed.connect(func():
 		change.call()
@@ -435,19 +472,19 @@ func _look_slider(i: int) -> void:
 	s.max_value = Tuning.LOOK_MAX
 	s.step = Tuning.LOOK_STEP
 	s.value = Settings.look_speed[i]
-	s.custom_minimum_size = Vector2(460, 50)
+	s.custom_minimum_size = Vector2(460, _row())
 	for part in [["slider", Color("1a1d26")], ["grabber_area", Color("3a4a68")], ["grabber_area_highlight", Color("4a6494")]]:
 		var box := StyleBoxFlat.new()
 		box.bg_color = part[1]
 		box.set_corner_radius_all(3)
-		box.content_margin_top = 25
-		box.content_margin_bottom = 25
+		box.content_margin_top = _row() / 2.0
+		box.content_margin_bottom = _row() / 2.0
 		s.add_theme_stylebox_override(part[0], box)
 	var handle := GradientTexture2D.new()
 	handle.gradient = Gradient.new()
 	handle.gradient.colors = [Color("dfe6f2"), Color("dfe6f2")]
 	handle.width = 8
-	handle.height = 50
+	handle.height = _row()
 	for icon in ["grabber", "grabber_highlight", "grabber_disabled"]:
 		s.add_theme_icon_override(icon, handle)
 	var l := _label(s, 22)
@@ -504,6 +541,21 @@ func _next_volume() -> void:
 	sound.set_volume()
 
 
+## Half a minute of a fight that plays itself, drawn in different ways, to find out what slows the tablet down.
+func _speed_test() -> void:
+	start.call_deferred(Mode.COMPUTER)
+	var t := SpeedTest.new()
+	t.main = self
+	_overlay.add_child.call_deferred(t)
+
+
+func _next_picture() -> void:
+	Settings.picture = (Settings.picture + 1) % Tablet.PICTURES.size()
+	Settings.write()
+	for v in views:
+		v.set_picture()
+
+
 func _invert_text(i: int) -> String:
 	return "PLAYER %d UP/DOWN AIM: %s" % [i + 1, "INVERTED" if Settings.invert_y[i] else "NORMAL"]
 
@@ -522,10 +574,10 @@ func _build_ui() -> void:
 	a.button_index = JOY_BUTTON_A
 	if not InputMap.action_has_event("ui_accept", a):
 		InputMap.action_add_event("ui_accept", a)
-	var back := ColorRect.new()
-	back.color = Color("0b0e16")
-	back.set_anchors_preset(Control.PRESET_FULL_RECT)
-	add_child(back)
+	_back = ColorRect.new()
+	_back.color = Color("0b0e16")
+	_back.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(_back)
 	_split = Control.new()
 	_split.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_split.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -535,6 +587,13 @@ func _build_ui() -> void:
 	_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_overlay.draw.connect(_draw_overlay)
 	add_child(_overlay)
+	if Tablet.on:
+		_touch = TouchControls.new()
+		_touch.visible = false
+		_touch.pause_pressed.connect(pause.bind("PAUSED"))
+		add_child(_touch)
+		_watch = ScreenWatch.new()
+		add_child(_watch)
 	_menu = ColorRect.new()
 	_menu.color = Color(0.04, 0.05, 0.09, 0.82)
 	_menu.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -551,7 +610,7 @@ func _build_ui() -> void:
 	_buttons.add_theme_constant_override("separation", 14)
 	col.add_child(_buttons)
 	_note = _label(col, 22)
-	_label(col, 22).text = "Left stick: move     Right stick: aim     RT: fire     A: jump     LT: sprint     LB / RB: dodge left / right     START: pause\n" \
+	_label(col, 22).text = "Left thumb: move, push further to sprint     Right thumb: drag to aim, also while holding FIRE" if Tablet.on else "Left stick: move     Right stick: aim     RT: fire     A: jump     LT: sprint     LB / RB: dodge left / right     START: pause\n" \
 		+ "WASD: move     Mouse: aim     Left button: fire     Space: jump     Shift: sprint     Q / E: dodge left / right     Esc: pause     F11: full screen"
 	_split.resized.connect(_layout)
 	_layout()
@@ -598,6 +657,8 @@ func _draw_overlay() -> void:
 				_overlay.draw_arc(at, 11, 0, TAU, 24, colours[p], 3.0, true)
 				if wins[p] > i:
 					_overlay.draw_circle(at, 11, colours[p])
+	if Tablet.on:      # so we can tell how well the tablet copes
+		_overlay.draw_string(font, Vector2(mid - 260, 62), "%d FPS" % Engine.get_frames_per_second(), HORIZONTAL_ALIGNMENT_RIGHT, 100, 22, Color(1, 1, 1, 0.7))
 	if message != "":
 		var c := Color.WHITE
 		_overlay.draw_string_outline(font, Vector2(0, 400), message, HORIZONTAL_ALIGNMENT_CENTER, mid * 2, 84, 18, Color(0, 0, 0, 0.8))
