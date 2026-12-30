@@ -17,10 +17,13 @@ const LOOP := [Vector3(-1.5, 0.45, 0.402), Vector3(1.5, 0.45, 0.402), Vector3(0.
 const LINKS := 46                       # tread plates on one track
 const PLATE := 0.066                    # how thick a plate is
 const WHEELS := {"Front": 0.336, "Rear": 0.336, "Top": 0.396, "A": 0.23, "B": 0.23, "C": 0.23}   # radius, metres
-const CLATTER := 2.0                    # metres driven between two clatters of the treads
+const CLATTER := 0.8                    # metres driven between two clanks of the treads (five links)
 # Crouching: the tracks slide apart and the hull sits down between them.
 const SPREAD := 0.9                     # how far out each track slides
 const SIT := 0.97                       # how far down the hull comes
+# Jumping: the tracks tip nose-down about their top wheels, so their fronts stay on the floor and push it away.
+const KICK := 0.5                       # radians, the furthest they tip
+const LEVEL := 3.0                      # radians a second they come level again on the way down
 const BEND := 0.2                       # standing, the hull can only sink this far before it meets the tracks
 
 var _track: Array = []                 # left, right
@@ -34,6 +37,8 @@ var _path := PackedVector3Array()      # round the loop: x = back, y = up, z = t
 var _run_to := PackedFloat32Array()    # how far round the loop each of those points is
 var _was_at := Vector3.ZERO
 var _was_legs := 0.0
+var _beams: Array = []                 # what holds the two beams of each track: it slides with the track but never tips
+var _kick := 0.0                       # how far the tracks are tipped nose-down, radians
 var _out := 0.0                        # how far the tracks have slid apart, metres
 var _placed := false                   # false until it has been drawn once where it now stands
 
@@ -41,6 +46,7 @@ var _placed := false                   # false until it has been drawn once wher
 func reset() -> void:
 	gun_at = GUN
 	_out = 0.0
+	_kick = 0.0
 	_lean = 0.0
 	_air = 0.0
 	_placed = false
@@ -106,9 +112,14 @@ func setup(colour: Color) -> void:
 		t.add_child(treads)
 		_tread.append(treads)
 		# two beams that hold the track when it slides out; inside the chassis until then
+		var hold := Node3D.new()
+		hold.name = "Beams" + side
+		hold.position = t.position
+		t.get_parent().add_child(hold)
+		_beams.append(hold)
 		var inward := 1.0 if side == "Right" else -1.0
 		for z in [-0.6, 0.6]:
-			_box(t, Vector3(1.1, 0.34, 0.34), Vector3(inward * 1.145, 1.15, z), dark)
+			_box(hold, Vector3(1.1, 0.34, 0.34), Vector3(inward * 1.145, 1.15, z), dark)
 	_place_links()
 	if Tablet.on:
 		_light = Tablet.lighten(self, _paint)
@@ -129,8 +140,19 @@ func pose(delta: float, m: Dictionary) -> void:
 	var sit: float = SIT * smoothstep(0.3, 1.0, m.duck)
 	# a jump or a landing: the hull sinks a little on its waist (less when it is already sitting)
 	var bend := clampf(m.crouch * 0.6 + 0.15 * fall, -0.04, BEND) * (1.0 - smoothstep(0.0, 0.5, m.duck))
+	# a jump: on the way up the fronts of the tracks stay on the floor for as long as they can reach it, then
+	# stay down; on the way down the tracks come level, and they never dip under the floor it took off from
+	var reach := _tip_for(m.above)
+	if not m.on_floor and m.up > 0.0 and not m.get("dodge", false):
+		_kick = maxf(_kick, reach)
+	else:
+		_kick = minf(move_toward(_kick, 0.0, delta * LEVEL), reach) if not m.on_floor else move_toward(_kick, 0.0, delta * LEVEL * 4.0)
+	var tip := Basis(Vector3.RIGHT, _kick)
+	var axle := Vector3(0, LOOP[2].y, -LOOP[2].x) / SIZE      # the model looks along +Z
 	for i in 2:
-		_track[i].position = _track_at[i] + Vector3((out if i == 0 else -out) / SIZE, 0, 0)
+		var slid: Vector3 = _track_at[i] + Vector3((out if i == 0 else -out) / SIZE, 0, 0)
+		_track[i].transform = Transform3D(tip, slid + axle - tip * axle)
+		_beams[i].position = slid
 
 	# the tracks run as far as the mech drove along them; turning, the outer one runs further
 	if _placed:
@@ -174,7 +196,20 @@ func solids() -> Array:
 
 
 func solid_at(i: int) -> Transform3D:
-	return global_transform * Transform3D(Basis.IDENTITY, Vector3((HALF + _out) * (-1.0 if i == 0 else 1.0), 0, 0))
+	var tip := Basis(Vector3.RIGHT, -_kick)
+	var axle := Vector3(0, LOOP[2].y, LOOP[2].x)
+	return global_transform * Transform3D(tip, Vector3((HALF + _out) * (-1.0 if i == 0 else 1.0), 0, 0) + axle - tip * axle)
+
+
+## How far the tracks must tip, about their top wheels, for their front wheels to reach the floor from this high
+## (0 on the floor, KICK at most).
+func _tip_for(above: float) -> float:
+	var ahead: float = LOOP[2].x - LOOP[0].x
+	var down: float = LOOP[2].y - LOOP[0].y
+	var far := Vector2(ahead, down).length()
+	if above <= 0.0:
+		return 0.0
+	return clampf(atan2(ahead, down) - acos(minf((down + above) / far, 1.0)), 0.0, KICK)
 
 
 ## Where a tread link is in the world: the middle of the outside of its plate. For the tests.

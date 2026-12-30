@@ -22,7 +22,9 @@ and is only a reference for mechs, weapons and rules.
   hard on every level; opponents must not all walk at the player (snipe, flank, hide when badly hurt); the hit sound's clear
   ring is wanted, as it tells you that you hit. All built 2026-12-29, not playtested yet.
 - Tanker (2026-12-30): the designer's second mech, on two triangular tank tracks in place of legs, picked from three
-  concepts (A) and named by the designer. Built and not playtested. Its rules are the Rustback's for now.
+  concepts (A) and named by the designer. Its rules are the Rustback's for now. Playtested the same day: the driving and the
+  crouch feel good, leave them. Asked for then: the tracks tip down at the front and push off the floor for a jump, and a
+  clearer track sound, which was "a little indistinct". Both built and played that evening: "All looks good".
 - How mechs are made (the parent, 2026-12-30): modelled as solid parts with real joints in the 3D modelling tool, for the game
   first. Set a triangle limit before modelling. Printing work (pins, sockets, fit checks) waits until a mech is really
   going to be printed; there is no printer yet.
@@ -74,7 +76,10 @@ and is only a reference for mechs, weapons and rules.
   treads are made in code, 46 links a track drawn as one MultiMesh. Each link is moved round its track by exactly how far the
   mech drove (`_belt`), so a link on the floor never slides, and the outer track runs further in a turn. mech.gd's leg
   direction is the way the tracks point. Crouching, the tracks slide apart (SPREAD) and the hull sits down between them (SIT).
-  `gait()` and `step_sound` give it a clatter ("track") every CLATTER metres in place of footsteps.
+  `gait()` and `step_sound` give it one clank ("track") every CLATTER metres in place of footsteps, so the clatter keeps time
+  with its speed. Jumping (`_kick`, KICK, `_tip_for`): on the way up the tracks tip nose-down about their top wheels, by just
+  as much as keeps their front wheels on the floor, up to KICK; on the way down they come level again. Not for a dodge.
+  The beams that show in a crouch hang on their own holders (`_beams`), which slide with a track but never tip.
   On the tablet its pieces are joined like the Rustback's (Tablet.lighten, whose store is kept apart for each kind of mech by
   the model's script); wheels and tracks stay their own pieces so they still move. Seen in the cloud, never on the real tablet.
 - A mech's parts outside its column: `MechModel.solids()` gives corner points and `solid_at()` where each is now; mech.gd
@@ -136,9 +141,9 @@ tablet on USB). First put version/code in export_presets.cfg up by one. The pack
 Icons: tools/make_icon.gd. The cloud can export too, but only with a throwaway key, so never hand out that APK.
 
 ## Next
-0. The parent and the designer playtest Tanker (2 PLAYERS and 1 PLAYER) and listen to its tracks. Claude's guesses to judge:
-   the same rules as the Rustback, a hit column 3.4 m wide, the crouch, the paints (orange; teal as player 2's twin), the
-   track sound. Then: should the computer use Tanker, and should mechs differ in speed or health?
+0. Tanker, still Claude's guesses: the same rules as the Rustback, a hit column 3.4 m wide, the paints. Then: should the
+   computer use Tanker, and should mechs differ in speed or health? If a sound ever needs a real recording to be modelled
+   on, the parent can pick free ones (only CC0 may go in this public repository).
    Also playtest the ammo and reload: the 2 seconds, the X button, and whether an empty gun should reload by itself.
 1. The parent and the designer playtest 1 PLAYER; tune Tuning.SKILLS, AI_HEALTH, AI_POWER, the Boost numbers and the rest (all guesses).
 2. For the parent to check when playing: leading a moving mech. A shot aimed beside a mech now crosses the crosshair at

@@ -37,7 +37,7 @@ A to change it. The choice is remembered. On the tablet's touch screen there is 
 
 - **RUSTBACK** walks on two legs.
 - **TANKER** drives on two tank tracks. The tracks turn to the way it drives while its body keeps aiming, and when it
-  crouches they slide apart and the body sits down between them. It is wider, so it is easier to hit and fits
+  crouches they slide apart and the body sits down between them. To jump, its tracks tip down at the front and push off the floor. It is wider, so it is easier to hit and fits
   through fewer gaps. Its tracks stop shots, wherever they are.
 
 Both have the same speed, jump, dodge, health and blaster, so a match between them is fair. If both players pick the

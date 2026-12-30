@@ -214,7 +214,7 @@ func _run() -> void:
 	var tank: Mech = main.mechs[0]
 	var model := tank.model as TankerModel
 	var parts: Array = model.find_children("*", "MeshInstance3D", true, false).filter(func(m): return m.mesh != null and m.material_override == model._light)
-	check(model != null and parts.size() == 21, "Tanker is one thing to draw for each piece that moves (%d)" % parts.size())
+	check(model != null and parts.size() == 23, "Tanker is one thing to draw for each piece that moves (%d)" % parts.size())
 	var other: Array = main.mechs[1].model.find_children("*", "MeshInstance3D", true, false).filter(func(m): return m.mesh != null)
 	check(not parts.any(func(p): return other.any(func(o): return o.mesh == p.mesh)), "and none of them is a piece of the Rustback")
 	var wheel: Node3D = model._wheels[0][0][0]
