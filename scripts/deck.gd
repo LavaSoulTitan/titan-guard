@@ -206,8 +206,10 @@ static func surroundings(to: Node3D) -> void:
 		_ship(far, s[0], s[1])
 	var n := MeshInstance3D.new()
 	n.mesh = far.done(paint())
+	n.name = "Far"
 	to.add_child(n)
 	var sea := MeshInstance3D.new()
+	sea.name = "Sea"
 	sea.mesh = PlaneMesh.new()
 	sea.mesh.size = Vector2(3000, 3000)
 	sea.position.y = SEA
@@ -282,7 +284,7 @@ static func _ship(m: MeshMaker, pos: Vector3, turn: float) -> void:
 
 
 static func light(to: Node3D) -> void:
-	var sky := _shader("""shader_type sky;
+	var sky := _shader(Tablet.SKY if Tablet.on else """shader_type sky;
 uniform sampler2D noise : repeat_enable, filter_linear;
 float cloud(vec2 q) { return texture(noise, q * 0.045).r * 0.65 + texture(noise, q * 0.13).r * 0.35; }
 void sky() {
@@ -313,6 +315,7 @@ void sky() {
 	env.fog_sky_affect = 0.0
 	Tablet.set_sky(env)
 	var we := WorldEnvironment.new()
+	we.name = "Sky"
 	we.environment = env
 	to.add_child(we)
 	var sun := DirectionalLight3D.new()

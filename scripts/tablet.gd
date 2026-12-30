@@ -120,6 +120,8 @@ uniform vec3 body : source_color = vec3(1.0);
 uniform float glow = 0.0;
 uniform float grain = 0.16;
 uniform bool mech = false;
+uniform int hidden_low = 0;       // the arena: which pieces are see-through now, one bit each
+uniform int hidden_high = 0;
 varying vec2 at;
 varying vec3 c;
 void vertex() {
@@ -127,6 +129,8 @@ void vertex() {
 	vec3 b = abs(NORMAL);
 	at = (b.y > b.x && b.y > b.z ? w.xz : (b.x > b.z ? w.zy : w.xy)) * grain;
 	c = pow(COLOR.rgb, vec3(1.8)) + 0.015;
+	int id = int(UV.x + 0.5);
+	if (id > 0 && ((id <= 30 ? hidden_low >> (id - 1) : hidden_high >> (id - 31)) & 1) == 1) { VERTEX = vec3(0.0); }
 	if (mech) { c = mix(c, mix(body, vec3(1.0), glow), 1.0 - COLOR.a); }
 }
 void fragment() {
@@ -170,6 +174,75 @@ void fragment() {
 		+ texture(noise, w * vec2(0.021, 0.029) - TIME * vec2(0.0022, 0.0060)).r * 0.3;
 	ALBEDO = mix(vec3(0.02, 0.10, 0.17), vec3(0.16, 0.30, 0.40), smoothstep(0.3, 0.75, h));
 }"""
+
+
+const SKY := """shader_type sky;
+uniform sampler2D noise : repeat_enable, filter_linear;
+void sky() {
+	float y = EYEDIR.y;
+	vec3 c = mix(vec3(0.49, 0.65, 0.77), vec3(0.02, 0.13, 0.40), pow(max(y, 0.0), 0.55));
+	vec2 q = EYEDIR.xz / (max(y, 0.0) + 0.12);
+	float n = texture(noise, q * 0.045).r * 0.65 + texture(noise, q * 0.13).r * 0.35;
+	c = mix(c, mix(vec3(0.95, 0.92, 0.86), vec3(0.62, 0.68, 0.76), smoothstep(0.62, 0.85, n)), smoothstep(0.50, 0.68, n) * smoothstep(0.01, 0.10, y) * 0.92);
+	COLOR = mix(c, vec3(0.44, 0.60, 0.71), smoothstep(0.02, -0.03, y));
+}"""
+
+
+# ---------- the arena as one thing to draw ----------
+
+## Every piece of cover and wall in one mesh, once for each player. Each corner knows the number of its piece
+## (UV.x, from 1), so the shader can leave out the pieces that are see-through for that player.
+static func join_arena(arena: Arena, solid: Dictionary) -> Array:
+	var v := PackedVector3Array()
+	var n := PackedVector3Array()
+	var c := PackedColorArray()
+	var uv := PackedVector2Array()
+	var index := PackedInt32Array()
+	var id := 0
+	for body: Node3D in solid:
+		id += 1
+		var a: Array = solid[body].mesh.surface_get_arrays(0)
+		var first := v.size()
+		for p in a[Mesh.ARRAY_VERTEX]:
+			v.append(p + body.position)      # no piece is turned
+			uv.append(Vector2(id, 0))
+		n.append_array(a[Mesh.ARRAY_NORMAL])
+		c.append_array(a[Mesh.ARRAY_COLOR])
+		for i in a[Mesh.ARRAY_INDEX]:
+			index.append(first + i)
+		solid[body].mesh = null
+	var all := []
+	all.resize(Mesh.ARRAY_MAX)
+	all[Mesh.ARRAY_VERTEX] = v
+	all[Mesh.ARRAY_NORMAL] = n
+	all[Mesh.ARRAY_COLOR] = c
+	all[Mesh.ARRAY_TEX_UV] = uv
+	all[Mesh.ARRAY_INDEX] = index
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, all)
+	var out := []
+	for pid in 2:
+		var m := MeshInstance3D.new()
+		m.name = "Cover%d" % pid
+		m.mesh = mesh
+		m.material_override = paint()
+		m.layers = Arena.solid_bit(pid)
+		arena.add_child(m)
+		out.append(m)
+	return out
+
+
+static func hide_pieces(all: MeshInstance3D, pieces: Array, hidden: Array) -> void:
+	var low := 0
+	var high := 0
+	for b in hidden:
+		var i := pieces.find(b)
+		if i >= 30:
+			high |= 1 << (i - 30)
+		elif i >= 0:
+			low |= 1 << i
+	all.material_override.set_shader_parameter("hidden_low", low)
+	all.material_override.set_shader_parameter("hidden_high", high)
 
 
 static func paint() -> ShaderMaterial:
