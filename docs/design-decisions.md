@@ -11,8 +11,19 @@ Things nobody has judged yet are in [todo.md](todo.md). Numbers are in scripts/t
 | Online play "perhaps in the future" only | It is a child's game. Don't design for it; ask the parent first. |
 | Fire tablet as well (2026-12-30) | The parent asked. Touch controls are required. |
 | Best of 3, 90-second rounds, 200 health each; more health wins on time-out | Carried over from Mech Brawler, where equal health makes any match-up fair. |
-| Every mech has the same speed, jump, health and blaster for now | Claude's choice, so that a match is fair. Whether they should differ is open. |
+| The name is Titan Guard (2026-12-30) | The parent and the designer are happy with it. |
+| Every mech has the same speed, jump, health and blaster for now | Claude's choice, so that a match is fair. To be replaced: see "Direction". |
 | Weapon damage is not copied from Mech Brawler | It was tuned against robots: a knock-out took from one shot to 29 seconds. |
+
+## Direction (the parent, 2026-12-30; nothing designed or built yet)
+- **Next:** another weapon, and working out the mechanics below. How they work is open and may change.
+- **Melee weapons and special abilities are wanted.** They need not work as they did in Mech Brawler.
+- **Arms are modular parts, not fixed limbs.** An arm may hold a melee weapon or punch, or a weapon mount on the shoulder may
+  replace it. A mech may carry several weapons, chosen on a character screen with slots for attachments.
+- **Mechs will differ** in speed, strength (how much weapon they can carry), health, armour and so on, with ways to upgrade these.
+- **It has to pack a punch.** The designer loves big impacts, explosions, weapon effects and excitement, and things in the arena
+  that break. They love some of Mech Brawler's effects, above all those of its rarest weapons
+  ([list and pictures](mech-brawler-pvp-reference.md#guns)). The rule against rapid flashing still holds.
 
 ## Movement (settled)
 - Turning, aiming speed and camera distance. Up/down aim is inverted by default, with a switch for each player.
@@ -55,7 +66,7 @@ Things nobody has judged yet are in [todo.md](todo.md). Numbers are in scripts/t
 - Any borrowed recording must be CC0, because the repository is public.
 
 ## Mechs
-- **Rustback**: the first mech. Whether it keeps its arms is undecided; they stay until punching or melee is decided.
+- **Rustback**: the first mech. It keeps its arms until modular arms are designed.
 - **Tanker** (the designer's idea and name): two big triangular tank tracks in place of legs, picked over four small tracks
   and legs ending in tracks. Settled: driving and crouch. To jump, the tracks tip down at the front and push off (the parent
   asked), and the track sound was made clearer; both played, "all looks good".
