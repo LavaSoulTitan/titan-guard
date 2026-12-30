@@ -269,6 +269,11 @@ func sensitivity() -> void:
 	check(hand.look(0.01, 1.0).is_equal_approx(plain * 2.0), "at 200% the mouse turns twice as fast")
 	Settings.read()
 	check(is_equal_approx(Settings.look_speed[1], 0.5), "the look sensitivity is remembered")
+	main._set_look(1, Tuning.LOOK_MIN)
+	Settings.read()
+	check(is_equal_approx(Settings.look_speed[1], Tuning.LOOK_MIN), "so is the slowest")
+	var slowest: float = await turned()
+	check(absf(slowest / normal - Tuning.LOOK_MIN) < 0.03, "the slowest still turns, at %d%% of the speed (%.1f degrees)" % [roundi(Tuning.LOOK_MIN * 100.0), slowest])
 	main._set_look(1, 1.0)
 
 
