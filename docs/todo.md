@@ -3,13 +3,15 @@
 Delete a line when it is done, and record any decision in [design-decisions.md](design-decisions.md).
 
 ## To decide (the parent and the designer)
-- What comes next: another mech, a second weapon or another arena? One at a time.
-- Will mechs punch, carry melee weapons or have special abilities? This settles the Rustback's arms, and the buttons: B, X, LB and RB
+- Modular mechs ([what is wanted](design-decisions.md#direction-the-parent-2026-12-30-nothing-designed-or-built-yet)): the slots,
+  what an arm or shoulder mount can carry, the character screen, how mechs differ and how upgrades work.
+- Which weapon comes next.
+- Buttons for melee, special abilities and changing weapon: B, X, LB and RB
   did those jobs in Mech Brawler and are now crouch, reload and dodge. Still free: Y, both stick clicks, the D-pad.
-- Should mechs differ in speed or health, or stay equal? Should the computer use Tanker?
+- Should the computer use Tanker?
 - Should an empty gun reload by itself?
 - Arena hazards (geysers, lightning, ice) were only ideas in the concept pictures. Wanted in 3D?
-- The final name, and the licence: the repository is public without one.
+- The licence: the repository is public without one.
 
 ## To judge at the next playtest
 - MAX aim assist with two players: can a dodge still beat it, and is it fair? Also on the tablet, with a thumb.
