@@ -25,6 +25,8 @@ var posts: Array = []                  # open places all over the deck that an o
 
 var _solid := {}      # body -> its solid picture
 var _ghost := {}      # body -> its see-through picture
+var _joined: Array = []     # the tablet's one picture of every piece, for each player
+var _was := {}        # player -> the bodies that were see-through last time
 
 
 ## Picture layers: 1 = everyone; 2 and 3 = player 1 solid / ghost; 4 and 5 = player 2.
@@ -67,6 +69,9 @@ func _ready() -> void:
 			var colours: Array = c[3 + twin].map(func(x): return Color(x))
 			_block(at, c[2], Deck.cover(c[0], c[2], colours))
 			cover.append([at, c[2]])
+	if Tablet.on:
+		Tablet.flat_shadows(self)
+		_joined = Tablet.join_arena(self, _solid)
 	_make_grid()
 
 
@@ -161,6 +166,11 @@ func path(from: Vector3, to: Vector3, lane := 0) -> PackedVector3Array:
 
 ## Show the pieces in `bodies` see-through to player `pid`, and everything else solid.
 func set_ghosts(pid: int, bodies: Array) -> void:
+	if _was.get(pid) == bodies:
+		return
+	_was[pid] = bodies
+	if _joined:
+		Tablet.hide_pieces(_joined[pid], _solid.keys(), bodies)
 	for b in _solid:
 		var hidden: bool = b in bodies
 		_solid[b].set_layer_mask_value(2 + pid * 2, not hidden)
@@ -217,4 +227,5 @@ func _floor() -> void:
 	picture.mesh = BoxMesh.new()
 	picture.mesh.size = size
 	picture.material_override = Deck.floor_paint()
+	picture.name = "Floor"
 	_body(Vector3(0, -1.5, 0), size, WORLD_LAYER).add_child(picture)

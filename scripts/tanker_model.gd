@@ -110,6 +110,10 @@ func setup(colour: Color) -> void:
 		for z in [-0.6, 0.6]:
 			_box(t, Vector3(1.1, 0.34, 0.34), Vector3(inward * 1.145, 1.15, z), dark)
 	_place_links()
+	if Tablet.on:
+		_light = Tablet.lighten(self, _paint)
+		_blob = Tablet.blob()
+		add_child(_blob)
 
 
 ## Put every piece in its place. See MechModel.pose for what `m` holds; `legs` is the way the tracks point.
@@ -155,6 +159,9 @@ func pose(delta: float, m: Dictionary) -> void:
 	else:
 		gun.rotation.x = lerpf(gun.rotation.x, 0.45, fall)      # the blaster droops
 	_paint.albedo_color = _colour.lerp(Color.WHITE, m.glow)
+	if _light:
+		_light.set_shader_parameter("glow", m.glow)
+		_blob.position.y = 0.05 - m.above      # stays on the floor while it jumps
 
 
 ## The two tracks stop shots, wherever they point and however far apart they are: a block the shape of each.

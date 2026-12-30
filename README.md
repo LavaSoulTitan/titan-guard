@@ -32,7 +32,7 @@ Jumping, sprinting or dodging stands it up again.
 
 ## Pick a mech
 The two small buttons at the top of the main menu, **P1** and **P2**, show each player's mech. Highlight one and press
-A to change it. The choice is remembered.
+A to change it. The choice is remembered. On the tablet's touch screen there is one button, **MECH**.
 
 - **RUSTBACK** walks on two legs.
 - **TANKER** drives on two tank tracks. The tracks turn to the way it drives while its body keeps aiming, and when it
@@ -50,6 +50,14 @@ Highlight it and push left for slower or right for faster (10% to 200%, 100% is 
 **SOUND** on the same screens switches between loud, medium, quiet and off.
 
 With one controller, player 2 has it and player 1 uses the keyboard and mouse.
+
+## Fire tablet
+`tools\build_android.ps1` makes the tablet app. It is played with touch:
+- **Left thumb:** move. The stick appears where the thumb lands; push well past its ring to sprint.
+- **Right thumb:** drag anywhere to aim. FIRE, JUMP, CROUCH and the two DODGE arrows are buttons, and you can drag from them too.
+- The pause button is next to the clock. **PICTURE** on the menu or pause screen chooses FAST, MEDIUM or SHARP.
+
+A connected controller replaces the touch controls, and two controllers add 2 PLAYERS.
 
 ## Rules
 Best of 3 rounds, 90 seconds each, 200 health. Knock the other mech out, or have more
