@@ -81,7 +81,7 @@ and is only a reference for mechs, weapons and rules.
   as much as keeps their front wheels on the floor, up to KICK; on the way down they come level again. Not for a dodge.
   The beams that show in a crouch hang on their own holders (`_beams`), which slide with a track but never tip.
   On the tablet its pieces are joined like the Rustback's (Tablet.lighten, whose store is kept apart for each kind of mech by
-  the model's script); wheels and tracks stay their own pieces so they still move. Seen in the cloud, never on the real tablet.
+  the model's script); wheels and tracks stay their own pieces so they still move. Played on the real tablet in 0.9: "stayed smooth" (not measured).
 - A mech's parts outside its column: `MechModel.solids()` gives corner points and `solid_at()` where each is now; mech.gd
   makes them bodies on Arena.HIT_LAYER that only shots see (`Mech.ray` says the mech was hit), so a shot never flies
   through a track you can see. They don't stop walking: a crouched Tanker's tracks can poke into cover beside it.
