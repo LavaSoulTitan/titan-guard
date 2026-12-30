@@ -1,6 +1,7 @@
 class_name MechModel
 extends Node3D
-## How a mech looks and moves its legs, arms and gun. Looks only: walking speed, jumps and
+## How a mech looks and moves its legs, arms and gun. This one is the Rustback; a mech that moves another way
+## (TankerModel) extends it and has its own setup(), pose() and reset(). Looks only: walking speed, jumps and
 ## shots are decided in mech.gd, and nothing here changes them.
 ##
 ## The model is 12 rigid pieces that turn on their joints. The walk is worked out while
@@ -38,6 +39,8 @@ var hull: Node3D
 var gun: Node3D
 var foot: Array = []               # left, right
 var gun_at := Mech.GUN_PIVOT       # where the gun turns, from the mech's feet; shots start from here
+var barrel := Mech.BARREL          # from there to the end of the barrel
+var step_sound := "step"          # what is heard each time gait() has gone half way round
 var _pelvis: Node3D
 var _thigh: Array = []
 var _shin: Array = []
@@ -59,6 +62,21 @@ static var _wear: NoiseTexture2D
 ## Radians of the walk for each metre covered. A sprint has longer strides, with both feet off the floor between them.
 static func stride(run: float) -> float:
 	return STRIDE * 2.0 * lerpf(0.5, RUN_DOWN, run)
+
+
+## How far round its movement a metre takes it (radians). A mech with no legs has its own.
+func gait(run: float) -> float:
+	return stride(run)
+
+
+## Parts that stick out of the column mech.gd lets shots hit, so a shot at them would fly through what you
+## see: the corner points of a solid shape for each. solid_at() says where each is now. The Rustback has none.
+func solids() -> Array:
+	return []
+
+
+func solid_at(_i: int) -> Transform3D:
+	return global_transform
 
 
 func reset() -> void:

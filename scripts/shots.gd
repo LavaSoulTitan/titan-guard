@@ -88,8 +88,7 @@ func _land(hit: Dictionary, by: Mech) -> void:
 
 
 func _ray(from: Vector3, to: Vector3, by: Mech) -> Dictionary:
-	var q := PhysicsRayQueryParameters3D.create(from, to, Arena.WORLD_LAYER | Arena.MECH_LAYER, [by.get_rid()])
-	return get_world_3d().direct_space_state.intersect_ray(q)
+	return by.ray(from, to)
 
 
 func _glow(size: Vector3) -> MeshInstance3D:

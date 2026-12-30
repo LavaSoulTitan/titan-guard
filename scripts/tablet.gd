@@ -274,7 +274,8 @@ static func lighten(model: Node3D, own: Material) -> ShaderMaterial:
 			pieces[joint] = []
 		pieces[joint].append(m)
 	for joint: Node3D in pieces:
-		var key := str(model.get_path_to(joint)) if joint.name.is_valid_identifier() else str(joint.get_index())
+		# each kind of mech has its own pieces, though their names can be the same
+		var key: String = model.get_script().resource_path + ":" + (str(model.get_path_to(joint)) if joint.name.is_valid_identifier() else str(joint.get_index()))
 		if not key in _joined:
 			_joined[key] = _join(joint, pieces[joint], own)
 		for m: MeshInstance3D in pieces[joint]:

@@ -5,8 +5,6 @@ enum State { MENU, COUNTDOWN, FIGHT, ROUND_END, MATCH_END }
 enum Mode { VERSUS, COMPUTER, PRACTICE }      # 2 players; 1 player against the computer; targets
 
 const COLOURS := [Color("ffc83d"), Color("5fb4ff")]
-## Body paint. Every mech is a Rustback for now; player 1 has its own olive green.
-const PAINT := [Color("66753a"), Color("2f62a8")]
 const COMPUTER_COLOUR := Color("e86a5a")
 ## The computer's mechs: name, colour, paint. Repainted Rustbacks until the designer's other mechs are modelled.
 const RIVALS := [
@@ -80,7 +78,7 @@ func start(what: Mode) -> void:
 	dust = Dust.new()
 	_world.add_child(dust)
 	if solo:
-		_add_mech("PLAYER 1", 0, COLOURS[0], PAINT[0])
+		_add_mech("PLAYER 1", 0, COLOURS[0], _paint(0), Settings.mech[0])
 		for i in (3 if mode == Mode.PRACTICE else Settings.opponents):
 			if mode == Mode.PRACTICE:
 				_add_mech("TARGET %d" % (i + 1), 1, Color("e07a6a"), Color("9c3b30")).input.scripted = true
@@ -90,7 +88,7 @@ func start(what: Mode) -> void:
 		mechs[0].foes = mechs.slice(1)
 	else:
 		for i in 2:
-			_add_mech("PLAYER %d" % (i + 1), i, COLOURS[i], PAINT[i])
+			_add_mech("PLAYER %d" % (i + 1), i, COLOURS[i], _paint(i), Settings.mech[i])
 		mechs[0].foes = [mechs[1]]
 		mechs[1].foes = [mechs[0]]
 	assign_pads()
@@ -112,8 +110,15 @@ func start(what: Mode) -> void:
 		_watch.new_match()
 
 
-func _add_mech(title: String, pid: int, colour: Color, paint: Color) -> Mech:
+## A player's mech wears its own paint. If both players pick the same mech, player 2 gets its second paint.
+func _paint(i: int) -> Color:
+	var twin: bool = i == 1 and not solo and Settings.mech[0] == Settings.mech[1]
+	return Mech.KINDS[Settings.mech[i]].paint[1 if twin else 0]
+
+
+func _add_mech(title: String, pid: int, colour: Color, paint: Color, kind := 0) -> Mech:
 	var m := Mech.new()
+	m.kind = kind
 	m.name = title
 	m.pid = pid
 	m.team = pid
@@ -155,16 +160,16 @@ func _start_round() -> void:
 		for i in 3:
 			_reset_target(i + 1)
 	elif mode == Mode.COMPUTER:
-		mechs[0].reset(Arena.SPAWNS[0], Arena.SPAWNS[1] + Mech.CHEST)
+		mechs[0].reset(Arena.SPAWNS[0], Arena.SPAWNS[1] + mechs[1].chest_up())
 		Brain.deal(brains)
 		for i in brains.size():
 			var at: Vector3 = Arena.SPAWNS[1] + Vector3((i - (brains.size() - 1) / 2.0) * 4.0, 0, 0)
-			mechs[i + 1].reset(at, Arena.SPAWNS[0] + Mech.CHEST)
+			mechs[i + 1].reset(at, Arena.SPAWNS[0] + mechs[0].chest_up())
 			brains[i].reset()
 		_turn_left = 0.0
 	else:
 		for i in 2:
-			mechs[i].reset(Arena.SPAWNS[i], Arena.SPAWNS[1 - i] + Mech.CHEST)
+			mechs[i].reset(Arena.SPAWNS[i], Arena.SPAWNS[1 - i] + mechs[1 - i].chest_up())
 	time_left = Tuning.ROUND_TIME
 	wait = Tuning.COUNTDOWN
 	state = State.COUNTDOWN
@@ -396,8 +401,10 @@ func show_menu() -> void:
 	state = State.MENU
 	message = ""
 	_show_touch()
-	var two := [] if Tablet.on and pads.size() < 2 else [["2 PLAYERS", start.bind(Mode.VERSUS)]]
-	_show_buttons("TITAN GUARD", two + [["1 PLAYER", start.bind(Mode.COMPUTER)],
+	var alone := Tablet.on and pads.size() < 2      # on the tablet's own screen there is one player
+	var who := [[_mech_text.bind(0, true), _next_mech.bind(0)]] if alone else [[_mech_text.bind(0), _next_mech.bind(0), _mech_text.bind(1), _next_mech.bind(1)]]
+	var two := [] if alone else [["2 PLAYERS", start.bind(Mode.VERSUS)]]
+	_show_buttons("TITAN GUARD", who + two + [["1 PLAYER", start.bind(Mode.COMPUTER)],
 		[_opponents_text, _next_opponents], [_skill_text, _next_skill],
 		["PRACTICE", start.bind(Mode.PRACTICE)]] + ([[func(): return "SPEED TEST", _speed_test]] if Tablet.on and pads.size() < 2 else []) + [["QUIT", get_tree().quit]], true)
 
@@ -419,6 +426,7 @@ func _clear() -> void:
 
 ## rows: ["TEXT", what it does] is a big button. [what it says, what changes it] (two
 ## functions) is a small button for a choice, which stays on screen and shows the new choice.
+## Four functions are two such choices side by side, one for each player.
 func _show_buttons(title: String, rows: Array, options := false) -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	_title.text = title
@@ -428,7 +436,14 @@ func _show_buttons(title: String, rows: Array, options := false) -> void:
 		b.queue_free()
 	for r in rows:
 		if r[0] is Callable:
-			_choice(r[0], r[1])
+			if r.size() == 4:
+				var pair := HBoxContainer.new()
+				pair.add_theme_constant_override("separation", 14)
+				_buttons.add_child(pair)
+				_choice(r[0], r[1], pair)
+				_choice(r[2], r[3], pair)
+			else:
+				_choice(r[0], r[1])
 			continue
 		var b := Button.new()
 		b.text = r[0]
@@ -445,7 +460,9 @@ func _show_buttons(title: String, rows: Array, options := false) -> void:
 		if Tablet.on:
 			_choice(func(): return "PICTURE: " + Tablet.PICTURES[Settings.picture].name, _next_picture)
 	_menu.visible = true
-	_buttons.get_child(0).grab_focus()
+	# the first big button
+	var big := _buttons.get_children().filter(func(x): return x is Button and x.custom_minimum_size.y >= 70)
+	(big[0] if big else _buttons.get_child(0)).grab_focus()
 
 
 ## How high a small button is: on the tablet big enough for a finger, unless two controllers add more rows.
@@ -453,16 +470,16 @@ func _row() -> int:
 	return 66 if Tablet.on and pads.size() < 2 else 50
 
 
-func _choice(says: Callable, change: Callable) -> void:
+func _choice(says: Callable, change: Callable, pair: Node = null) -> void:
 	var b := Button.new()
 	b.text = says.call()
-	b.custom_minimum_size = Vector2(460, _row())
+	b.custom_minimum_size = Vector2(223 if pair else 460, _row())
 	b.add_theme_font_size_override("font_size", 22)
 	b.pressed.connect(func():
 		change.call()
 		sound.play("click")
 		b.text = says.call())
-	_buttons.add_child(b)
+	(pair if pair else _buttons).add_child(b)
 
 
 ## A bar that fills up, as big as a small button: left and right (or dragging it) change it.
@@ -515,6 +532,15 @@ func _set_look(i: int, v: float) -> void:
 	Settings.write()
 	if i < mechs.size():
 		mechs[i].input.look_speed = v
+
+
+func _mech_text(i: int, alone := false) -> String:
+	return ("MECH: " if alone else "P%d: " % (i + 1)) + Mech.KINDS[Settings.mech[i]].name
+
+
+func _next_mech(i: int) -> void:
+	Settings.mech[i] = (Settings.mech[i] + 1) % Mech.KINDS.size()
+	Settings.write()
 
 
 func _opponents_text() -> String:
@@ -607,7 +633,7 @@ func _build_ui() -> void:
 	_title = _label(col, 64)
 	_buttons = VBoxContainer.new()
 	_buttons.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	_buttons.add_theme_constant_override("separation", 14)
+	_buttons.add_theme_constant_override("separation", 9)
 	col.add_child(_buttons)
 	_note = _label(col, 22)
 	_label(col, 22).text = "Left thumb: move, push further to sprint     Right thumb: drag to aim, also while holding FIRE" if Tablet.on else "Left stick: move     Right stick: aim     RT: fire     A: jump     LT: sprint     LB / RB: dodge left / right     START: pause\n" \

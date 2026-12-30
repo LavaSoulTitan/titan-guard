@@ -53,10 +53,13 @@ func _run() -> void:
 	await process_frame
 	touch = main._touch
 	check(not touch.visible, "no touch controls on the menu")
-	check(main._buttons.get_child(0).text == "1 PLAYER", "no 2 PLAYERS without two controllers")
+	check(main._buttons.get_child(0).text == "MECH: RUSTBACK", "one button to pick the mech, as there is one player")
+	check(main._buttons.get_child(0).custom_minimum_size.y >= 66.0, "big enough for a finger")
+	check(main._buttons.get_child(1).text == "1 PLAYER", "no 2 PLAYERS without two controllers")
 	main.pads = [0, 1]
 	main.show_menu()
-	check(main._buttons.get_child(0).text == "2 PLAYERS", "two controllers bring it back")
+	check(main._buttons.get_child(1).text == "2 PLAYERS", "two controllers bring it back")
+	check(main._buttons.get_child(0).get_child_count() == 2, "with a mech button for each player")
 	await process_frame
 	var tall: float = main._menu_box.get_child(0).get_combined_minimum_size().y
 	check(tall <= 1080.0, "the longest menu fits on the screen (%d of 1080)" % tall)
@@ -191,6 +194,29 @@ func _run() -> void:
 	main.start(main.Mode.VERSUS)
 	check(not main.views[0].whole and main.views[0]._view is SubViewport and main.views[1]._view != main.views[0]._view and main._back.visible, "two players still have a picture each")
 	main.show_menu()
+
+	# Tanker on the tablet: its own pieces, joined like the Rustback's, and its wheels and tracks still move
+	main.pads = []
+	main._next_mech(0)
+	main.start(main.Mode.PRACTICE)
+	main.mechs[0].input.scripted = true
+	await secs(3.3)
+	var tank: Mech = main.mechs[0]
+	var model := tank.model as TankerModel
+	var parts: Array = model.find_children("*", "MeshInstance3D", true, false).filter(func(m): return m.mesh != null and m.material_override == model._light)
+	check(model != null and parts.size() == 21, "Tanker is one thing to draw for each piece that moves (%d)" % parts.size())
+	var other: Array = main.mechs[1].model.find_children("*", "MeshInstance3D", true, false).filter(func(m): return m.mesh != null)
+	check(not parts.any(func(p): return other.any(func(o): return o.mesh == p.mesh)), "and none of them is a piece of the Rustback")
+	var wheel: Node3D = model._wheels[0][0][0]
+	var turned := wheel.rotation.x
+	var at := tank.position
+	tank.input.move = Vector2(0, 1)
+	await secs(0.5)
+	tank.input.move = Vector2.ZERO
+	check(tank.position.distance_to(at) > 2.0 and wheel.rotation.x != turned and wheel.get_child_count() == 0 and wheel is MeshInstance3D, "its wheels still turn as it drives")
+	check(model._blob.get_parent() == model, "it has a shadow under it")
+	main.show_menu()
+	Settings.mech = [0, 0]
 	DirAccess.remove_absolute(Settings.path)
 	print("%d passed, %d failed" % [passed, failed])
 	quit(1 if failed else 0)
