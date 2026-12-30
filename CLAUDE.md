@@ -43,6 +43,8 @@ and is only a reference for mechs, weapons and rules.
 - Cover is mirrored so it is fair. Floors read as flat ground.
 - Guns sit on the shoulder, never in the hands. The first controller switched on is player 1.
 - Don't copy Mech Brawler's weapon damage: it was tuned for robots.
+- Its mechs, specials, weapons, arenas and match rules are written up in
+  [docs/mech-brawler-pvp-reference.md](docs/mech-brawler-pvp-reference.md): a snapshot to borrow from, not this game's rules.
 
 ## Code (scripts/)
 - tuning.gd: every feel number in one place (speed, jump, aim, camera, gun, match). All guesses until playtested.
