@@ -121,7 +121,10 @@ func setup(colour: Color) -> void:
 		var inward := 1.0 if side == "Right" else -1.0
 		for z in [-0.6, 0.6]:
 			_box(hold, Vector3(1.1, 0.34, 0.34), Vector3(inward * 1.145, 1.15, z), dark)
-	_build_pod(dark, looks.Bone)
+	if left == Mech.HAMMER:
+		_build_hammer(dark, looks.Bone, 1.55, 1.15)
+	else:
+		_build_pod(dark, looks.Bone)
 	_place_links()
 	_note_pieces(body, false)       # its tracks have footprints of their own
 	if Tablet.on:
@@ -177,7 +180,8 @@ func pose(delta: float, m: Dictionary) -> void:
 	for i in 2:
 		# claws up a little in the air, hanging when it is knocked out
 		_arm[i].rotation.x = 0.21 - 0.3 * _air * _rise - 0.12 * m.run + 0.03 * fall
-		_forearm[i].rotation.x = -1.71 + 0.2 * _air * (1.0 - _rise) + 0.26 * fall
+		# the hammer is carried lower than a hand, so that its head stays over the tracks
+		_forearm[i].rotation.x = (-1.05 if hammer and i == 0 else -1.71) + 0.2 * _air * (1.0 - _rise) + 0.26 * fall
 	if fall == 0.0:
 		var way := Basis(Vector3.UP, m.hull)
 		gun_at = way.inverse() * (hull.global_transform * gun.position - get_parent().global_position)

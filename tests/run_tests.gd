@@ -500,6 +500,122 @@ func max_effects(a: Mech, b: Mech) -> void:
 	await secs(2.0)
 
 
+## The hammer fist, which a player can pick for the left side in place of the rocket pod.
+func hammer() -> void:
+	main.pads = [0, 1]
+	main.show_menu()
+	check(main._left_text(0) == "P1 LEFT: ROCKETS" and main._left_text(1) == "P2 LEFT: ROCKETS", "the menu says what each player's mech has on its left side")
+	main._next_left(0)
+	Settings.read()
+	check(Settings.left == [1, 0] and main._left_text(0) == "P1 LEFT: HAMMER", "a player can change it to the hammer, and it is remembered")
+	await begin(main.Mode.VERSUS)
+	var a: Mech = main.mechs[0]
+	var b: Mech = main.mechs[1]
+	check(a.left == Mech.HAMMER and a.model.hammer != null and a.model.pod == null and b.model.pod != null and b.model.hammer == null, "that mech has a hammer on its left arm and no rocket pod; the other keeps its pod")
+	check(a.model._hull_bits.any(func(bit): return bit[0] == a.model.hammer or a.model.hammer.is_ancestor_of(bit[0])), "the hammer is one of the parts that cover keeps out")
+	var hits := func() -> int: return main.sound.played.get("hammer_hit", 0)
+	var swings := func() -> int: return main.sound.played.get("hammer_swing", 0)
+	# one pull: the arm goes up, then the swing throws the mech forward and the blow lands
+	place(b, Vector3(30, 0, 2), Vector3(30, 0, 30))
+	place(a, Vector3(30, 0, 8.5), b.global_position + Mech.CHEST)
+	await secs(0.2)
+	var rest: float = a.model._arm[0].rotation.x
+	a.input.fire2 = true
+	await secs(0.05)
+	a.input.fire2 = false
+	await secs(Tuning.HAMMER_WINDUP - 0.1)
+	check(b.health == Tuning.HEALTH and absf(a.global_position.z - 8.5) < 0.3 and a.model._arm[0].rotation.x < rest - 1.5, "the left trigger raises the hammer first: nothing is hit yet and the mech has not moved")
+	await secs(0.1 + Tuning.HAMMER_STRIKE + 0.3)
+	var lunge: float = 8.5 - a.global_position.z
+	check(is_equal_approx(b.health, Tuning.HEALTH - Tuning.HAMMER_DAMAGE), "then the blow lands on a mech 6.5 m away (%.0f damage)" % (Tuning.HEALTH - b.health))
+	check(lunge > 2.0, "because the swing throws the mech forward, up against it (%.1f m)" % lunge)
+	check(b.global_position.z < 0.0 and absf(b.global_position.x - 30.0) < 0.8, "the mech it hits is thrown straight back (%.1f m)" % (2.0 - b.global_position.z))
+	check(swings.call() == 1 and hits.call() == 1 and main.shots.rockets_flying() == 0, "with a rush of air and a clang, and no rocket")
+	b.input.move = Vector2(1, 0)
+	var x: float = b.global_position.x
+	await secs(0.4)
+	b.input.move = Vector2.ZERO
+	check(absf(b.global_position.x - x) > 1.0, "the mech that was hit can still walk: nothing stuns it")
+	await secs(1.0)
+	check(swings.call() == 1 and a.swing < 0.0 and is_equal_approx(b.health, Tuning.HEALTH - Tuning.HAMMER_DAMAGE), "one pull is one swing")
+	# out of reach
+	place(b, Vector3(30, 0, 2), Vector3(30, 0, 30))
+	place(a, Vector3(30, 0, 14), b.global_position + Mech.CHEST)
+	await secs(0.1)
+	a.input.fire2 = true
+	await secs(0.9)
+	lunge = 14.0 - a.global_position.z
+	check(b.health == Tuning.HEALTH and hits.call() == 1, "a swing from 12 m away misses, and is silent but for the rush of air")
+	check(lunge > 2.0 and lunge < 4.5, "with nothing in its way the swing carries the mech %.1f m forward" % lunge)
+	await secs(1.3)
+	a.input.fire2 = false
+	check(swings.call() >= 4, "holding the trigger swings again and again (%d times in 2.2 s)" % (swings.call() - 1))
+	await secs(1.0)
+	# a dodge beats it
+	for way in [1, -1]:
+		place(b, Vector3(30, 0, 2), Vector3(30, 0, 30))
+		place(a, Vector3(30, 0, 8.5), b.global_position + Mech.CHEST)
+		await secs(0.1)
+		a.input.fire2 = true
+		await secs(0.15)                   # the other player sees the arm go up
+		a.input.fire2 = false
+		b.input.dodge = way
+		await secs(0.05)
+		b.input.dodge = 0
+		await secs(0.8)
+		check(b.health == Tuning.HEALTH, "a dodge to the %s when the arm goes up gets clear of the blow (%.1f m aside)" % ["right" if way == 1 else "left", absf(b.global_position.x - 30.0)])
+		await secs(0.6)
+	# cover stops it
+	var way_x := Vector3(-1, 0, 0)
+	place(a, Vector3(-10.8, 0, -5), Vector3(-30, 3, -5))
+	place(b, Vector3(-15.5, 0, -2.2), Vector3(30, 3, -2.2))
+	await secs(0.1)
+	var landed: bool = main.shots.hammer(a, way_x)
+	check(not landed and b.health == Tuning.HEALTH, "a blow can't reach a mech round the corner of a tall container")
+	place(a, Vector3(30, 0, 20), Vector3(-30, 3, 20))
+	place(b, Vector3(25.3, 0, 22.8), Vector3(30, 3, 22.8))
+	await secs(0.1)
+	landed = main.shots.hammer(a, way_x)
+	check(landed and b.health < Tuning.HEALTH, "the same blow in the open lands")
+	await secs(1.0)
+	# crates
+	main.arena.restore()
+	var crates: int = main.arena.crates().size()
+	place(b, Vector3(-30, 0, -30), Vector3.ZERO)
+	place(a, Vector3(11.6, 0, 15.5), Vector3(11.6, 1.5, 9))
+	await secs(0.1)
+	a.input.fire2 = true
+	await secs(0.05)
+	a.input.fire2 = false
+	await secs(1.0)
+	check(main.arena.crates().size() == crates - 1 and main.sound.played.get("crate_break", 0) > 0, "one blow smashes a crate")
+	check(a.rockets == Tuning.ROCKET_PACK and a.rocket_reload == 0.0, "the reload button has nothing to fill on the left")
+	# Tanker carries one too, and the computer keeps its rockets
+	main.show_menu()
+	Settings.mech[0] = Mech.TANKER
+	main.pads = [0]
+	await begin(main.Mode.COMPUTER)
+	a = main.mechs[0]
+	b = main.mechs[1]
+	check(a.model is TankerModel and a.model.hammer != null and b.left == 0 and b.model.pod != null, "Tanker can carry the hammer; the computer's mechs keep their rocket pods")
+	main.brains[0].process_mode = Node.PROCESS_MODE_DISABLED      # the computer's mech stands still for this
+	b.input.move = Vector2.ZERO
+	b.input.fire = false
+	b.input.fire2 = false
+	place(b, Vector3(30, 0, 2), Vector3(30, 0, 30))
+	place(a, Vector3(30, 0, 9), b.global_position + Mech.CHEST)
+	await secs(0.1)
+	a.input.fire2 = true
+	await secs(0.05)
+	a.input.fire2 = false
+	await secs(0.8)
+	check(is_equal_approx(b.health, b.max_health - Tuning.HAMMER_DAMAGE), "and its blow lands the same (%.0f of %.0f health left, aim %s, mech at %s)" % [b.health, b.max_health, a.aim_point, b.global_position])
+	Settings.mech[0] = 0
+	Settings.left = [0, 0]
+	Settings.write()
+	main.show_menu()
+
+
 ## How many degrees player 2 (on controller 5) turns in 0.3 s with the stick right over.
 func turned() -> float:
 	var from: float = main.mechs[1].yaw
@@ -1762,6 +1878,7 @@ func _run() -> void:
 	main.show_menu()
 	check(not paused and main.mechs.is_empty(), "back to the menu")
 	await tanker()
+	await hammer()
 	DirAccess.remove_absolute(Settings.path)
 	print("%d of %d checks passed" % [checks - fails, checks])
 	quit(1 if fails else 0)

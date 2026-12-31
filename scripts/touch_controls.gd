@@ -23,6 +23,7 @@ const PAUSE := Rect2(170, 20, 80, 66)     # from the middle of the screen, next 
 
 var move := Vector2.ZERO                  # x = right, y = forward
 var sprint := false
+var left_word := "ROCKET"                 # what the left side's button says
 var _drag := Vector2.ZERO                 # aiming since the last take_look()
 var _held := {}                           # finger -> "STICK", "AIM", "PAUSE" or a button
 var _tapped := {}                         # buttons pressed since they were last asked about
@@ -147,7 +148,7 @@ func _draw() -> void:
 			draw_colored_polygon([at + Vector2(s * 34, -10), at + Vector2(-s * 14, -38), at + Vector2(-s * 14, 18)], Color.WHITE)
 			_word(font, "DODGE", at + Vector2(0, 42), 20)
 		else:
-			_word(font, b, at + Vector2(0, 10), 34 if b == "FIRE" else (26 if b in ["JUMP", "ROCKET"] else 22))
+			_word(font, left_word if b == "ROCKET" else b, at + Vector2(0, 10), 34 if b == "FIRE" else (26 if b in ["JUMP", "ROCKET"] else 22))
 	var p := Rect2(PAUSE.position + Vector2(w / 2.0, 0), PAUSE.size)
 	draw_rect(p, Color(0.05, 0.07, 0.12, 0.88))
 	for x in [26, 44]:

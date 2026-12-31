@@ -24,12 +24,16 @@ const KINDS := [
 	{"name": "TANKER", "radius": 1.7, "chest": 3.5, "paint": [Color("b8541d"), Color("2a7f86")]},
 ]
 const TANKER := 1
+## What can go on a mech's left side, worked by the left trigger; `left` is a row.
+const LEFTS := ["ROCKETS", "HAMMER"]
+const HAMMER := 1
 const LEGS_TOP := 3.5              # legs and tracks are no taller than this, for another mech's parts above them
 const FAR_REACH := 3.6             # no part of any mech is further than this from its middle
 const RELOAD_TIP := 0.7                          # radians
 
 var pid := 0
 var kind := 0                      # a row of KINDS; set it before the mech goes into the game
+var left := 0                      # a row of LEFTS; set it before the mech goes into the game
 var team := 0                      # shots from the same team do nothing
 var colour := Color.WHITE          # its shots and its health bar
 var paint := Color.WHITE           # its body
@@ -49,6 +53,10 @@ var ammo := Tuning.MAGAZINE        # shots left before it must reload
 var reload_left := 0.0             # seconds until the reload is done; 0 = not reloading
 var rockets := Tuning.ROCKET_PACK  # rockets left in the pod
 var rocket_reload := 0.0           # seconds until the pod is full again; 0 = not reloading
+var swing := -1.0                  # seconds into a swing of the hammer; -1 = not swinging
+var _swing_way := Vector3.FORWARD   # the way that swing goes: towards what the crosshair was on as it began to fall
+var _lunged := false
+var _struck := false
 var kick := 0.0                    # a blast just thumped it: its player's camera dips (1 = right beside it), fading out
 var boost := 100.0                 # energy for sprinting and dodging
 var tired := false                 # it ran empty: no sprinting until it has filled a bit
@@ -113,6 +121,7 @@ func _ready() -> void:
 	_shape_at.position.y = TALL / 2.0
 	add_child(_shape_at)
 	model = TankerModel.new() if kind == TANKER else MechModel.new()
+	model.left = left
 	model.setup(paint)
 	add_child(model)
 	_mine = [get_rid()]
@@ -144,6 +153,7 @@ func reset(at: Vector3, look_at_point: Vector3) -> void:
 	_tip = 0.0
 	rockets = Tuning.ROCKET_PACK
 	rocket_reload = 0.0
+	swing = -1.0
 	_rocket_gap = 0.0
 	_pod_clicked = false
 	_pod_tip = 0.0
@@ -275,7 +285,10 @@ func _physics_process(delta: float) -> void:
 	_aim()
 	_reload(delta, free)
 	_shoot(delta, free)
-	_launch(delta, free)
+	if left == HAMMER:
+		_hammer(delta, free)
+	else:
+		_launch(delta, free)
 
 
 ## Sprinting and dodging share one store of energy, which fills again after a short rest.
@@ -651,7 +664,7 @@ func _reload(delta: float, free: bool) -> void:
 			rockets = Tuning.ROCKET_PACK
 			input.rumble(0.3, 0.2, 0.08)
 			made_sound.emit("loaded", pod_muzzle(), 1.0)
-	elif input.reload and rockets < Tuning.ROCKET_PACK:
+	elif input.reload and rockets < Tuning.ROCKET_PACK and left != HAMMER:
 		rocket_reload = Tuning.ROCKET_RELOAD
 		if reload_left != Tuning.RELOAD_TIME:      # one sound when both start together
 			made_sound.emit("reload", pod_muzzle(), 1.0)
@@ -694,6 +707,37 @@ func _launch(delta: float, free: bool) -> void:
 	input.rumble(0.5, 0.3, 0.15)
 	made_sound.emit("rocket", pod_muzzle(), 1.0)
 	shots.launch(self, pod_pivot(), pod_muzzle(), aim_point)
+
+
+## The left side: the hammer fist. The arm goes up (time to see it and dodge), then the swing throws the mech forward
+## and the blow lands on whatever is in front of it. Holding the trigger swings again. shots.gd decides what it hits.
+func _hammer(delta: float, free: bool) -> void:
+	if not free:
+		swing = -1.0
+		return
+	if swing < 0.0:
+		if input.fire2:
+			swing = 0.0
+			_lunged = false
+			_struck = false
+			made_sound.emit("hammer_swing", chest(), 1.0)
+		return
+	swing += delta
+	if swing >= Tuning.HAMMER_WINDUP and not _lunged:
+		_lunged = true
+		# towards what the crosshair is on, as the gun points: the camera looks past the mech's shoulder, so close up that is
+		# not straight ahead of the mech
+		var to := aim_point - global_position
+		to.y = 0.0
+		_swing_way = to.normalized() if to.length() > 1.0 else Basis(Vector3.UP, deg_to_rad(yaw)) * Vector3.FORWARD
+		velocity += _swing_way * Tuning.HAMMER_LUNGE
+		_slide = Tuning.HAMMER_STRIKE      # its feet let it go for the length of the swing
+	if swing >= Tuning.HAMMER_WINDUP + Tuning.HAMMER_STRIKE and not _struck:
+		_struck = true
+		if shots.hammer(self, _swing_way):
+			input.rumble(0.8, 0.8, 0.2)
+	if swing >= Tuning.HAMMER_WINDUP + Tuning.HAMMER_STRIKE + Tuning.HAMMER_REST:
+		swing = -1.0
 
 
 ## The first thing between two spots (cover or another mech), or nothing.
@@ -788,11 +832,14 @@ func _pose(delta: float) -> void:
 		# the barrel tips up while it reloads, so the other player can see it too
 		_tip = move_toward(_tip, 1.0 if reload_left > 0.25 else 0.0, delta * 4.0)
 		model.gun.rotation.x -= RELOAD_TIP * smoothstep(0.0, 1.0, _tip)
-		model.find_pod(hull)
-		model.point_pod(aim_point)
-		_pod_tip = move_toward(_pod_tip, 1.0 if rocket_reload > 0.25 else 0.0, delta * 4.0)
-		model.pod.rotation.x -= RELOAD_TIP * smoothstep(0.0, 1.0, _pod_tip)
-		model.show_rockets(rockets)
+		if model.pod:
+			model.find_pod(hull)
+			model.point_pod(aim_point)
+			_pod_tip = move_toward(_pod_tip, 1.0 if rocket_reload > 0.25 else 0.0, delta * 4.0)
+			model.pod.rotation.x -= RELOAD_TIP * smoothstep(0.0, 1.0, _pod_tip)
+			model.show_rockets(rockets)
 	model.measure(hull, _legs)
+	if alive:
+		model.swing_arm(swing)      # after measuring: a swing is too quick to be stopped by cover, so it is looks only
 	for i in _parts.size():
 		_parts[i].global_transform = model.solid_at(i)
