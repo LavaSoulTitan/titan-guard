@@ -23,6 +23,7 @@ const KINDS := [
 	{"name": "TANKER", "radius": 1.7, "chest": 3.5, "paint": [Color("b8541d"), Color("2a7f86")]},
 ]
 const TANKER := 1
+const LEGS_TOP := 3.5              # legs and tracks are no taller than this, for another mech's parts above them
 const FAR_REACH := 3.6             # no part of any mech is further than this from its middle
 const RELOAD_TIP := 0.7                          # radians
 
@@ -82,6 +83,10 @@ var model: MechModel
 var arena: Arena                   # where the cover is, to keep its parts out of it; none in a bare test
 var _against := Vector3.ZERO       # the way out of what it is touching this tick (nothing: zero), and where
 var _against_at := Vector3.ZERO
+var _against_what := ""
+var _outline_was: Array = []       # its boxes for other mechs at the end of the last tick
+var _patience := 0                 # ticks it has waited for a mech that moved into it to move out again
+var _my_doing := false             # it moved into another mech and is not out of it yet
 var _knock_wait := 0.0             # seconds since it last touched cover until a knock can be heard again
 var _slid := 0.0                   # metres scraped along cover since the last scrape was heard
 var _legs := 0.0                   # which way the legs face, radians
@@ -91,6 +96,7 @@ var _floor_y := 0.0                # the height of the floor it last stood on
 
 
 func _ready() -> void:
+	add_to_group(&"mechs")
 	collision_layer = Arena.MECH_LAYER
 	collision_mask = Arena.WORLD_LAYER | Arena.MECH_LAYER | Arena.FENCE_LAYER
 	_shape.radius = KINDS[kind].radius
@@ -149,6 +155,10 @@ func reset(at: Vector3, look_at_point: Vector3) -> void:
 	_ducked = 0.0
 	_against = Vector3.ZERO
 	_slid = 0.0
+	_knock_wait = 0.0
+	_outline_was = []
+	_my_doing = false
+	_patience = 0
 	model.reset()
 	_cam_y = at.y
 	look_towards(look_at_point)
@@ -227,9 +237,9 @@ func _physics_process(delta: float) -> void:
 	for i in get_slide_collision_count():
 		var met := get_slide_collision(i)
 		var body := met.get_collider() as CollisionObject3D
-		if body and body.collision_layer & Arena.WORLD_LAYER and absf(met.get_normal().y) < 0.5:
+		if body and (body is Mech or body.collision_layer & Arena.WORLD_LAYER) and absf(met.get_normal().y) < 0.5:
 			var out := Vector3(met.get_normal().x, 0, met.get_normal().z).normalized()
-			_touch(out, -going.dot(out), met.get_position())
+			_touch(out, ((body as Mech).velocity - going).dot(out) if body is Mech else -going.dot(out), met.get_position(), "plate" if body is Mech else "")
 	if dodging and is_on_floor() and velocity.y <= 0.0:
 		dodging = false
 		_brake = 0.15
@@ -337,7 +347,8 @@ func gun_pivot() -> Vector3:
 
 # ---------- cover moves what sticks out of the round body ----------
 # The mech walks as one upright column (_shape), but its shoulders, arms, gun, striding legs and tracks reach past
-# it. So cover shoves those parts, and the mech with them. Nothing that is drawn is inside cover.
+# it. So cover shoves those parts, and the mech with them, and so does another mech. Nothing that is drawn is
+# inside cover or inside another mech.
 
 ## How far its legs are inside cover when turned this way, as the push (x, z) that gets them out, and whether
 ## cover pushes from two sides at once (no room).
@@ -367,7 +378,7 @@ func _push_of(prints: Array, facing: float, step: float) -> Array:
 
 ## Cover shoves a mech whose parts are in it: its hull when it turns beside a container, its legs at the end of
 ## a stride, Tanker's tracks when they slide out. Where there is no room to crouch, it stands back up. In the air
-## the legs are left alone, so a jump onto a crate is what it was.
+## the legs are left alone, so a jump onto a crate is what it was. Another mech shoves it in the same way.
 func _clear_body(delta: float) -> void:
 	var push: Vector2 = _hull_push()[0]
 	if is_on_floor():
@@ -375,15 +386,91 @@ func _clear_body(delta: float) -> void:
 		if feet[1] or feet[0].dot(push) < -0.0004:
 			ducking = false
 		push = Vector2(Arena.wider(push.x, feet[0].x), Arena.wider(push.y, feet[0].y))
+	_shove(push, delta, Vector3.ZERO, "")
+	var met := _mech_push()
+	_shove(met[0], delta, met[1].velocity if met[1] else Vector3.ZERO, "plate")
+	_outline_was = outline()
+
+
+## Move out of what it is in, no faster than FEET_PUSH, and slide along it as its round body would.
+## `its` is how fast that thing is moving, `what` what it is made of ("" = ask the arena).
+func _shove(push: Vector2, delta: float, its: Vector3, what: String) -> void:
 	if push.length() < 0.0005:
 		return
-	var step := Vector3(push.x, 0, push.y).limit_length(Tuning.FEET_PUSH * delta)
+	# never slower than it is going itself, or it would sink in further every tick
+	var step := Vector3(push.x, 0, push.y).limit_length(maxf(Tuning.FEET_PUSH, velocity.length() * 1.2) * delta)
 	var out := step.normalized()
-	_touch(out, -velocity.dot(out), global_position - out * KINDS[kind].radius)
-	velocity -= out * minf(velocity.dot(out), 0.0)      # it slides along the cover, as its body does
+	_touch(out, (its - velocity).dot(out), global_position - out * KINDS[kind].radius, what)
+	velocity -= out * minf(velocity.dot(out), 0.0)
 	var stopped := move_and_collide(step)
 	if push.length() > 0.05 and stopped and absf(stopped.get_normal().y) < 0.7 and stopped.get_remainder().length() > 0.01:
 		ducking = false
+
+
+## What other mechs must stay out of: one box round its hull (arms, gun and all) and one round its legs or tracks.
+## Each is [middle (x, z), half size, the way it faces, underside, top], in the world.
+func outline() -> Array:
+	var boxes := []
+	for part: Array in [[model.hull_print, deg_to_rad(yaw), TALL + 1.5], [model.footprints(_low()), _legs, LEGS_TOP]]:
+		if part[0].is_empty():
+			continue
+		var lo := Vector2.INF
+		var hi := -Vector2.INF
+		var under := INF
+		for f: Array in part[0]:
+			lo = lo.min(f[0] - f[1])
+			hi = hi.max(f[0] + f[1])
+			under = minf(under, f[2])
+		var mid := global_position + Basis(Vector3.UP, part[1]) * Vector3((lo.x + hi.x) / 2.0, 0, (lo.y + hi.y) / 2.0)
+		boxes.append([Vector2(mid.x, mid.z), (hi - lo) / 2.0, part[1], global_position.y + under, global_position.y + part[2]])
+	return boxes
+
+
+## How far its boxes are inside another mech's, as the push (x, z) that gets them out, and that mech (or null).
+## The mech that moved or changed shape is the one shoved back, so neither can push the other about: if its boxes
+## as they were a tick ago are in the other mech too, the other one did it, and gets YIELD_WAIT to move out first.
+func _mech_push() -> Array:
+	var push := Vector2.ZERO
+	var met: Mech = null
+	var mine := []
+	var waiting := false
+	for other: Mech in get_tree().get_nodes_in_group(&"mechs"):
+		if other == self or global_position.distance_to(other.global_position) > FAR_REACH * 2.0:
+			continue
+		if mine.is_empty():
+			mine = outline()
+		var theirs := other.outline()
+		var p := _out_of(mine, theirs, other)
+		if p == Vector2.ZERO:
+			continue
+		if not _my_doing and _patience < Tuning.YIELD_WAIT * Engine.physics_ticks_per_second and _out_of(_outline_was, theirs, other) != Vector2.ZERO:
+			waiting = true
+			continue
+		push = Vector2(Arena.wider(push.x, p.x), Arena.wider(push.y, p.y))
+		met = other
+	_my_doing = met != null          # until it is out again, however many ticks that takes
+	_patience = _patience + 1 if waiting else 0
+	return [push, met]
+
+
+## The push that takes these boxes out of another mech's boxes.
+func _out_of(mine: Array, theirs: Array, other: Mech) -> Vector2:
+	var push := Vector2.ZERO
+	for a: Array in mine:
+		for b: Array in theirs:
+			if a[3] >= b[4] or b[3] >= a[4]:
+				continue          # one is above the other
+			var p := Arena.apart(a[0], a[1], a[2], b[0], b[1], b[2])
+			if p == Vector2.ZERO:
+				continue
+			# straight away from the other mech where that gets it out too: then two mechs that meet
+			# glance off each other and slip past, as round bodies do, instead of stopping face to face
+			var away := Vector2(global_position.x - other.global_position.x, global_position.z - other.global_position.z).normalized()
+			var part := away.dot(p.normalized())
+			if part > 0.3:
+				p = away * (p.length() / part)
+			push = Vector2(Arena.wider(push.x, p.x), Arena.wider(push.y, p.y))
+	return push
 
 
 ## How far its legs can reach ahead and behind before they meet cover (metres from its middle, 9 = plenty).
@@ -406,15 +493,19 @@ func _leg_room() -> Array:
 # ---------- bumping into things ----------
 
 ## It is against something solid this tick. `out` points away from it, `into` is how fast it was going at it.
-## A knock is heard once, as it arrives: a bash at speed, a tap when slow. What it sounds like is the arena's to say.
-func _touch(out: Vector3, into: float, at: Vector3) -> void:
+## A knock is heard once, as it arrives: a bash at speed, a tap when slow. `what` is what it is made of: the arena
+## says, unless it is another mech ("plate").
+func _touch(out: Vector3, into: float, at: Vector3, what := "") -> void:
+	if arena == null:
+		return
 	_against = out
 	_against_at = at
+	_against_what = what if what else arena.stuff_at(at)
 	var fresh := _knock_wait <= 0.0      # still against what it hit a moment ago, it makes no new knock
 	_knock_wait = 0.35
-	if into > Tuning.TAP_SPEED and fresh and arena:
+	if into > Tuning.TAP_SPEED and fresh:
 		var hard := into > Tuning.BASH_SPEED
-		made_sound.emit(("bash_" if hard else "tap_") + arena.stuff_at(at), at, clampf(into / Tuning.SPRINT_SPEED, 0.25, 1.0))
+		made_sound.emit(("bash_" if hard else "tap_") + _against_what, at, clampf(into / Tuning.SPRINT_SPEED, 0.25, 1.0))
 
 
 ## Sliding along what it is against, it scrapes: one scrape for every few metres, louder the faster it goes.
@@ -429,7 +520,7 @@ func _scrape(delta: float) -> void:
 		_slid += along * delta
 		if _slid >= Tuning.SCRAPE_EVERY:
 			_slid = 0.0
-			made_sound.emit("scrape_" + arena.stuff_at(_against_at), _against_at, clampf(along / Tuning.SPRINT_SPEED, 0.25, 1.0))
+			made_sound.emit("scrape_" + _against_what, _against_at, clampf(along / Tuning.SPRINT_SPEED, 0.25, 1.0))
 	_against = Vector3.ZERO
 
 
