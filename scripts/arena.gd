@@ -18,8 +18,10 @@ const MECH_LAYER := 2
 const FENCE_LAYER := 4                 # keeps mechs on the deck above the wall; shots fly over it, out to sea
 const HIT_LAYER := 8                   # parts of a mech that stop shots but not other mechs (Tanker's tracks)
 const WALL_HIGH := 3.5
+const STUFF := {"containers": "metal", "barrier": "stone", "crate": "plate"}     # what a bump against it sounds like; the wall is plate
+const STEP_UP := 0.3                   # feet this close to the top of a piece of cover are over it, not beside it
 
-var cover: Array = []                  # [middle of its base, size] of every piece of cover
+var cover: Array = []                  # [middle of its base, size, what it is made of] of every piece of cover
 var grid := AStarGrid2D.new()          # where a mech can walk, for the computer opponents
 var _lanes := {}                       # -1 and 1: the same grid, but one side of the arena costs more to cross
 var hide_spots: Array = []             # places next to cover tall enough to hide behind
@@ -28,6 +30,7 @@ var posts: Array = []                  # open places all over the deck that an o
 
 var _crates := {}     # body -> {health, at (middle of its base), size} for every crate, broken or not
 var _gone: Array = [] # the crates that are broken now
+var _there: Variant = null   # what standing() gives, until a crate changes
 var _shadows: Node    # the tablet's flat shadows, made again when a crate goes or comes back
 
 var _solid := {}      # body -> its solid picture
@@ -75,13 +78,103 @@ func _ready() -> void:
 			var at: Vector3 = c[1] if twin == 0 else Vector3(-c[1].x, 0, -c[1].z)
 			var colours: Array = c[3 + twin].map(func(x): return Color(x))
 			var body := _block(at, c[2], Deck.cover(c[0], c[2], colours))
-			cover.append([at, c[2]])
+			cover.append([at, c[2], STUFF[c[0]]])
 			if c[0] == "crate":
 				_crates[body] = {"health": Tuning.CRATE_HEALTH, "at": at, "size": c[2]}
 	if Tablet.on:
 		_shadows = Tablet.flat_shadows(self)
 		_joined = Tablet.join_arena(self, _solid)
 	_make_grid()
+
+
+# ---------- keeping the parts of a mech out of the cover ----------
+
+## The shortest move that takes a rectangle on the floor out of the cover and the wall round the deck, as (x, z)
+## metres; nothing if it is clear. `mid` is its middle (x, z), `half` half its size, `turn` the way it faces
+## (radians about Y, as a mech's legs), and `feet` how high its underside is: cover it is on top of doesn't count,
+## nor cover it is within `step` of the top of. `among` is the cover to look at (see near). For the parts of a
+## mech that reach past its round body.
+func push_out(mid: Vector2, half: Vector2, turn: float, feet: float, step := STEP_UP, among: Array = standing()) -> Vector2:
+	var u := Vector2(cos(turn), -sin(turn))
+	var v := Vector2(sin(turn), cos(turn))
+	var reach := Vector2(absf(u.x) * half.x + absf(v.x) * half.y, absf(u.y) * half.x + absf(v.y) * half.y)
+	var push := Vector2.ZERO
+	if feet < WALL_HIGH - step:
+		push.x = minf(HALF.x - reach.x - mid.x, 0.0) + maxf(-HALF.x + reach.x - mid.x, 0.0)
+		push.y = minf(HALF.y - reach.y - mid.y, 0.0) + maxf(-HALF.y + reach.y - mid.y, 0.0)
+	for c in among:
+		if feet >= c[1].y - step:
+			continue
+		var gap := mid - Vector2(c[0].x, c[0].z)
+		var box := Vector2(c[1].x, c[1].z) / 2.0
+		if absf(gap.x) >= box.x + reach.x or absf(gap.y) >= box.y + reach.y:
+			continue
+		# the four ways the two could be told apart: along the cover's sides and along the rectangle's
+		var least := Vector2.ZERO
+		var depth := INF
+		for axis: Vector2 in [Vector2.RIGHT, Vector2.DOWN, u, v]:
+			var along := axis.dot(gap)
+			var over := absf(axis.x) * box.x + absf(axis.y) * box.y + absf(axis.dot(u)) * half.x + absf(axis.dot(v)) * half.y - absf(along)
+			if over < depth:
+				depth = over
+				least = axis * (over if along >= 0.0 else -over)
+		if depth > 0.0:
+			push = Vector2(wider(push.x, least.x), wider(push.y, least.y))
+	return push
+
+
+## What the nearest thing to bump into is made of at a spot: "metal" (a container), "stone" (a barrier) or "plate"
+## (a crate, or the wall round the deck).
+func stuff_at(spot: Vector3) -> String:
+	var what := "plate"
+	var near := minf(HALF.x - absf(spot.x), HALF.y - absf(spot.z))
+	for c in standing():
+		var gap := Vector2(absf(spot.x - c[0].x) - c[1].x / 2.0, absf(spot.z - c[0].z) - c[1].z / 2.0)
+		var far := maxf(gap.x, gap.y) if gap.x < 0.0 or gap.y < 0.0 else gap.length()
+		if far < near:
+			near = far
+			what = c[2]
+	return what
+
+
+## The cover within `reach` of a spot, for push_out: a quick look before the careful one. Null if there is none and
+## the wall is out of reach too.
+func near(spot: Vector3, reach: float) -> Variant:
+	var close := []
+	for c in standing():
+		if absf(spot.x - c[0].x) < c[1].x / 2.0 + reach and absf(spot.z - c[0].z) < c[1].z / 2.0 + reach:
+			close.append(c)
+	if close.is_empty() and absf(spot.x) < HALF.x - reach and absf(spot.z) < HALF.y - reach:
+		return null
+	return close
+
+
+## The shortest move that takes one rectangle on the floor out of another, as (x, z) metres; nothing if they are
+## apart. Each has a middle, half its size and the way it faces. For the parts of two mechs.
+static func apart(mid: Vector2, half: Vector2, turn: float, mid2: Vector2, half2: Vector2, turn2: float) -> Vector2:
+	var gap := mid - mid2
+	var u := Vector2(cos(turn), -sin(turn))
+	var v := Vector2(sin(turn), cos(turn))
+	var u2 := Vector2(cos(turn2), -sin(turn2))
+	var v2 := Vector2(sin(turn2), cos(turn2))
+	var least := Vector2.ZERO
+	var depth := INF
+	for axis: Vector2 in [u, v, u2, v2]:
+		var along := axis.dot(gap)
+		var over := absf(axis.dot(u)) * half.x + absf(axis.dot(v)) * half.y + absf(axis.dot(u2)) * half2.x + absf(axis.dot(v2)) * half2.y - absf(along)
+		if over <= 0.0:
+			return Vector2.ZERO
+		if over < depth:
+			depth = over
+			least = axis * (over if along >= 0.0 else -over)
+	return least
+
+
+## Two pushes along one line: the bigger one if they agree, what is left of them if they don't.
+static func wider(a: float, b: float) -> float:
+	if a * b < 0.0:
+		return a + b
+	return a if absf(a) > absf(b) else b
 
 
 # ---------- finding a way round the cover (computer opponents) ----------
@@ -151,10 +244,13 @@ func _shut(id: Vector2i) -> bool:
 
 # ---------- crates that break ----------
 
-## Every piece of cover that is still there: [middle of its base, size].
+## Every piece of cover that is still there, as the rows of `cover`. Worked out again only when a crate goes or comes
+## back, because mechs ask many times a second.
 func standing() -> Array:
-	var lost := _gone.map(func(b): return _crates[b].at)
-	return cover.filter(func(c): return not c[0] in lost)
+	if _there == null:
+		var lost := _gone.map(func(b): return _crates[b].at)
+		_there = cover.filter(func(c): return not c[0] in lost)
+	return _there
 
 
 ## The crates that still stand: [body, its middle, size].
@@ -191,6 +287,7 @@ func restore() -> void:
 ## and the squares the computer's mechs may walk on.
 func _set_crate(body: StaticBody3D, there: bool) -> void:
 	body.collision_layer = WORLD_LAYER if there else 0
+	_there = null
 	_solid[body].visible = there
 	_ghost[body].visible = there
 	var was := _was.duplicate()

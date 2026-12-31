@@ -85,6 +85,15 @@ The parent wants melee weapons, special abilities, several weapons on a mech, me
 - **Tanker** (the designer's idea and name): two big triangular tank tracks in place of legs, picked over four small tracks
   and legs ending in tracks. Settled: driving and crouch. To jump, the tracks tip down at the front and push off (the parent
   asked), and the track sound was made clearer; both played, "all looks good".
+- No part of a mech passes through cover or the wall (the parent: "including shoulders and arms"). Cover shoves the
+  mech aside instead, so a mech stands a little further from cover than its round column did, and turning beside cover
+  can move it. Tanker's widening crouch stays: cover slides it aside as its tracks slide out, and where there is no
+  room it stands back up. Aiming is never held back.
+- Two mechs never overlap either (the parent: "should not be able to overlap or clip in any way"). The one that moved,
+  turned or crouched into the other is shoved back, so a mech cannot push another about, and two that meet glance off
+  and slip past instead of jamming. A mech cannot stand on another's head. Not played yet.
+- Bumping into cover is heard, by what it is made of and how hard: a bash at speed, a tap when slow, a scrape along it
+  (the parent asked). Containers boom, the steel wall and crates clank, stone barriers thud.
 - New mechs are modelled for the game first, as solid parts with real joints, with a triangle limit set before modelling.
   That keeps 3D printing possible later. Pins, sockets and fit checks wait until there is a printer: they took a good share
   of the work on Tanker and players never see them.

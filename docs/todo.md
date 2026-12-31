@@ -25,14 +25,16 @@ Delete a line when it is done, and record any decision in [design-decisions.md](
 - How a blast looks, the camera's dip, and the three new sounds (rocket, explosion, crate). Sprint on a click of the left stick.
 - Crates: eight shots or one rocket. There are only four: more?
 - Tablet: speed with blasts on EFFECTS LOW and FULL (unmeasured), and where ROCKET sits.
+- Cover shoving mechs whose parts touch it: leaning on cover, turning beside it, Tanker crouching beside it. Does it feel right?
+- Two mechs bumping: do they slip past each other easily enough, and is being nudged when you turn or crouch against a mech fair?
+- The nine bump sounds (bash, tap, scrape on containers, steel and stone): right for each, and not too many?
 - Tablet: button positions, reaching RELOAD, any blink at match start. Speed is unmeasured with 2 or 3 opponents and with two players.
 
 ## Known gaps
 - The computer's mechs never crouch.
+- Tablet: the cost of keeping parts out of cover and out of other mechs is unmeasured there.
 - HARD does about a fifth more damage since reloading replaced overheating; EASY and NORMAL are unchanged (simulated fights).
 - Only the Rustback and Tanker exist in 3D.
-- The rocket pod reaches past the round body, so it pokes into tall cover beside it. Pull request 20 keeps every piece
-  of a mech out of cover: once both are merged, check that the pod is one of them, and that a broken crate no longer counts.
 - Only crates break. Barrels, barriers and containers don't yet.
 - Video settings are EFFECTS, and PICTURE on the tablet. Not built: shadows, smoothing and resolution for the PC, and a
   choice for how hard a blast thumps the camera.
