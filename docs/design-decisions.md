@@ -40,7 +40,8 @@ The parent wants melee weapons, special abilities, several weapons on a mech, me
 - **MAX is look B of three** (the parent, 2026-12-31): a thin twisting trail, a sharp flash, a ring of dust, grey smoke that
   clears fast, and burning bits. It suits "the basic rocket launcher". A (a rolling fireball and a tall smoke column) and C
   (thick smoke that hangs about and can hide a mech) are kept for powered-up rockets and the artillery weapons to come.
-  Built, not played. Claude's choices: a blast soon after another lights up less, so quick blasts never flicker, and the
+  Played by the parent on the PC (2026-12-31): "rockets look amazing". Split screen and a long match are not judged yet.
+  Claude's choices: a blast soon after another lights up less, so quick blasts never flicker, and the
   dust ring stops just past the blast's reach, so it doesn't promise more than the blast does.
 - Claude's choices in step 1, guesses where the line above doesn't cover them: a rocket starts slowly and speeds up, so it can be dodged, and never curves, even
   on MAX. Four in a pod, and the reload button fills both weapons. Damage falls off with distance and cover stops a blast. A

@@ -22,8 +22,8 @@ Delete a line when it is done, and record any decision in [design-decisions.md](
 - Rockets: are both weapons at once too strong, and is the computer fair with them on each skill level?
 - The camera's dip, the three new sounds (rocket, explosion, crate), and sprint on a click of the left stick.
 - Crates: eight shots or one rocket. There are only four: more?
-- EFFECTS MAX on the PC (only seen in pictures drawn without a graphics card): how it looks moving, whether the first
-  rocket of a match stutters, the speed in split screen with several mechs firing, and whether the smoke is too dark.
+- EFFECTS MAX on the PC (the parent likes how it looks): the speed in split screen with several mechs firing, and whether
+  the first rocket of a match stutters.
 - Tablet: speed with blasts on EFFECTS LOW and FULL (unmeasured), and where ROCKET sits.
 - Cover shoving mechs whose parts touch it: leaning on cover, turning beside it, Tanker crouching beside it. Does it feel right?
 - Two mechs bumping: do they slip past each other easily enough, and is being nudged when you turn or crouch against a mech fair?
