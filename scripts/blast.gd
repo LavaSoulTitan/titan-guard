@@ -6,7 +6,7 @@ extends Node3D
 ##
 ## The EFFECTS choice (Settings.effects, a row of LEVELS) says how much of it there is. The tablet starts on LOW.
 ##   flames, smoke, bits: how many a blast throws out      lie: seconds wreckage stays on the floor
-##   trail: a rocket's smoke trail keeps every nth puff      light: the blast lights up what is round it
+##   trail: a rocket's smoke trail keeps every nth puff      light: the blast lights up what is round it (never on the tablet)
 ##   marks: how many burn marks stay on the floor at once
 const LEVELS := [
 	{"name": "LOW", "flames": 5, "smoke": 5, "bits": 6, "lie": 2.0, "trail": 3, "light": false, "marks": 3},
@@ -114,7 +114,7 @@ func burst(at: Vector3, on_floor: bool) -> void:
 		k.node.scale = Vector3(3.2, 1.0, 3.2)
 		k.node.rotation.y = randf() * TAU
 		k.node.visible = true
-	if lv.light:
+	if lv.light and not Tablet.on:      # each extra light makes the tablet draw what it shines on again
 		var l: Dictionary = _take(_lights, "lights", _lights.size())
 		l.left = BALL_TIME
 		l.node.position = at + Vector3(0, 1.0, 0)

@@ -18,7 +18,7 @@ or one player against the computer.
 
 ## Rules that are easy to break
 - Shots go where they look like they go: one straight line in full 3D from the gun barrel. Only MAX aim assist may curve one.
-- A dodge must always beat aim assist. A hit makes a mech flinch but never stuns or slows it.
+- A dodge must always beat aim assist. A hit makes a mech flinch but never stuns or slows it; a blast may shove it.
 - No rapid flashing: hit effects fade slowly (photosensitive safety).
 - Every feel number lives in scripts/tuning.gd and is a guess until docs/design-decisions.md says it was played.
 - Never use the shared `randf()`, `shuffle()` or `pick_random()` for game rules; use `Brain.rng` (why: docs/architecture.md).
