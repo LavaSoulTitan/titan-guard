@@ -11,6 +11,7 @@ Each script opens with a comment saying what it does; this file covers what span
 | mech_model.gd, tanker_model.gd | what a mech looks like and how it moves. TankerModel extends MechModel |
 | shots.gd, dust.gd | pooled bullets, rockets, sparks and dust. shots.gd decides who a blast hurts and shoves |
 | blast.gd | what a blast and a broken crate look like; `Blasts.LEVELS` is the EFFECTS setting |
+| blast_max.gd | EFFECTS MAX (PC only): rocket trails and blasts as soft smoke and fire, drawn by its own shaders |
 | brain.gd | plays one mech for the computer |
 | arena.gd, deck.gd, mesh_maker.gd | where cover is and what stops a shot; what it looks like; joining shapes into one mesh |
 | player_input.gd, touch_controls.gd | one player's buttons (`scripted` lets tests press them); the tablet's on-screen ones |

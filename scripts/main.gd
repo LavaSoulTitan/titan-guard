@@ -81,6 +81,7 @@ func start(what: Mode) -> void:
 	blasts = Blasts.new()
 	_world.add_child(blasts)
 	shots.arena = arena
+	blasts.shots = shots
 	shots.exploded.connect(blasts.burst)
 	shots.smoked.connect(blasts.trail)
 	arena.broke.connect(blasts.wreck)
@@ -619,7 +620,7 @@ func _speed_test() -> void:
 
 ## How much smoke and wreckage a blast throws out.
 func _next_effects() -> void:
-	Settings.effects = (Settings.effects + 1) % Blasts.LEVELS.size()
+	Settings.effects = (Settings.effects + 1) % Blasts.choices()
 	Settings.write()
 
 

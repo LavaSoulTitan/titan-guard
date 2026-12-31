@@ -81,7 +81,9 @@ slowly and speeds up, so it can be dodged. Where it lands it does up to 30 damag
 none beyond 6.5 metres or behind cover, and it shoves every mech near it, yours too. Crates break after eight blaster shots or
 one rocket nearby, and are back next round.
 
-**EFFECTS** on the menu and pause screen chooses how much fire, smoke and wreckage a blast throws out: FULL or LOW.
+**EFFECTS** on the menu and pause screen chooses how much fire, smoke and wreckage a blast throws out: LOW, FULL or
+MAX. MAX is for a PC with a strong graphics card: rockets leave thin lines of smoke, and blasts are a flash, a ring of dust and
+drifting smoke. The tablet has LOW and FULL.
 
 ## 1 player
 **1 PLAYER** is a match against the computer, with the same rules. Two buttons under it choose:

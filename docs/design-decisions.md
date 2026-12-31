@@ -31,12 +31,17 @@ The parent wants melee weapons, special abilities, several weapons on a mech, me
   Mech Brawler's effects ([list and pictures](mech-brawler-pvp-reference.md#guns)). The rule against rapid flashing holds: a
   blast swells and fades, and the camera dips once and never shakes.
 - **An EFFECTS setting**, because the parent wants the PC to look its best and the tablet to stay fast, as commercial games do
-  with video settings. The PC starts on FULL and the tablet on LOW.
+  with video settings. The PC starts on MAX and the tablet on LOW. MAX is never made or offered on the tablet.
 - **Build order, one playable step each:** 1 rocket pod on the left side, blasts, crates that break (built). 2 a hammer arm.
   3 the garage, with blaster, rockets, fist and hammer. 4 lift, speed, health and armour. 5 back packs and specials.
   6 upgrades and saving.
 - Played by the parent (2026-12-31): "the feel of rockets and the shove is good". On the PC they want a more realistic
-  rocket trail and explosions, with a MAX effects level that makes full use of a top graphics card. Concepts first.
+  rocket trail and explosions, with a MAX effects level that makes full use of a top graphics card.
+- **MAX is look B of three** (the parent, 2026-12-31): a thin twisting trail, a sharp flash, a ring of dust, grey smoke that
+  clears fast, and burning bits. It suits "the basic rocket launcher". A (a rolling fireball and a tall smoke column) and C
+  (thick smoke that hangs about and can hide a mech) are kept for powered-up rockets and the artillery weapons to come.
+  Built, not played. Claude's choices: a blast soon after another lights up less, so quick blasts never flicker, and the
+  dust ring stops just past the blast's reach, so it doesn't promise more than the blast does.
 - Claude's choices in step 1, guesses where the line above doesn't cover them: a rocket starts slowly and speeds up, so it can be dodged, and never curves, even
   on MAX. Four in a pod, and the reload button fills both weapons. Damage falls off with distance and cover stops a blast. A
   mech's own blast shoves it but doesn't hurt it. A crate takes eight blaster shots or one rocket nearby, and is back next

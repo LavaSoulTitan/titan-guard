@@ -8,9 +8,11 @@ extends Node3D
 ##   flames, smoke, bits: how many a blast throws out      lie: seconds wreckage stays on the floor
 ##   trail: a rocket's smoke trail keeps every nth puff      light: the blast lights up what is round it (never on the tablet)
 ##   marks: how many burn marks stay on the floor at once
+##   real: blasts and rocket trails are drawn by blast_max.gd instead, as real smoke and fire. The last row, PC only.
 const LEVELS := [
 	{"name": "LOW", "flames": 5, "smoke": 5, "bits": 6, "lie": 2.0, "trail": 3, "light": false, "marks": 3},
 	{"name": "FULL", "flames": 12, "smoke": 14, "bits": 18, "lie": 6.0, "trail": 1, "light": true, "marks": 8},
+	{"name": "MAX", "real": true, "flames": 0, "smoke": 0, "bits": 18, "lie": 6.0, "trail": 1, "light": true, "marks": 8},
 ]
 const BALL_TIME := 0.6         # seconds the bright middle of a fireball lasts
 const BALL_SIZE := 1.8         # how big it gets, from its middle to its edge, metres
@@ -18,6 +20,8 @@ const RING_TIME := 0.5
 const MARK_TIME := 25.0        # seconds a burn mark takes to fade
 const GRAVITY := 28.0
 
+var shots: Shots      # the rockets that MAX gives a flame and a line of smoke
+var real: BlastMax    # what draws MAX; never made on the tablet
 var _balls := []      # {node, left}
 var _rings := []      # {node, left}
 var _marks := []      # {node, left}
@@ -30,7 +34,16 @@ var _looks := {}      # the paints a bit can have
 var _trail := 0
 
 
+## How many rows of LEVELS can be chosen here: the tablet never gets the last one.
+static func choices() -> int:
+	return LEVELS.size() - 1 if Tablet.on else LEVELS.size()
+
+
 func _ready() -> void:
+	if not Tablet.on:
+		real = BlastMax.new()
+		real.blasts = self
+		add_child(real)
 	var ball := SphereMesh.new()
 	ball.radius = 1.0
 	ball.height = 2.0
@@ -89,17 +102,31 @@ func _ready() -> void:
 	for i in 90:
 		_smoke.append({"node": _thing(puff, pale if i % 3 == 0 else grey), "vel": Vector3.ZERO, "left": 0.0, "life": 1.0, "size": 1.0, "wait": 0.0})
 	var lump := BoxMesh.new()
-	_looks = {"hot": _fire(Color("ff9a3d"), false), "crate": _plain(Color("4d5a63")), "edge": _plain(Color("86929b"))}
+	_looks = {"hot": _fire(Color("ff9a3d"), false), "burn": _fire(Color("ffb060"), false), "crate": _plain(Color("4d5a63")), "edge": _plain(Color("86929b"))}
+	_looks.burn.emission_energy_multiplier = 4.0
 	for i in 70:
 		_bits.append({"node": _thing(lump, _looks.hot), "vel": Vector3.ZERO, "spin": Vector3.ZERO, "left": 0.0, "size": 0.3})
 
 
 func _level() -> Dictionary:
-	return LEVELS[Settings.effects]
+	return LEVELS[mini(Settings.effects, choices() - 1)]
+
+
+## True while blasts are drawn the MAX way.
+func real_now() -> bool:
+	return real != null and _level().get("real", false)
+
+
+## A glowing bit of wreckage thrown out of a MAX blast, which blast_max.gd follows with smoke.
+func burning_bit(at: Vector3, vel: Vector3) -> Dictionary:
+	return _bit(at, vel, randf_range(0.16, 0.28), randf_range(1.6, 2.6), _looks.burn)
 
 
 ## A rocket blew up here. on_floor: near enough to the deck to leave a ring and a burn mark on it.
 func burst(at: Vector3, on_floor: bool) -> void:
+	if real_now():
+		real.burst(at, on_floor)
+		return
 	var lv := _level()
 	var b: Dictionary = _take(_balls, "balls", _balls.size())
 	b.left = BALL_TIME
@@ -138,6 +165,8 @@ func burst(at: Vector3, on_floor: bool) -> void:
 
 ## One puff of a rocket's smoke trail.
 func trail(at: Vector3) -> void:
+	if real_now():
+		return      # blast_max.gd lays its own, finer line by following the rocket
 	_trail += 1
 	if _trail % int(_level().trail) == 0:
 		_puff(at, Vector3(randf_range(-0.3, 0.3), 0.5, randf_range(-0.3, 0.3)), 0.7, 0.7)
@@ -150,6 +179,8 @@ func wreck(middle: Vector3, size: Vector3, push: Vector3) -> void:
 		var from := middle + Vector3(randf_range(-0.5, 0.5), randf_range(-0.5, 0.5), randf_range(-0.5, 0.5)) * size
 		var out := (from - middle).normalized() + push * 0.8 + Vector3(0, 0.6, 0)
 		_bit(from, out * randf_range(4.0, 11.0), randf_range(0.25, 0.7), lv.lie * randf_range(0.7, 1.0), _looks.crate if i % 3 else _looks.edge)
+	if real_now():
+		real.cloud(middle, size)
 	for i in lv.smoke / 2:
 		_puff(middle + Vector3(randf_range(-0.5, 0.5), 0, randf_range(-0.5, 0.5)) * size, Vector3(0, randf_range(1.0, 2.5), 0), randf_range(1.2, 2.0), randf_range(1.0, 1.8))
 
@@ -177,7 +208,7 @@ func _puff(at: Vector3, vel: Vector3, size: float, life: float, wait := 0.0) -> 
 	s.node.visible = wait <= 0.0
 
 
-func _bit(at: Vector3, vel: Vector3, size: float, life: float, look: Material) -> void:
+func _bit(at: Vector3, vel: Vector3, size: float, life: float, look: Material) -> Dictionary:
 	var b: Dictionary = _take(_bits, "bits", _bits.size())
 	b.vel = vel
 	b.spin = Vector3(randf_range(-9, 9), randf_range(-9, 9), randf_range(-9, 9))
@@ -187,6 +218,7 @@ func _bit(at: Vector3, vel: Vector3, size: float, life: float, look: Material) -
 	b.node.position = at
 	b.node.scale = Vector3(size, size * randf_range(0.4, 1.0), size * randf_range(0.6, 1.4))
 	b.node.visible = true
+	return b
 
 
 func _physics_process(delta: float) -> void:

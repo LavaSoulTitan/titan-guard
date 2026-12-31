@@ -6,7 +6,6 @@ Delete a line when it is done, and record any decision in [design-decisions.md](
 - Modular mechs ([the plan](design-decisions.md#modular-mechs-the-parents-picks-2026-12-31-step-1-is-built-and-played-once)):
   the numbers for lift, speed, health and armour, and how upgrades are earned. Next to build: step 2, the hammer arm.
 - Still free for melee and changing weapon: the right stick click and the D-pad. Y is kept for the special.
-- Which realistic look for rocket trails and explosions on the PC (concept pictures shown 2026-12-31), as a MAX level of EFFECTS.
 - Should the computer use Tanker?
 - Should an empty gun reload by itself?
 - Arena hazards (geysers, lightning, ice) were only ideas in the concept pictures. Wanted in 3D?
@@ -23,6 +22,8 @@ Delete a line when it is done, and record any decision in [design-decisions.md](
 - Rockets: are both weapons at once too strong, and is the computer fair with them on each skill level?
 - The camera's dip, the three new sounds (rocket, explosion, crate), and sprint on a click of the left stick.
 - Crates: eight shots or one rocket. There are only four: more?
+- EFFECTS MAX on the PC (only seen in pictures drawn without a graphics card): how it looks moving, whether the first
+  rocket of a match stutters, the speed in split screen with several mechs firing, and whether the smoke is too dark.
 - Tablet: speed with blasts on EFFECTS LOW and FULL (unmeasured), and where ROCKET sits.
 - Cover shoving mechs whose parts touch it: leaning on cover, turning beside it, Tanker crouching beside it. Does it feel right?
 - Two mechs bumping: do they slip past each other easily enough, and is being nudged when you turn or crouch against a mech fair?

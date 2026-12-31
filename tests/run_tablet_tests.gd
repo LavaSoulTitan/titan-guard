@@ -120,6 +120,16 @@ func _run() -> void:
 	finger(1, button("ROCKET"), false)
 	check(a.rockets == Tuning.ROCKET_PACK - 1 and a.ammo == shots_left and a.yaw < yaw - 3.0, "ROCKET fires the left side, and can be dragged to aim too")
 	check(Settings.effects == 0 and Blasts.LEVELS[0].name == "LOW", "the tablet starts with EFFECTS: LOW")
+	Settings.effects = Blasts.LEVELS.size() - 1
+	Settings.write()
+	Settings.read()
+	var capped := Settings.effects
+	main._next_effects()
+	var after := Settings.effects
+	main._next_effects()
+	check(main.blasts.real == null and capped == 1 and after == 0 and Settings.effects == 1 and not main.blasts.real_now(), "EFFECTS: MAX is never made or offered on the tablet, even if the settings file asks for it")
+	Settings.effects = 0
+	Settings.write()
 	await secs(1.0)
 
 	finger(0, button("JUMP"), true)

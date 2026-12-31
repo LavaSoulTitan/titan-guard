@@ -37,6 +37,11 @@ func clear() -> void:
 		s.node.visible = false
 
 
+## Every rocket there is, flying or not: {node, live, dir, ...} (blast_max.gd gives each a flame and a line of smoke).
+func rockets() -> Array:
+	return _rockets
+
+
 func rockets_flying() -> int:
 	return _rockets.filter(func(r): return r.live).size()
 

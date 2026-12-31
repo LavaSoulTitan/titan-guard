@@ -432,6 +432,74 @@ func rockets(a: Mech, b: Mech) -> void:
 	check(not arm.visible and a.model._hull_bits.all(func(bit): return bit[0] != arm and not arm.is_ancestor_of(bit[0])), "the arm the pod replaced can't bump into anything")
 
 
+## EFFECTS: MAX, a PC's richest level: a rocket's thin line of smoke and a blast of real smoke, which never flashes.
+func max_effects(a: Mech, b: Mech) -> void:
+	var real: BlastMax = main.blasts.real
+	var top := Blasts.LEVELS.size() - 1
+	check(Blasts.LEVELS[top].name == "MAX" and Settings.effects == top and real != null and main.blasts.real_now(), "a PC starts on EFFECTS: MAX")
+	Settings.effects = 0
+	var seen := []
+	for i in 3:
+		main._next_effects()
+		seen.append(Blasts.LEVELS[Settings.effects].name)
+	check(seen == ["FULL", "MAX", "LOW"], "the EFFECTS button goes round LOW, FULL and MAX")
+	Settings.effects = top
+	main.arena.restore()
+	place(b, Vector3(30, 0, 2), Vector3(30, 0, 30))
+	place(a, Vector3(30, 0, 32), b.global_position + Mech.CHEST)
+	await secs(5.0)                        # the smoke of the blasts before has gone
+	check(real.puffs_out() == 0 and real.glare() == 0.0, "five seconds after the last blast its smoke and light have gone")
+	var laid := real.threads_made
+	a.input.fire2 = true
+	await secs(0.05)
+	a.input.fire2 = false
+	await secs(0.5)
+	check(real.threads_made > laid + 20, "a flying rocket lays a thin line of smoke (%d patches in half a second)" % (real.threads_made - laid))
+	check(main.blasts._smoke.all(func(s): return s.left <= 0.0) and real._rockets.any(func(r): return r.live), "in place of the puffs of the other levels, with a flame at its tail")
+	var glare := []
+	for i in 240:
+		await physics_frame
+		glare.append(real.glare())
+	var peak: float = glare.max()
+	var at: int = glare.find(peak)
+	var first: int = glare.find(glare.filter(func(g): return g > 0.0)[0])
+	var falls := true
+	for i in range(at + 1, glare.size()):
+		falls = falls and glare[i] <= glare[i - 1] + 0.001
+	check(peak > 5.0 and peak <= BlastMax.LIGHT_PEAK and at - first <= 8, "the blast lights up the deck in a moment (to %.0f)" % peak)
+	check(falls and glare[mini(at + 36, glare.size() - 1)] > peak * 0.15, "and that light only goes down from there, slowly (%.0f%% is left after 0.3 s)" % (100.0 * glare[mini(at + 36, glare.size() - 1)] / peak))
+	check(real.puffs_out() > 50 and main.blasts._flames.all(func(f): return f.left <= 0.0), "the blast is smoke and haze (%d patches), not the fireball of the other levels" % real.puffs_out())
+	check(main.blasts.bits_out() >= 6, "burning bits fly out of it")
+	await secs(5.0)
+	check(real.puffs_out() == 0, "five seconds later the smoke has cleared")
+	# two blasts close together: the second lights up much less, so quick blasts glow and never flicker
+	for k in real._marks:
+		k.t = BlastMax.MARK_TIME
+		k.node.visible = false
+	var hanging := real.puffs_out()
+	real.burst(Vector3(30, 1, 10), true)
+	await secs(0.25)
+	check(real.puffs_out() > hanging + 100 and real._marks.any(func(k): return k.node.visible), "a blast on the deck also throws out a ring of dust and leaves a burn mark")
+	var before := real.glare()
+	real.burst(Vector3(30, 1, 12), true)
+	await secs(0.06)
+	check(real.glare() - before < peak * 0.5 and real.glare() <= BlastMax.LIGHT_PEAK, "a second blast a quarter of a second after the first adds less than half its light (%.0f on top of %.0f)" % [real.glare() - before, before])
+	await secs(5.0)
+	# the other levels leave all of this alone
+	Settings.effects = top - 1
+	laid = real.threads_made
+	place(b, Vector3(30, 0, 2), Vector3(30, 0, 30))
+	place(a, Vector3(30, 0, 32), b.global_position + Mech.CHEST)
+	await secs(0.1)
+	a.input.fire2 = true
+	await secs(0.05)
+	a.input.fire2 = false
+	await secs(1.5)
+	check(real.threads_made == laid and real.puffs_out() == 0 and real.glare() == 0.0 and main.blasts._smoke.any(func(s): return s.left > 0.0), "on FULL a rocket and its blast look as they did before")
+	Settings.effects = top
+	await secs(2.0)
+
+
 ## How many degrees player 2 (on controller 5) turns in 0.3 s with the stick right over.
 func turned() -> float:
 	var from: float = main.mechs[1].yaw
@@ -1235,6 +1303,9 @@ func _run() -> void:
 	main.time_left = Tuning.ROUND_TIME
 
 	await rockets(a, b)
+	main.time_left = Tuning.ROUND_TIME
+
+	await max_effects(a, b)
 	main.time_left = Tuning.ROUND_TIME
 
 	# cover: a tall block stops shots, a low one is fired over
