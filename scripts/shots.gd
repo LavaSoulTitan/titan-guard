@@ -2,10 +2,20 @@ class_name Shots
 extends Node3D
 ## All the bullets. Each flies one straight line from the gun barrel, in full 3D, and stops
 ## at the first thing in its way. Only a player on MAX aim assist has shots that curve a little (_curve). Bullets and sparks are reused, never made during a fight.
+## Rockets fly a straight line too, but start slowly and speed up, and blow up where they land (_explode).
+## This file decides who a blast hurts and shoves; blast.gd draws it.
 
 signal made_sound(what: String, at: Vector3, strength: float)
+signal exploded(at: Vector3, on_floor: bool)
+signal smoked(at: Vector3)                  # a rocket left a puff of smoke behind
 
 const COUNT := 80
+const ROCKETS := 12
+const PUFF_GAP := 0.045                     # seconds between the puffs of a rocket's trail
+
+var arena: Arena                            # for the crates a shot or a blast can break
+var mechs: Array = []                       # every mech in the match: a blast shoves them all
+var _rockets := []      # {node, live, dir, speed, left, by, puff}
 
 var _shots := []        # {node, live, vel, left, by, catch}
 var _sparks := []       # {node, left}
@@ -17,12 +27,23 @@ func _ready() -> void:
 		_shots.append({"node": n, "live": false, "vel": Vector3.ZERO, "left": 0.0, "by": null, "catch": 0.0})
 	for i in 32:
 		_sparks.append({"node": _glow(Vector3.ONE * 0.7), "left": 0.0})
+	for i in ROCKETS:
+		_rockets.append({"node": _rocket(), "live": false, "dir": Vector3.FORWARD, "speed": 0.0, "left": 0.0, "by": null, "puff": 0.0})
 
 
 func clear() -> void:
-	for s in _shots:
+	for s in _shots + _rockets:
 		s.live = false
 		s.node.visible = false
+
+
+## Every rocket there is, flying or not: {node, live, dir, ...} (blast_max.gd gives each a flame and a line of smoke).
+func rockets() -> Array:
+	return _rockets
+
+
+func rockets_flying() -> int:
+	return _rockets.filter(func(r): return r.live).size()
 
 
 func live_count() -> int:
@@ -69,6 +90,9 @@ func _physics_process(delta: float) -> void:
 			s.node.visible = false
 		else:
 			s.node.position = to
+	for r in _rockets:
+		if r.live:
+			_fly(r, delta)
 	for k in _sparks:
 		if k.left > 0.0:
 			k.left -= delta
@@ -107,12 +131,131 @@ func _land(hit: Dictionary, by: Mech) -> void:
 		hit.collider.take_hit(Tuning.SHOT_DAMAGE * by.power, by)
 	else:
 		made_sound.emit("hit_cover", hit.position, 1.0)
+		if arena and not hit.collider is Mech:
+			arena.hurt(hit.collider, Tuning.SHOT_DAMAGE * by.power, (hit.position - by.global_position).normalized())
 	for k in _sparks:
 		if k.left <= 0.0:
 			k.left = 0.12
 			k.node.position = hit.position
 			k.node.visible = true
 			return
+
+
+# ---------- rockets ----------
+
+## A rocket leaves the pod. If the pod is poked into cover, or cover is between the mech and its pod, it blows up there.
+func launch(by: Mech, pivot: Vector3, muzzle: Vector3, at: Vector3) -> void:
+	var dir := (at - muzzle).normalized()
+	if dir.dot(muzzle - pivot) <= 0.0:       # aiming closer than the front of the pod
+		dir = (muzzle - pivot).normalized()
+	var inside := Vector3(by.global_position.x, pivot.y, by.global_position.z)
+	for leg in [[inside, pivot], [pivot, muzzle]]:
+		var hit := _ray(leg[0], leg[1], by)
+		if hit:
+			_explode(hit.position, (leg[1] - leg[0]).normalized(), by, hit.collider)
+			return
+	for r in _rockets:
+		if r.live:
+			continue
+		r.live = true
+		r.dir = dir
+		r.speed = Tuning.ROCKET_START
+		r.left = Tuning.ROCKET_LIFE
+		r.by = by
+		r.puff = 0.0
+		r.node.visible = true
+		r.node.look_at_from_position(muzzle, muzzle + dir, Vector3.UP if absf(dir.y) < 0.98 else Vector3.RIGHT)
+		return
+
+
+func _fly(r: Dictionary, delta: float) -> void:
+	r.speed = minf(r.speed + Tuning.ROCKET_PUSH * delta, Tuning.ROCKET_TOP)
+	var from: Vector3 = r.node.position
+	var to: Vector3 = from + r.dir * r.speed * delta
+	var hit := _ray(from, to, r.by)
+	r.left -= delta
+	if hit or r.left <= 0.0:
+		r.live = false
+		r.node.visible = false
+		_explode(hit.position if hit else to, r.dir, r.by, hit.collider if hit else null)
+		return
+	r.node.position = to
+	r.puff -= delta
+	if r.puff <= 0.0:
+		r.puff = PUFF_GAP
+		smoked.emit(from - r.dir * 0.8)
+
+
+## A blast: it hurts the other side's mechs, less the further off they are, and shoves every mech near it, the one
+## that fired it as well (which is not hurt by it: Claude's choice). Cover in between stops both. It breaks crates.
+## `direct` is what the rocket landed on, or null.
+func _explode(at: Vector3, dir: Vector3, by: Mech, direct: Object) -> void:
+	var from := at - dir * 0.3               # just outside whatever it landed on
+	var hurt := false
+	for m: Mech in mechs:
+		if not is_instance_valid(m):
+			continue
+		var feet := m.global_position
+		var near := Vector3(feet.x, clampf(at.y, feet.y + 0.4, feet.y + m._shape.height - 0.4), feet.z)
+		var gap := maxf(at.distance_to(near) - Mech.KINDS[m.kind].radius, 0.0)
+		m.jolt(clampf(1.0 - at.distance_to(m.chest()) / Tuning.CAM_KICK_FAR, 0.0, 1.0))
+		var part := clampf((Tuning.BLAST_REACH - gap) / (Tuning.BLAST_REACH - Tuning.BLAST_FULL), 0.0, 1.0)
+		if part <= 0.0 or not (m == direct or _open(from, near) or _open(from, m.chest())):
+			continue
+		if m.team != by.team and m.alive and m.can_act:
+			m.take_hit(Tuning.ROCKET_DAMAGE * part * by.power, by)
+			hurt = true
+		var away := m.chest() - from
+		away.y = 0.0
+		m.shove((away.normalized() * Tuning.BLAST_SHOVE + Vector3(0, Tuning.BLAST_LIFT, 0)) * part)
+	if arena:
+		for c in arena.crates():
+			var half: Vector3 = c[2] / 2.0
+			var near: Vector3 = at.clamp(c[1] - half, c[1] + half)
+			var part := clampf((Tuning.BLAST_REACH - at.distance_to(near)) / (Tuning.BLAST_REACH - Tuning.BLAST_FULL), 0.0, 1.0)
+			if part > 0.0:
+				arena.hurt(c[0], Tuning.ROCKET_DAMAGE * Tuning.BLAST_CRATES * part * by.power, (c[1] - from).normalized())
+	made_sound.emit("explosion", at, 1.0)
+	if hurt:
+		made_sound.emit("hit", at, 1.0)      # the ring that tells you that you hit
+	exploded.emit(at, at.y < 2.5)
+
+
+## Nothing solid between a blast and a spot.
+func _open(from: Vector3, to: Vector3) -> bool:
+	var q := PhysicsRayQueryParameters3D.create(from, to, Arena.WORLD_LAYER)
+	return get_world_3d().direct_space_state.intersect_ray(q).is_empty()
+
+
+func _rocket() -> Node3D:
+	var n := Node3D.new()
+	var dark := StandardMaterial3D.new()
+	dark.albedo_color = Color("3a3f47")
+	dark.metallic = 0.4
+	var red := StandardMaterial3D.new()
+	red.albedo_color = Color("c8402a")
+	# it looks along -Z; a tube stands up, so each is laid down
+	for part in [[0.17, 0.17, 1.0, 0.0, dark], [0.02, 0.17, 0.4, -0.7, red]]:
+		var body := MeshInstance3D.new()
+		body.mesh = CylinderMesh.new()
+		body.mesh.top_radius = part[0]
+		body.mesh.bottom_radius = part[1]
+		body.mesh.height = part[2]
+		body.mesh.radial_segments = 10
+		body.mesh.rings = 0
+		body.rotation.x = -PI / 2.0
+		body.position.z = part[3]
+		body.material_override = part[4]
+		body.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		n.add_child(body)
+	var flame := _glow(Vector3(0.24, 0.24, 1.1))
+	remove_child(flame)
+	flame.position.z = 1.05
+	flame.visible = true
+	n.add_child(flame)
+	n.visible = false
+	add_child(n)
+	return n
 
 
 func _ray(from: Vector3, to: Vector3, by: Mech) -> Dictionary:

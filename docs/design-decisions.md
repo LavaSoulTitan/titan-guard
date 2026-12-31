@@ -15,20 +15,43 @@ Things nobody has judged yet are in [todo.md](todo.md). Numbers are in scripts/t
 | Every mech has the same speed, jump, health and blaster for now | Claude's choice, so that a match is fair. To be replaced: see "Direction". |
 | Weapon damage is not copied from Mech Brawler | It was tuned against robots: a knock-out took from one shot to 29 seconds. |
 
-## Direction (the parent, 2026-12-30; nothing designed or built yet)
-- **Next:** another weapon, and working out the mechanics below. How they work is open and may change.
-- **Melee weapons and special abilities are wanted.** They need not work as they did in Mech Brawler.
-- **Arms are modular parts, not fixed limbs.** An arm may hold a melee weapon or punch, or a weapon mount on the shoulder may
-  replace it. A mech may carry several weapons, chosen on a character screen with slots for attachments.
-- **Mechs will differ** in speed, strength (how much weapon they can carry), health, armour and so on, with ways to upgrade these.
-- **It has to pack a punch.** The designer loves big impacts, explosions, weapon effects and excitement, and things in the arena
-  that break. They love some of Mech Brawler's effects, above all those of its rarest weapons
-  ([list and pictures](mech-brawler-pvp-reference.md#guns)). The rule against rapid flashing still holds.
+## Modular mechs (the parent's picks, 2026-12-31; step 1 is built and played once)
+The parent wants melee weapons, special abilities, several weapons on a mech, mechs that differ, and upgrades.
+- **Three places to fit things: left side, right side and back** (picture B; not chosen: arms plus shoulder mounts, or every
+  part swaps). A side takes an arm, which punches or holds a melee weapon, or a weapon mount in its place. The back pack
+  gives the special.
+- **Each trigger works its own side:** RT the right, LT the left. Sprint moved to a click of the left stick to free LT. Y is
+  kept for the special.
+- **A blast may shove a mech** (the parent: "shoves are fine"). It can still steer, shoot, jump and dodge: nothing stuns or slows.
+- **EVEN MATCH will be on by default:** a fight is fair whatever has been unlocked, and the skill is in choosing the mech and
+  what it carries.
+- **Mechs will differ** in lift (how much they can carry), speed, health and armour, with upgrades. No numbers are agreed.
+- **The garage** lists the three places beside the mech (picture E, over labels round the mech), so it fits half a split screen.
+- **It has to pack a punch.** The designer loves big impacts, explosions, weapon effects and things that break, and some of
+  Mech Brawler's effects ([list and pictures](mech-brawler-pvp-reference.md#guns)). The rule against rapid flashing holds: a
+  blast swells and fades, and the camera dips once and never shakes.
+- **An EFFECTS setting**, because the parent wants the PC to look its best and the tablet to stay fast, as commercial games do
+  with video settings. The PC starts on MAX and the tablet on LOW. MAX is never made or offered on the tablet.
+- **Build order, one playable step each:** 1 rocket pod on the left side, blasts, crates that break (built). 2 a hammer arm.
+  3 the garage, with blaster, rockets, fist and hammer. 4 lift, speed, health and armour. 5 back packs and specials.
+  6 upgrades and saving.
+- Played by the parent (2026-12-31): "the feel of rockets and the shove is good". On the PC they want a more realistic
+  rocket trail and explosions, with a MAX effects level that makes full use of a top graphics card.
+- **MAX is look B of three** (the parent, 2026-12-31): a thin twisting trail, a sharp flash, a ring of dust, grey smoke that
+  clears fast, and burning bits. It suits "the basic rocket launcher". A (a rolling fireball and a tall smoke column) and C
+  (thick smoke that hangs about and can hide a mech) are kept for powered-up rockets and the artillery weapons to come.
+  Played by the parent on the PC (2026-12-31): "rockets look amazing". Split screen and a long match are not judged yet.
+  Claude's choices: a blast soon after another lights up less, so quick blasts never flicker, and the
+  dust ring stops just past the blast's reach, so it doesn't promise more than the blast does.
+- Claude's choices in step 1, guesses where the line above doesn't cover them: a rocket starts slowly and speeds up, so it can be dodged, and never curves, even
+  on MAX. Four in a pod, and the reload button fills both weapons. Damage falls off with distance and cover stops a blast. A
+  mech's own blast shoves it but doesn't hurt it. A crate takes eight blaster shots or one rocket nearby, and is back next
+  round. Until the garage exists, every mech has the blaster on the right and the pod in place of its left arm.
 
 ## Movement (settled)
 - Turning, aiming speed and camera distance. Up/down aim is inverted by default, with a switch for each player.
 - Jumps are massive metal: explosive take-off, fast drop, hard landing, never floaty. Early ones felt like low gravity.
-- Sprint (hold LT) has its own long, leaning stride with both feet off the floor: a sped-up walk "looked a little odd".
+- Sprint (a click of the left stick since 2026-12-31, not yet played; it was hold LT) has its own long, leaning stride with both feet off the floor: a sped-up walk "looked a little odd".
 - Dodge: a low, fast hop, LB left and RB right (the parent's pick), always straight sideways. It shares one BOOST store with
   the sprint, so both come in short bursts. Both were added because the game felt "one paced".
 - Crouch (B, tap on and off): the parent asked for a way to duck.

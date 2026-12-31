@@ -36,6 +36,8 @@ const RUN_LIFT := 0.62             # how much higher a foot swings: a heel kick,
 const RUN_ARMS := 0.75
 
 const GUN_POST := 0.45             # from the shoulder up to the middle of the gun
+const POD_UP := Vector3(0.05, 1.15, 0)  # from the left shoulder joint up to where the rocket pod turns
+const POD_BARREL := 0.9            # from there to the front of the pod
 
 var hull: Node3D
 var gun: Node3D
@@ -46,6 +48,9 @@ var _legs_print: Array = []
 var _hull_bits: Array = []         # [piece, its corners] for measure
 var _leg_bits: Array = []
 var barrel := Mech.BARREL          # from there to the end of the barrel
+var pod: Node3D                    # the rocket pod, on a mount that takes the place of the left arm
+var pod_at := Vector3(-1.85, 5.2, 0.7)   # where the pod turns, from the mech's feet; rockets start from here
+var _noses: Array = []             # the rockets you can see in the pod
 var step_sound := "step"          # what is heard each time gait() has gone half way round
 var _pelvis: Node3D
 var _thigh: Array = []
@@ -119,6 +124,8 @@ func _prints_of(bits: Array, turn: float) -> Array:
 ## Call it before the tablet joins the pieces up.
 func _note_pieces(body: Node3D, legs := true) -> void:
 	for m: MeshInstance3D in body.find_children("*", "MeshInstance3D", true, false):
+		if not _arm[0].visible and (m == _arm[0] or _arm[0].is_ancestor_of(m)):
+			continue               # the arm the rocket pod replaced isn't there to bump into anything
 		# a part built in code hangs on the piece that moves it, and the tablet swaps it for a joined one
 		var piece: Node3D = m.get_parent() if m.material_override else m
 		var corners := PackedVector3Array()
@@ -159,6 +166,7 @@ func setup(colour: Color) -> void:
 			if looks.has(look):
 				m.set_surface_override_material(i, looks[look])
 	_build_gun(looks.Dark, looks.Orange)
+	_build_pod(looks.Dark, looks.Orange)
 	_note_pieces(body)
 	if Tablet.on:
 		_light = Tablet.lighten(self, _paint)
@@ -274,14 +282,60 @@ func _reach(i: int, ahead: float, height: float, tilt: float, lean: float) -> vo
 	foot[i].rotation = Vector3(tilt - hip - knee, 0, 0)
 
 
+## Where the pod is now, after all the leaning and bobbing (mech.gd asks after each pose()). `way` is where the
+## hull looks, radians.
+func find_pod(way: float) -> void:
+	pod_at = Basis(Vector3.UP, way).inverse() * (hull.global_transform * pod.position - get_parent().global_position)
+
+
 ## Turn the gun on its shoulder post to point at a spot in the world.
 func point_gun(at: Vector3) -> void:
-	var d := hull.global_transform.orthonormalized().affine_inverse() * at - gun.position * SIZE
+	_point(gun, at)
+
+
+func point_pod(at: Vector3) -> void:
+	_point(pod, at)
+
+
+func _point(what: Node3D, at: Vector3) -> void:
+	var d := hull.global_transform.orthonormalized().affine_inverse() * at - what.position * SIZE
 	if d.length() > 0.1:
-		gun.rotation = Vector3(-atan2(d.y, Vector2(d.x, d.z).length()), atan2(d.x, d.z), 0)
+		what.rotation = Vector3(-atan2(d.y, Vector2(d.x, d.z).length()), atan2(d.x, d.z), 0)
 
 
-# ---------- the blaster on the right shoulder ----------
+## Show as many rockets in the pod as it has left. (The tablet's pod is one piece, so there it always looks full.)
+func show_rockets(left: int) -> void:
+	for i in _noses.size():
+		if is_instance_valid(_noses[i]):
+			_noses[i].visible = i < left
+
+
+# ---------- the rocket pod in place of the left arm ----------
+
+## The left arm comes off at the shoulder. A capped mount takes its place, and the pod turns on a post above it,
+## as the blaster does on the other shoulder. It is kept narrow: no wider than the arm it replaces.
+## (The model looks along +Z and its left is +X.)
+func _build_pod(dark: Material, trim: Material) -> void:
+	_arm[0].visible = false
+	var joint: Vector3 = _arm[0].position * SIZE
+	# the mount doesn't move, so it is part of the hull
+	_box(hull, Vector3(0.5, 0.7, 0.7), joint + Vector3(0.05, 0, 0), dark)
+	_box(hull, Vector3(0.62, 0.34, 0.84), joint + Vector3(0.05, 0.3, 0), _paint)
+	_box(hull, Vector3(0.66, 0.1, 0.88), joint + Vector3(0.05, 0.1, 0), trim)
+	_tube(hull, 0.2, POD_UP.y - 0.75, joint + Vector3(POD_UP.x, (POD_UP.y - 0.25) / 2.0, 0), dark, false)
+	pod = Node3D.new()
+	pod.name = "Pod"
+	pod.position = (joint + POD_UP) / SIZE
+	hull.add_child(pod)
+	var red := _worn(Color("c8402a"))
+	_box(pod, Vector3(1.0, 0.96, 1.4), Vector3(0, 0, 0.1), _paint)
+	_box(pod, Vector3(1.04, 1.0, 0.18), Vector3(0, 0, 0.45), trim)
+	_box(pod, Vector3(0.7, 0.5, 0.25), Vector3(0, 0, -0.7), dark)
+	for x in [-0.24, 0.24]:
+		for y in [-0.23, 0.23]:
+			_tube(pod, 0.19, 0.14, Vector3(x, y, POD_BARREL - 0.07), dark)
+			_noses.append(_tube(pod, 0.14, 0.3, Vector3(x, y, POD_BARREL + 0.05), red, true, 0.02))
+
 
 func _build_gun(dark: Material, trim: Material) -> void:
 	var steel := _worn(Color("8b919c"))
@@ -310,9 +364,10 @@ func _box(to: Node3D, size: Vector3, at: Vector3, look: Material) -> void:
 	_add(to, mesh, at, look)
 
 
-func _tube(to: Node3D, radius: float, length: float, at: Vector3, look: Material, forward := true) -> void:
+## `tip`: the radius of its front end, for a cone (left out, it is a plain tube).
+func _tube(to: Node3D, radius: float, length: float, at: Vector3, look: Material, forward := true, tip := -1.0) -> MeshInstance3D:
 	var mesh := CylinderMesh.new()
-	mesh.top_radius = radius / SIZE
+	mesh.top_radius = (radius if tip < 0.0 else tip) / SIZE
 	mesh.bottom_radius = radius / SIZE
 	mesh.height = length / SIZE
 	mesh.radial_segments = 24
@@ -320,6 +375,7 @@ func _tube(to: Node3D, radius: float, length: float, at: Vector3, look: Material
 	var i := _add(to, mesh, at, look)
 	if forward:
 		i.rotation.x = PI / 2.0
+	return i
 
 
 func _add(to: Node3D, mesh: Mesh, at: Vector3, look: Material) -> MeshInstance3D:

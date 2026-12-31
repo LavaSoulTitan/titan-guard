@@ -13,6 +13,7 @@ static var volume := 0                  # a row of VOLUMES
 static var opponents := 1               # computer mechs in a 1 player match (1 to 3)
 static var skill := 0                   # a row of Tuning.SKILLS
 static var picture := 1                 # a row of Tablet.PICTURES (only used on the tablet)
+static var effects := 1                 # a row of Blasts.LEVELS: how much smoke, wreckage and light a blast makes
 
 
 static func read() -> void:
@@ -24,6 +25,7 @@ static func read() -> void:
 	opponents = 1
 	skill = 0
 	picture = 1
+	effects = 0 if Tablet.on else Blasts.choices() - 1      # the tablet starts on the lightest, a PC on the richest
 	var f := ConfigFile.new()
 	if f.load(path) != OK:
 		return
@@ -31,6 +33,7 @@ static func read() -> void:
 	opponents = clampi(int(f.get_value("computer", "opponents", 1)), 1, 3)
 	skill = clampi(int(f.get_value("computer", "skill", 0)), 0, Tuning.SKILLS.size() - 1)
 	picture = clampi(int(f.get_value("tablet", "picture", 1)), 0, Tablet.PICTURES.size() - 1)
+	effects = clampi(int(f.get_value("picture", "effects", effects)), 0, Blasts.choices() - 1)
 	for i in 2:
 		invert_y[i] = bool(f.get_value("aim", "invert_y_p%d" % (i + 1), true))
 		mech[i] = clampi(int(f.get_value("mechs", "p%d" % (i + 1), 0)), 0, Mech.KINDS.size() - 1)
@@ -49,4 +52,5 @@ static func write() -> void:
 	f.set_value("computer", "opponents", opponents)
 	f.set_value("computer", "skill", skill)
 	f.set_value("tablet", "picture", picture)
+	f.set_value("picture", "effects", effects)
 	f.save(path)

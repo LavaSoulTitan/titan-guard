@@ -2,7 +2,7 @@ class_name TouchControls
 extends Control
 ## Buttons on the tablet's screen for player 1. Left thumb: a stick that appears where the thumb lands;
 ## push it well past its ring to sprint. Right thumb: drag anywhere to aim, also from a button, so FIRE
-## can be held while aiming. player_input.gd reads it like a controller.
+## (the blaster) or ROCKET can be held while aiming. player_input.gd reads it like a controller.
 
 signal pause_pressed
 
@@ -17,6 +17,7 @@ const BUTTONS := {
 	"DODGE L": [Vector2(-470, 700), 70.0],
 	"DODGE R": [Vector2(-90, 600), 70.0],
 	"RELOAD": [Vector2(-285, 575), 70.0],
+	"ROCKET": [Vector2(-490, 500), 85.0],
 }
 const PAUSE := Rect2(170, 20, 80, 66)     # from the middle of the screen, next to the clock
 
@@ -139,14 +140,14 @@ func _draw() -> void:
 		var at: Vector2 = BUTTONS[b][0] + Vector2(w, 0)
 		var r: float = BUTTONS[b][1]
 		var held: bool = b in _held.values()
-		draw_circle(at, r, Color(1.0, 0.55, 0.2, 0.55 if held else 0.35) if b == "FIRE" else Color(0.05, 0.07, 0.12, 0.7 if held else 0.4))
+		draw_circle(at, r, Color(1.0, 0.55, 0.2, 0.55 if held else 0.35) if b in ["FIRE", "ROCKET"] else Color(0.05, 0.07, 0.12, 0.7 if held else 0.4))
 		draw_arc(at, r, 0, TAU, 48, Color(1, 1, 1, 0.9 if held else 0.55), 4.0)
 		if b.begins_with("DODGE"):
 			var s := -1.0 if b.ends_with("L") else 1.0
 			draw_colored_polygon([at + Vector2(s * 34, -10), at + Vector2(-s * 14, -38), at + Vector2(-s * 14, 18)], Color.WHITE)
 			_word(font, "DODGE", at + Vector2(0, 42), 20)
 		else:
-			_word(font, b, at + Vector2(0, 10), 34 if b == "FIRE" else (26 if b == "JUMP" else 22))
+			_word(font, b, at + Vector2(0, 10), 34 if b == "FIRE" else (26 if b in ["JUMP", "ROCKET"] else 22))
 	var p := Rect2(PAUSE.position + Vector2(w / 2.0, 0), PAUSE.size)
 	draw_rect(p, Color(0.05, 0.07, 0.12, 0.88))
 	for x in [26, 44]:

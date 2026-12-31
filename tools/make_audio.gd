@@ -79,6 +79,32 @@ func _initialize() -> void:
 		noise(b, 0.0, 0.2, 2200, 400, 1.0, 22.0)
 		tone(b, 0.0, 0.1, 140, 70, 0.7, 28.0)
 		band(b, 0.02, 0.2, 1200, 2.0, 0.3, 20.0))
+	# a rocket leaving its pod: a thump, then a roar of flame that rises as it goes
+	make("rocket", 1.0, func(b: Buf):
+		tone(b, 0.0, 0.18, 170, 60, 1.1, 16.0)
+		noise(b, 0.0, 0.04, 9000, 3000, 0.8, 70.0)
+		noise(b, 0.0, 0.95, 900, 4200, 1.3, 3.6, 300.0)
+		band(b, 0.03, 0.9, 700, 1.4, 1.2, 4.5)
+		metal(b, 0.0, 0.12, 260, 0.3, 30.0, 5, 1.0))
+	# a rocket blowing up: a crack, a boom you feel in the chest, a long roar, and bits raining down
+	make("explosion", 2.4, func(b: Buf):
+		noise(b, 0.0, 0.05, 12000, 4000, 1.2, 55.0)
+		tone(b, 0.0, 1.7, 72, 24, 1.7, 3.0)
+		tone(b, 0.0, 0.35, 170, 50, 1.2, 9.0)
+		noise(b, 0.0, 1.9, 2600, 120, 1.9, 3.2)
+		band(b, 0.0, 0.7, 300, 1.2, 2.2, 6.0)
+		metal(b, 0.08, 0.9, 105, 0.4, 5.0)
+		rubble(b, 0.5, 18, 0.18))
+	# a crate smashed open: plate tearing and crunching, then pieces clattering over the deck
+	make("crate_break", 1.3, func(b: Buf):
+		noise(b, 0.0, 0.03, 9000, 3000, 0.9, 80.0)
+		metal(b, 0.0, 0.8, 170, 0.9, 6.5, 11)
+		tone(b, 0.0, 0.22, 140, 48, 1.0, 14.0)
+		noise(b, 0.0, 0.35, 3500, 500, 1.3, 11.0)
+		band(b, 0.02, 0.3, 900, 1.6, 1.0, 12.0)
+		metal(b, 0.14, 0.5, 430, 0.3, 10.0)
+		metal(b, 0.31, 0.4, 610, 0.2, 13.0)
+		rubble(b, 0.25, 12, 0.2))
 	# A mech bumping into things. Three things to bump into: "metal" is a container (a big hollow steel box: it booms
 	# and rings on), "plate" is the wall and the steel crates (thick, solid: a short hard clank), "stone" is a
 	# barrier (a dull thud and grit, no ring). And three ways: a bash at speed, a tap, and a scrape along it.

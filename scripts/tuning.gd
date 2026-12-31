@@ -95,6 +95,30 @@ const MAGAZINE := int(MAGAZINE_TIME / SHOT_GAP + 0.5)    # so a faster gun holds
 const RELOAD_TIME := 2.0       # it can't fire for this long; every reload fills the magazine, and they never run out
 const AMMO_LOW := 0.25         # the display warns when less than this part of the magazine is left
 
+# Rocket launcher, in place of the left arm (left trigger). A rocket leaves slowly and speeds up as it flies, so it can
+# be dodged, and it blows up on the first thing it touches. The blast hurts less further out, and cover stops it.
+const ROCKET_START := 16.0     # metres a second as it leaves the pod
+const ROCKET_PUSH := 38.0      # and this much faster every second
+const ROCKET_TOP := 48.0       # its top speed, slower than a blaster shot (30 m takes about 0.9 s)
+const ROCKET_LIFE := 4.0
+const ROCKET_GAP := 1.1        # seconds between rockets
+const ROCKET_PACK := 4         # rockets in the pod
+const ROCKET_RELOAD := 3.0     # seconds to fill the pod; the reload button fills the blaster and the pod together
+const ROCKET_DAMAGE := 30.0    # to a mech it hits, or one within BLAST_FULL of the blast
+const BLAST_FULL := 2.0        # metres from the blast to a mech's side for full damage
+const BLAST_REACH := 6.5       # no damage or shove from here outwards
+const BLAST_SHOVE := 12.0      # how fast a mech at the middle of a blast is thrown back, metres a second
+const BLAST_LIFT := 4.0         # and up: a small hop
+const SHOVE_SLIDE := 0.4       # seconds its feet grip less, so it slides. It can still steer, jump, dodge and shoot.
+const SHOVE_GRIP := 0.25       # part of its usual grip in that time
+const CRATE_HEALTH := 60.0     # a crate breaks after this much: eight blaster shots
+const BLAST_CRATES := 4.0      # a blast does this many times its damage to a crate: one rocket anywhere near smashes it
+# A blast thumps each player's camera, harder the nearer it is. One dip that fades, never a rattle.
+const CAM_KICK := 0.55         # metres the camera drops at a blast right beside the mech
+const CAM_KICK_FOV := 3.0      # degrees the picture widens with it
+const CAM_KICK_TIME := 0.45    # seconds until it has faded
+const CAM_KICK_FAR := 40.0     # no thump from a blast further away than this
+
 # Being hit. Longer than SHOT_GAP on purpose: rapid flashing is unsafe for some people's eyes.
 const HIT_GLOW := 0.5
 
@@ -113,13 +137,14 @@ const TARGET_RESPAWN := 3.0    # practice targets come back after this long
 #   hides: it goes behind cover when hurt or empty                  speed: part of full walking speed
 #   shooters: how many opponents fire at the same time; the others wait their turn
 #   dodge: chance that it dodges after being hit (0 to 1)
+#   rockets: chance that it fires a rocket as it starts a burst (0 to 1)
 const SKILLS := [
 	{"name": "EASY", "turn": 0.5, "react": 0.7, "miss": 3.0, "lead": 0.3, "burst": 0.8, "rest": 1.4,
-		"top_up": 0.0, "hides": false, "speed": 0.7, "shooters": 1, "dodge": 0.0},
+		"top_up": 0.0, "hides": false, "speed": 0.7, "shooters": 1, "dodge": 0.0, "rockets": 0.2},
 	{"name": "NORMAL", "turn": 0.75, "react": 0.4, "miss": 1.6, "lead": 0.7, "burst": 1.4, "rest": 0.9,
-		"top_up": 0.3, "hides": true, "speed": 0.85, "shooters": 1, "dodge": 0.15},
+		"top_up": 0.3, "hides": true, "speed": 0.85, "shooters": 1, "dodge": 0.15, "rockets": 0.4},
 	{"name": "HARD", "turn": 1.0, "react": 0.2, "miss": 0.8, "lead": 1.0, "burst": 2.2, "rest": 0.9,
-		"top_up": 0.6, "hides": true, "speed": 1.0, "shooters": 2, "dodge": 0.4},
+		"top_up": 0.6, "hides": true, "speed": 1.0, "shooters": 2, "dodge": 0.4, "rockets": 0.7},
 ]
 const AI_HEALTH := [200.0, 110.0, 70.0]    # each opponent's health when there are 1, 2 or 3 of them
 const AI_POWER := [1.0, 0.7, 0.45]        # and how hard its shots hit, as a part of a player's
@@ -146,4 +171,5 @@ const AI_APART := 8.0          # opponents closer together than this move apart
 const AI_SPREAD := 50.0        # and they side-step until they are this many degrees apart, seen from the player
 const AI_TURN_TIME := 3.0      # seconds before another opponent gets the turn to shoot
 const AI_HIDE_HURT := 0.3      # it hides after losing this part of its health
+const AI_ROCKET_NEAR := 9.0  # it fires no rockets at a player closer than this
 const AI_HIDE_TIME := 2.5      # seconds it stays behind cover

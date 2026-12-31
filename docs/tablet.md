@@ -14,6 +14,9 @@ Try it on a PC: `godot --path . --rendering-method gl_compatibility -- --tablet`
   Mech Brawler has the same open fault and could use the same cure, if the parent asks.
 - So compare speeds only between runs of the same length. SPEED TEST on the tablet's menu tries everything twice for this
   reason. The game logs its speed in lines starting "SPEED now".
+- Blasts are solid shapes that shrink away, with one see-through ball and ring each, because see-through layers are what a
+  tablet draws slowest. EFFECTS starts on LOW: fewer of everything and no blast light. Its cost in play is unmeasured.
+  MAX (see-through smoke by the hundred) is never made on the tablet.
 - Each stiff part of a mech is joined into one mesh (`Tablet.lighten`), kept apart for each kind of mech. Parts that move
   must stay their own pieces.
 

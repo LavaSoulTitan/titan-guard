@@ -3,11 +3,9 @@
 Delete a line when it is done, and record any decision in [design-decisions.md](design-decisions.md).
 
 ## To decide (the parent and the designer)
-- Modular mechs ([what is wanted](design-decisions.md#direction-the-parent-2026-12-30-nothing-designed-or-built-yet)): the slots,
-  what an arm or shoulder mount can carry, the character screen, how mechs differ and how upgrades work.
-- Which weapon comes next.
-- Buttons for melee, special abilities and changing weapon: B, X, LB and RB
-  did those jobs in Mech Brawler and are now crouch, reload and dodge. Still free: Y, both stick clicks, the D-pad.
+- Modular mechs ([the plan](design-decisions.md#modular-mechs-the-parents-picks-2026-12-31-step-1-is-built-and-played-once)):
+  the numbers for lift, speed, health and armour, and how upgrades are earned. Next to build: step 2, the hammer arm.
+- Still free for melee and changing weapon: the right stick click and the D-pad. Y is kept for the special.
 - Should the computer use Tanker?
 - Should an empty gun reload by itself?
 - Arena hazards (geysers, lightning, ice) were only ideas in the concept pictures. Wanted in 3D?
@@ -21,6 +19,12 @@ Delete a line when it is done, and record any decision in [design-decisions.md](
 - Which look sensitivity suits the designer. If it is far from 100%, make that the normal speed.
 - The hit's ring and the deeper footsteps, since both were redone.
 - Tanker as a target: is its 3.4 m wide hit column fair?
+- Rockets: are both weapons at once too strong, and is the computer fair with them on each skill level?
+- The camera's dip, the three new sounds (rocket, explosion, crate), and sprint on a click of the left stick.
+- Crates: eight shots or one rocket. There are only four: more?
+- EFFECTS MAX on the PC (the parent likes how it looks): the speed in split screen with several mechs firing, and whether
+  the first rocket of a match stutters.
+- Tablet: speed with blasts on EFFECTS LOW and FULL (unmeasured), and where ROCKET sits.
 - Cover shoving mechs whose parts touch it: leaning on cover, turning beside it, Tanker crouching beside it. Does it feel right?
 - Two mechs bumping: do they slip past each other easily enough, and is being nudged when you turn or crouch against a mech fair?
 - The nine bump sounds (bash, tap, scrape on containers, steel and stone): right for each, and not too many?
@@ -31,6 +35,10 @@ Delete a line when it is done, and record any decision in [design-decisions.md](
 - Tablet: the cost of keeping parts out of cover and out of other mechs is unmeasured there.
 - HARD does about a fifth more damage since reloading replaced overheating; EASY and NORMAL are unchanged (simulated fights).
 - Only the Rustback and Tanker exist in 3D.
+- Only crates break. Barrels, barriers and containers don't yet.
+- Video settings are EFFECTS, and PICTURE on the tablet. Not built: shadows, smoothing and resolution for the PC, and a
+  choice for how hard a blast thumps the camera.
+- The computer fires rockets but never dodges one on purpose. The left arm is hidden, not replaced by a part you can pick.
 
 ## Housekeeping
 - `main` has no branch protection on GitHub, and merge commits are allowed although the rule is squash only.

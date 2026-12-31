@@ -17,10 +17,11 @@ More mechs, weapons and arenas come later.
 |---|---|---|
 | Move | Left stick | W A S D |
 | Aim | Right stick | Mouse |
-| Fire | RT | Left button |
+| Blaster (right side) | RT | Left button |
+| Rocket (left side) | LT | Right button |
 | Reload | X | R |
 | Jump | A | Space |
-| Sprint | Hold LT | Hold Shift |
+| Sprint | Click the left stick; it lasts until you let the stick go | Hold Shift |
 | Dodge left, right | LB, RB | Q, E |
 | Crouch, stand up | B | C |
 | Pause | START | Esc |
@@ -62,8 +63,9 @@ With one controller, player 2 has it and player 1 uses the keyboard and mouse.
 ## Fire tablet
 `tools\build_android.ps1` makes the tablet app. It is played with touch:
 - **Left thumb:** move. The stick appears where the thumb lands; push well past its ring to sprint.
-- **Right thumb:** drag anywhere to aim. FIRE, RELOAD, JUMP, CROUCH and the two DODGE arrows are buttons, and you can drag from them too.
+- **Right thumb:** drag anywhere to aim. FIRE, ROCKET, RELOAD, JUMP, CROUCH and the two DODGE arrows are buttons, and you can drag from them too.
 - The pause button is next to the clock. **PICTURE** on the menu or pause screen chooses FAST, MEDIUM or SHARP.
+  **EFFECTS** starts on LOW there.
 
 A connected controller replaces the touch controls, and two controllers add 2 PLAYERS.
 
@@ -73,6 +75,15 @@ health when the time runs out. The blaster holds 32 shots, about six and
 a half seconds of firing. Press reload to fill it again, at any time: it takes 2 seconds, in which it can't fire, and you can
 do it as often as you like. An empty blaster only clicks until you reload.
 An orange X shows where cover will stop your shot before it reaches the crosshair.
+
+The rocket pod on the left shoulder holds 4 rockets, and the same reload button fills it in 3 seconds. A rocket starts
+slowly and speeds up, so it can be dodged. Where it lands it does up to 30 damage, less the further away a mech is and
+none beyond 6.5 metres or behind cover, and it shoves every mech near it, yours too. Crates break after eight blaster shots or
+one rocket nearby, and are back next round.
+
+**EFFECTS** on the menu and pause screen chooses how much fire, smoke and wreckage a blast throws out: LOW, FULL or
+MAX. MAX is for a PC with a strong graphics card: rockets leave thin lines of smoke, and blasts are a flash, a ring of dust and
+drifting smoke. The tablet has LOW and FULL.
 
 ## 1 player
 **1 PLAYER** is a match against the computer, with the same rules. Two buttons under it choose:

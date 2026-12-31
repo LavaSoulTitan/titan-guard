@@ -62,7 +62,9 @@ func set_picture() -> void:
 
 func _process(_delta: float) -> void:
 	camera.global_transform = mech.camera_transform()
-	camera.fov = mech.cam.fov + Tuning.SPRINT_FOV * smoothstep(0.0, 1.0, mech._run)
+	# a blast nearby thumps the picture: one dip that eases back, never a shake. The aim doesn't move.
+	camera.global_position.y -= Tuning.CAM_KICK * mech.kick * mech.kick
+	camera.fov = mech.cam.fov + Tuning.SPRINT_FOV * smoothstep(0.0, 1.0, mech._run) + Tuning.CAM_KICK_FOV * mech.kick
 	_hud.queue_redraw()
 
 
@@ -160,6 +162,13 @@ func _draw_hud() -> void:
 	if not loading:
 		_hud.draw_string(font, Vector2(w - 148, 1014), "%d / %d" % [mech.ammo, Tuning.MAGAZINE], HORIZONTAL_ALIGNMENT_RIGHT, 108, 22, Color("ff5a4a") if low else Color.WHITE)
 	_bar(Rect2(w - 248, 1026, 208, 14), _loaded() if loading else part, Color("7f8b99") if loading else Color("ff5a4a") if low else Color("ff9a3d"))
+	# rockets, to the left of the ammo: the left trigger's side on the left
+	var filling := mech.rocket_reload > 0.0
+	_hud.draw_rect(Rect2(w - 516, 984, 240, 72), Color(0.05, 0.07, 0.12, 0.75))
+	_hud.draw_string(font, Vector2(w - 500, 1014), "RELOADING" if filling else "ROCKETS", HORIZONTAL_ALIGNMENT_LEFT, 208, 22)
+	if not filling:
+		_hud.draw_string(font, Vector2(w - 400, 1014), "%d / %d" % [mech.rockets, Tuning.ROCKET_PACK], HORIZONTAL_ALIGNMENT_RIGHT, 108, 22, Color.WHITE if mech.rockets > 0 else Color("ff5a4a"))
+	_bar(Rect2(w - 500, 1026, 208, 14), 1.0 - mech.rocket_reload / Tuning.ROCKET_RELOAD if filling else float(mech.rockets) / Tuning.ROCKET_PACK, Color("7f8b99") if filling else Color("e0603a"))
 	_hud.draw_set_transform(Vector2.ZERO, 0.0, Vector2(k, k))
 	# a soft edge when hit; it fades slowly, so a burst of hits glows instead of flashing
 	if mech.hit_flash > 0.0:

@@ -25,6 +25,7 @@ var message := ""
 var arena: Arena
 var shots: Shots
 var dust: Dust
+var blasts: Blasts
 var sound: Sound
 var mechs: Array = []          # player 1, then player 2, the computer's mechs or the practice targets
 var brains: Array = []         # one for each of the computer's mechs
@@ -77,6 +78,14 @@ func start(what: Mode) -> void:
 	shots.made_sound.connect(sound.play_at)
 	dust = Dust.new()
 	_world.add_child(dust)
+	blasts = Blasts.new()
+	_world.add_child(blasts)
+	shots.arena = arena
+	blasts.shots = shots
+	shots.exploded.connect(blasts.burst)
+	shots.smoked.connect(blasts.trail)
+	arena.broke.connect(blasts.wreck)
+	arena.broke.connect(func(at: Vector3, _size: Vector3, _push: Vector3): sound.play_at("crate_break", at))
 	if solo:
 		_add_mech("PLAYER 1", 0, COLOURS[0], _paint(0), Settings.mech[0])
 		for i in (3 if mode == Mode.PRACTICE else Settings.opponents):
@@ -91,6 +100,7 @@ func start(what: Mode) -> void:
 			_add_mech("PLAYER %d" % (i + 1), i, COLOURS[i], _paint(i), Settings.mech[i])
 		mechs[0].foes = [mechs[1]]
 		mechs[1].foes = [mechs[0]]
+	shots.mechs = mechs
 	assign_pads()
 	sound.listeners = [mechs[0]] if solo else mechs.duplicate()
 	for i in (1 if solo else 2):
@@ -157,6 +167,7 @@ func _add_rival(i: int) -> void:
 
 func _start_round() -> void:
 	shots.clear()
+	arena.restore()
 	if mode == Mode.PRACTICE:
 		mechs[0].reset(Arena.SPAWNS[0], Mech.CHEST)
 		for i in 3:
@@ -408,7 +419,7 @@ func show_menu() -> void:
 	var two := [] if alone else [["2 PLAYERS", start.bind(Mode.VERSUS)]]
 	_show_buttons("TITAN GUARD", who + two + [["1 PLAYER", start.bind(Mode.COMPUTER)],
 		[_opponents_text, _next_opponents], [_skill_text, _next_skill],
-		["PRACTICE", start.bind(Mode.PRACTICE)]] + ([[func(): return "SPEED TEST", _speed_test]] if Tablet.on and pads.size() < 2 else []) + [["QUIT", get_tree().quit]], true)
+		["PRACTICE", start.bind(Mode.PRACTICE)], ["QUIT", get_tree().quit]], true)
 
 
 func _clear() -> void:
@@ -462,10 +473,15 @@ func _show_buttons(title: String, rows: Array, options := false) -> void:
 			_look_slider(1)
 			_pair(_help_text.bind(0), _next_help.bind(0), _help_text.bind(1), _next_help.bind(1))
 		var loud := func(): return "SOUND: " + Settings.VOLUMES[Settings.volume][0]
+		var effects := func(): return "EFFECTS: " + Blasts.LEVELS[Settings.effects].name
 		if Tablet.on:
 			_pair(loud, _next_volume, func(): return "PICTURE: " + Tablet.PICTURES[Settings.picture].name, _next_picture)
+			if state == State.MENU and pads.size() < 2:      # the speed test sits with what it measures
+				_pair(effects, _next_effects, func(): return "SPEED TEST", _speed_test)
+			else:
+				_choice(effects, _next_effects)
 		else:
-			_choice(loud, _next_volume)
+			_pair(loud, _next_volume, effects, _next_effects)
 	_menu.visible = true
 	# the first big button
 	var big := _buttons.get_children().filter(func(x): return x is Button and x.custom_minimum_size.y >= 70)
@@ -602,6 +618,12 @@ func _speed_test() -> void:
 	_overlay.add_child.call_deferred(t)
 
 
+## How much smoke and wreckage a blast throws out.
+func _next_effects() -> void:
+	Settings.effects = (Settings.effects + 1) % Blasts.choices()
+	Settings.write()
+
+
 func _next_picture() -> void:
 	Settings.picture = (Settings.picture + 1) % Tablet.PICTURES.size()
 	Settings.write()
@@ -663,8 +685,8 @@ func _build_ui() -> void:
 	_buttons.add_theme_constant_override("separation", 9)
 	col.add_child(_buttons)
 	_note = _label(col, 22)
-	_label(col, 22).text = "Left thumb: move, push further to sprint     Right thumb: drag to aim, also while holding FIRE" if Tablet.on else "Left stick: move     Right stick: aim     RT: fire     A: jump     LT: sprint     LB / RB: dodge left / right     X: reload     START: pause\n" \
-		+ "WASD: move     Mouse: aim     Left button: fire     Space: jump     Shift: sprint     Q / E: dodge left / right     R: reload     Esc: pause     F11: full screen"
+	_label(col, 22).text = "Left thumb: move, push further to sprint     Right thumb: drag to aim, also while holding FIRE or ROCKET" if Tablet.on else "Left stick: move, click it to sprint     Right stick: aim     RT: blaster     LT: rocket     A: jump     LB / RB: dodge left / right     X: reload     START: pause\n" \
+		+ "WASD: move     Mouse: aim     Left button: blaster     Right button: rocket     Space: jump     Shift: sprint     Q / E: dodge     R: reload     Esc: pause     F11: full screen"
 	_split.resized.connect(_layout)
 	_layout()
 
