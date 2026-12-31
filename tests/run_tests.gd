@@ -579,6 +579,33 @@ func hammer() -> void:
 	landed = main.shots.hammer(a, way_x)
 	check(landed and b.health < Tuning.HEALTH, "the same blow in the open lands")
 	await secs(1.0)
+	# the hammer is solid: swung at a container, it stops on it and rings off
+	place(b, Vector3(30, 0, 30), Vector3(30, 0, -30))
+	place(a, Vector3(-7.2, 0, -8), Vector3(-200, 3, -8))
+	await secs(0.2)
+	var rung: int = hits.call()
+	var inside := 0
+	var least := 1.0
+	a.input.fire2 = true
+	await secs(0.1)
+	a.input.fire2 = false
+	for i in 50:
+		await secs(0.02)
+		if a.swing >= 0.0:
+			least = minf(least, a.model.swing_stop)
+			if a._hammer_met(deg_to_rad(a.yaw)):
+				inside += 1
+	check(inside == 0 and least < 1.0, "swung at a container, the hammer stops on it and never goes in (the arm got %.0f%% of the way down)" % (least * 100.0))
+	check(hits.call() == rung + 1 and b.health == b.max_health, "and it rings off the container with a clang")
+	await secs(0.6)
+	place(a, Vector3(30, 0, 20), Vector3(30, 3, -200))
+	await secs(0.2)
+	a.input.fire2 = true
+	await secs(0.1)
+	a.input.fire2 = false
+	await secs(0.45)
+	check(a.swing >= 0.0 and a.model.swing_stop == 1.0, "in the open the arm swings all the way")
+	await secs(0.8)
 	# crates
 	main.arena.restore()
 	var crates: int = main.arena.crates().size()

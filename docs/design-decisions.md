@@ -58,6 +58,9 @@ The parent wants melee weapons, special abilities, several weapons on a mech, me
   the crosshair. The camera looks past the mech's shoulder, so close up the crosshair's target is off to one side of where
   the hammer looks to land. The hammer is carried cocked, its head at chest height, because hanging by the hip it went
   through the legs. The parent liked the feel of the blow.
+- **Everything is solid, and tested to be** (the parent, 2026-12-31, after the hammer went through a container): nothing
+  may pass through cover or a mech, moving parts included, and each new part gets a test for it. A swung hammer stops
+  where its head meets something and the blow lands there: on a container or a wall it rings off with a clang and sparks.
 
 ## Team mode, challenges and unlocks
 The parent (2026-12-31) wants a two player team against the computer, and challenges for XP and items, alone or together.

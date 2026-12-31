@@ -46,7 +46,7 @@ Delete a line when it is done, and record any decision in [design-decisions.md](
 - Video settings are EFFECTS, and PICTURE on the tablet. Not built: shadows, smoothing and resolution for the PC, and a
   choice for how hard a blast thumps the camera.
 - The computer fires rockets but never dodges one on purpose, and never carries or dodges a hammer.
-- A swinging hammer is looks only: for a moment it can pass through cover or a mech. At rest it is kept out like any part.
+- The hammer is only checked for cover and mechs from the moment the blow starts down: raised over the head it is not.
 - On the tablet's own screen the left button's word follows player 1's choice.
 
 ## Housekeeping
