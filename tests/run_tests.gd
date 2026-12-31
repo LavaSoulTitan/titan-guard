@@ -513,11 +513,12 @@ func hammer() -> void:
 	var b: Mech = main.mechs[1]
 	check(a.left == Mech.HAMMER and a.model.hammer != null and a.model.pod == null and b.model.pod != null and b.model.hammer == null, "that mech has a hammer on its left arm and no rocket pod; the other keeps its pod")
 	check(a.model._hull_bits.any(func(bit): return bit[0] == a.model.hammer or a.model.hammer.is_ancestor_of(bit[0])), "the hammer is one of the parts that cover keeps out")
+	check(a.model.hammer.global_position.y > 2.2, "it is carried cocked, its head above the legs (%.1f m up)" % a.model.hammer.global_position.y)
 	var hits := func() -> int: return main.sound.played.get("hammer_hit", 0)
 	var swings := func() -> int: return main.sound.played.get("hammer_swing", 0)
 	# one pull: the arm goes up, then the swing throws the mech forward and the blow lands
 	place(b, Vector3(30, 0, 2), Vector3(30, 0, 30))
-	place(a, Vector3(30, 0, 8.5), b.global_position + Mech.CHEST)
+	place(a, Vector3(30, 0, 8.5), Vector3(30, 3, -200))
 	await secs(0.2)
 	var rest: float = a.model._arm[0].rotation.x
 	a.input.fire2 = true
@@ -540,7 +541,7 @@ func hammer() -> void:
 	check(swings.call() == 1 and a.swing < 0.0 and is_equal_approx(b.health, Tuning.HEALTH - Tuning.HAMMER_DAMAGE), "one pull is one swing")
 	# out of reach
 	place(b, Vector3(30, 0, 2), Vector3(30, 0, 30))
-	place(a, Vector3(30, 0, 14), b.global_position + Mech.CHEST)
+	place(a, Vector3(30, 0, 14), Vector3(30, 3, -200))
 	await secs(0.1)
 	a.input.fire2 = true
 	await secs(0.9)
@@ -554,7 +555,7 @@ func hammer() -> void:
 	# a dodge beats it
 	for way in [1, -1]:
 		place(b, Vector3(30, 0, 2), Vector3(30, 0, 30))
-		place(a, Vector3(30, 0, 8.5), b.global_position + Mech.CHEST)
+		place(a, Vector3(30, 0, 8.5), Vector3(30, 3, -200))
 		await secs(0.1)
 		a.input.fire2 = true
 		await secs(0.15)                   # the other player sees the arm go up
@@ -582,7 +583,7 @@ func hammer() -> void:
 	main.arena.restore()
 	var crates: int = main.arena.crates().size()
 	place(b, Vector3(-30, 0, -30), Vector3.ZERO)
-	place(a, Vector3(11.6, 0, 15.5), Vector3(11.6, 1.5, 9))
+	place(a, Vector3(11.6, 0, 15.5), Vector3(11.6, 1.5, -200))
 	await secs(0.1)
 	a.input.fire2 = true
 	await secs(0.05)
@@ -603,7 +604,7 @@ func hammer() -> void:
 	b.input.fire = false
 	b.input.fire2 = false
 	place(b, Vector3(30, 0, 2), Vector3(30, 0, 30))
-	place(a, Vector3(30, 0, 9), b.global_position + Mech.CHEST)
+	place(a, Vector3(30, 0, 9), Vector3(30, 3, -200))
 	await secs(0.1)
 	a.input.fire2 = true
 	await secs(0.05)

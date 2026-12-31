@@ -255,7 +255,7 @@ func _run() -> void:
 	var foe: Mech = main.mechs[1]
 	check(touch.left_word == "HAMMER" and ham.model.hammer != null and ham.model.pod == null, "with the hammer picked, the left side's button says HAMMER")
 	foe.reset(Vector3(30, 0, 2), Vector3(30, 0, 30))
-	ham.reset(Vector3(30, 0, 8.5), foe.global_position + Mech.CHEST)
+	ham.reset(Vector3(30, 0, 8.5), Vector3(30, 3, -200))
 	ham.can_act = true
 	await secs(0.2)
 	finger(1, button("ROCKET"), true)

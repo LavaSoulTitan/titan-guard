@@ -227,6 +227,7 @@ func pose(delta: float, m: Dictionary) -> void:
 		var swing := (1.0 if i == 0 else -1.0) * sin(m.phase) * lerpf(ARM_SWING, RUN_ARMS, m.run) * _walk * ground
 		_arm[i].rotation.x = 0.2 + swing + 0.3 * _air * _rise - 0.6 * _air * (1.0 - _rise) + 0.35 * m.crouch - 0.9 * fall
 		_forearm[i].rotation.x = -1.2 + 0.4 * swing + 0.4 * _air + 0.8 * fall
+	_hold(fall)
 	if fall == 0.0:
 		var way := Basis(Vector3.UP, m.hull)
 		gun_at = way.inverse() * (hull.global_transform * gun.position - get_parent().global_position)
@@ -341,6 +342,15 @@ func _build_hammer(dark: Material, trim: Material, wrist: float, big := 1.0) -> 
 
 
 ## Move the hammer arm for a swing that started `t` seconds ago (less than 0: no swing). Call it after pose.
+## The hammer is carried cocked, its head above the waist, so that it clears the legs whichever way they turn.
+var hold := Vector2(0.5, -2.4)             # the upper arm and the forearm, radians
+
+func _hold(fall: float) -> void:
+	if hammer:
+		_arm[0].rotation.x = lerpf(hold.x, _arm[0].rotation.x, fall)
+		_forearm[0].rotation.x = lerpf(hold.y, _forearm[0].rotation.x, fall)
+
+
 func swing_arm(t: float) -> void:
 	if t < 0.0 or not hammer:
 		return

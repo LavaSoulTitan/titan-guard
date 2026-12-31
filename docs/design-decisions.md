@@ -52,8 +52,12 @@ The parent wants melee weapons, special abilities, several weapons on a mech, me
   legendary hammer. Built, not played.
 - How it plays is Claude's proposal, shown with the pictures and not objected to; every number is a guess. The arm goes up
   first, so it can be seen and dodged. Then the swing throws the mech forward, because a hammer never reaches anyone who
-  is shooting back, and the blow lands in front: big damage, a hard shove, no stun, and a crate breaks in one. It goes
-  where the crosshair is, as the gun does. The computer's mechs keep their rockets for now.
+  is shooting back, and the blow lands in front: big damage, a hard shove, no stun, and a crate breaks in one. The
+  computer's mechs keep their rockets for now.
+- **Melee is by sight** (the parent, after playing, 2026-12-31): the blow goes straight ahead of the mech's body, not to
+  the crosshair. The camera looks past the mech's shoulder, so close up the crosshair's target is off to one side of where
+  the hammer looks to land. The hammer is carried cocked, its head at chest height, because hanging by the hip it went
+  through the legs. The parent liked the feel of the blow.
 
 ## Movement (settled)
 - Turning, aiming speed and camera distance. Up/down aim is inverted by default, with a switch for each player.

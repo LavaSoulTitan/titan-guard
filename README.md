@@ -82,8 +82,8 @@ none beyond 6.5 metres or behind cover, and it shoves every mech near it, yours 
 one rocket nearby, and are back next round.
 
 **LEFT** on the menu puts a hammer on the left arm in place of the rocket pod, for each player. LT raises it, then the
-swing throws your mech about 4 metres forward and the blow lands on what the crosshair was on, if that is within about
-7 metres: 45 damage, a hard shove, and one blow smashes a crate. You can see it coming, so a dodge gets clear. Hold LT to
+swing throws your mech about 4 metres forward and the blow lands straight ahead of it, on what is in front of the mech itself (not the
+crosshair) within about 7 metres: 45 damage, a hard shove, and one blow smashes a crate. You can see it coming, so a dodge gets clear. Hold LT to
 keep swinging.
 
 **EFFECTS** on the menu and pause screen chooses how much fire, smoke and wreckage a blast throws out: LOW, FULL or

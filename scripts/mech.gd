@@ -725,11 +725,9 @@ func _hammer(delta: float, free: bool) -> void:
 	swing += delta
 	if swing >= Tuning.HAMMER_WINDUP and not _lunged:
 		_lunged = true
-		# towards what the crosshair is on, as the gun points: the camera looks past the mech's shoulder, so close up that is
-		# not straight ahead of the mech
-		var to := aim_point - global_position
-		to.y = 0.0
-		_swing_way = to.normalized() if to.length() > 1.0 else Basis(Vector3.UP, deg_to_rad(yaw)) * Vector3.FORWARD
+		# by sight: straight ahead of the mech, the way its body faces. The crosshair is for guns; the camera looks past
+		# the mech's shoulder, so close up the crosshair's target is well off to one side of where the hammer looks to land
+		_swing_way = Basis(Vector3.UP, deg_to_rad(yaw)) * Vector3.FORWARD
 		velocity += _swing_way * Tuning.HAMMER_LUNGE
 		_slide = Tuning.HAMMER_STRIKE      # its feet let it go for the length of the swing
 	if swing >= Tuning.HAMMER_WINDUP + Tuning.HAMMER_STRIKE and not _struck:
