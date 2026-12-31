@@ -149,6 +149,27 @@ func near(spot: Vector3, reach: float) -> Variant:
 	return close
 
 
+## The shortest move that takes one rectangle on the floor out of another, as (x, z) metres; nothing if they are
+## apart. Each has a middle, half its size and the way it faces. For the parts of two mechs.
+static func apart(mid: Vector2, half: Vector2, turn: float, mid2: Vector2, half2: Vector2, turn2: float) -> Vector2:
+	var gap := mid - mid2
+	var u := Vector2(cos(turn), -sin(turn))
+	var v := Vector2(sin(turn), cos(turn))
+	var u2 := Vector2(cos(turn2), -sin(turn2))
+	var v2 := Vector2(sin(turn2), cos(turn2))
+	var least := Vector2.ZERO
+	var depth := INF
+	for axis: Vector2 in [u, v, u2, v2]:
+		var along := axis.dot(gap)
+		var over := absf(axis.dot(u)) * half.x + absf(axis.dot(v)) * half.y + absf(axis.dot(u2)) * half2.x + absf(axis.dot(v2)) * half2.y - absf(along)
+		if over <= 0.0:
+			return Vector2.ZERO
+		if over < depth:
+			depth = over
+			least = axis * (over if along >= 0.0 else -over)
+	return least
+
+
 ## Two pushes along one line: the bigger one if they agree, what is left of them if they don't.
 static func wider(a: float, b: float) -> float:
 	if a * b < 0.0:

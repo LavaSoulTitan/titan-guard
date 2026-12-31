@@ -38,7 +38,10 @@ Each script opens with a comment saying what it does; this file covers what span
 - A mech walks as one round column, but its shoulders, arms, gun, legs and tracks reach past it. `MechModel.measure()`
   boxes every piece each frame (`hull_print`, `footprints()`); `Mech._clear_body` and `Arena.push_out` shove the mech
   out of any cover a piece is in. Legs are left alone in the air, never turn into cover, and the Rustback shortens its
-  steps beside cover (`Mech._leg_room`). Two mechs can still overlap each other.
+  steps beside cover (`Mech._leg_room`).
+- Two mechs keep apart the same way, with two boxes each (`Mech.outline`: hull with arms and gun, legs or tracks),
+  tested by `Arena.apart`. The mech whose boxes moved into the other is the one shoved back (`Mech._mech_push`), and
+  where it can the shove is straight away from the other mech, so they glance off and slip past.
 - Bumps are heard: `Mech._touch` plays a bash or a tap as it arrives and `_scrape` while it slides. `Arena.stuff_at`
   names what was hit (metal, plate or stone), and each has its own three sounds.
 - `gait()` and `step_sound` decide what a mech sounds like as it moves; Tanker gives one clank per CLATTER metres.
