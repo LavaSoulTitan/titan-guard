@@ -83,7 +83,8 @@ func start(what: Mode) -> void:
 	_world.add_child(blasts)
 	shots.arena = arena
 	if _touch:
-		_touch.left_word = "HAMMER" if Settings.left[0] == Mech.HAMMER else "ROCKET"
+		_touch.left_word = Mech.WORDS[Settings.left[0]]
+		_touch.right_word = Mech.WORDS[Settings.right[0]]
 	blasts.shots = shots
 	shots.exploded.connect(blasts.burst)
 	shots.smoked.connect(blasts.trail)
@@ -91,7 +92,7 @@ func start(what: Mode) -> void:
 	arena.broke.connect(blasts.wreck)
 	arena.broke.connect(func(at: Vector3, _size: Vector3, _push: Vector3): sound.play_at("crate_break", at))
 	for i in people:
-		_add_mech("PLAYER %d" % (i + 1), i, COLOURS[i], paint_of(i), Settings.mech[i], Settings.left[i])
+		_add_mech("PLAYER %d" % (i + 1), i, COLOURS[i], paint_of(i), Settings.mech[i], [Settings.left[i], Settings.right[i]])
 	if solo:
 		mechs[0].cam = Tuning.CAM_SOLO
 	if mode == Mode.VERSUS:
@@ -133,10 +134,10 @@ func paint_of(i: int, alone := solo) -> Color:
 	return Mech.KINDS[Settings.mech[i]].paint[1 if twin else 0]
 
 
-func _add_mech(title: String, pid: int, colour: Color, paint: Color, kind := 0, left := 0) -> Mech:
+func _add_mech(title: String, pid: int, colour: Color, paint: Color, kind := 0, sides := [Mech.ROCKETS, Mech.BLASTER]) -> Mech:
 	var m := Mech.new()
 	m.kind = kind
-	m.left = left
+	m.sides = sides.duplicate()
 	m.name = title
 	m.pid = pid
 	m.team = pid

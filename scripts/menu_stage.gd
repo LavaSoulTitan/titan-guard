@@ -41,7 +41,7 @@ func _ready() -> void:
 	resized.connect(draw_again)
 
 
-## wear: [kind, left, paint] for each player. Only a mech that changed is made again.
+## wear: [kind, [left side, right side], paint] for each player. Only a mech that changed is made again.
 func show_mechs(wear: Array) -> void:
 	if wear == _worn:
 		return
@@ -54,7 +54,7 @@ func show_mechs(wear: Array) -> void:
 		if i >= wear.size():
 			continue
 		var m: MechModel = TankerModel.new() if wear[i][0] == Mech.TANKER else MechModel.new()
-		m.left = wear[i][1]
+		m.sides = wear[i][1].duplicate()
 		m.setup(wear[i][2])
 		var stand := Node3D.new()      # a model expects to be on something that moves it about
 		_view.add_child(stand)

@@ -22,7 +22,9 @@ Each script opens with a comment saying what it does; this file covers what span
 
 ## Aiming and shots
 - `Mech.camera_transform()` is the one source of truth for the camera, so the crosshair and the shots always agree.
-- `MechModel.gun_at` is where the gun really is after leaning, bobbing and crouching. mech.gd uses it so that shots start at the
+- A mech's two sides are `sides` (rows of `Mech.PARTS`, left then right), with `loads`, `reloads` and `swings` for each.
+  `ammo`, `rockets`, `swing`, `model.gun`, `pod` and `hammer` are the first side that has one, for the Brain and old tests.
+- `MechModel.spots` is where each side's blaster or pod really is after leaning, bobbing and crouching. mech.gd uses it so that shots start at the
   barrel you see. It is the only thing in a model that affects the rules.
 - `MechModel.pod_at` is the same for the rocket pod. `Shots.launch` looks from the mech to the pod to its front, so a pod
   poked into cover blows up there and never fires through it.

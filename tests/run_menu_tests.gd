@@ -127,13 +127,19 @@ func pc() -> void:
 	await press(JOY_BUTTON_A)
 	check(Settings.mech == [1, 0] and says("P1 MECH") == "TANKER" and menu._stage.models[0].get_child(0) is TankerModel, "a press picks Tanker, and it stands on the deck at once")
 	menu.choices["P2 LEFT"].pressed.emit()
-	check(Settings.left == [0, 1] and menu._stage.models[1].get_child(0).hammer != null and menu._tags[1][2].text == "Blaster + Hammer", "player 2 gets the hammer")
+	check(Settings.left == [0, 1] and menu._stage.models[1].get_child(0).hammer != null and menu._tags[1][2].text == "Hammer + Blaster", "player 2 gets the hammer")
+	menu.choices["P1 RIGHT"].pressed.emit()
+	check(Settings.right == [0, 3] and menu._stage.models[0].get_child(0).mounts[1] != null and says("P1 RIGHT") == "ROCKETS" and menu._tags[0][2].text == "Rockets + Rockets", "RIGHT SIDE changes what the right side carries: player 1 gets a second rocket pod")
+	check(says("P1 BACK") == "EMPTY", "BACK is there, with nothing to put on it yet")
 	menu.choices["P2 MECH"].pressed.emit()
 	check(menu._stage._worn[0][2] != menu._stage._worn[1][2], "the same mech for both: player 2's is another colour")
 	Settings.mech = [0, 0]
 	Settings.left = [0, 0]
+	Settings.right = [3, 3]
 	Settings.read()
-	check(Settings.mech == [1, 1] and Settings.left == [0, 1], "the picks are remembered")
+	check(Settings.mech == [1, 1] and Settings.left == [0, 1] and Settings.right == [0, 3], "the picks are remembered")
+	Settings.right = [3, 3]
+	Settings.write()
 	await press(JOY_BUTTON_B)
 	check(menu.page == Menu.Page.HOME and lit() == "GARAGE", "B goes back, to where you were")
 

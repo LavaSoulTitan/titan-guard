@@ -15,7 +15,7 @@ Things nobody has judged yet are in [todo.md](todo.md). Numbers are in scripts/t
 | Every mech has the same speed, jump, health and blaster for now | Claude's choice, so that a match is fair. To be replaced: see "Direction". |
 | Weapon damage is not copied from Mech Brawler | It was tuned against robots: a knock-out took from one shot to 29 seconds. |
 
-## Modular mechs (the parent's picks, 2026-12-31; steps 1 and 2 are built)
+## Modular mechs (the parent's picks, 2026-12-31; steps 1 to 3 are built)
 The parent wants melee weapons, special abilities, several weapons on a mech, mechs that differ, and upgrades.
 - **Three places to fit things: left side, right side and back** (picture B; not chosen: arms plus shoulder mounts, or every
   part swaps). A side takes an arm, which punches or holds a melee weapon, or a weapon mount in its place. The back pack
@@ -27,13 +27,18 @@ The parent wants melee weapons, special abilities, several weapons on a mech, me
   what it carries.
 - **Mechs will differ** in lift (how much they can carry), speed, health and armour, with upgrades. No numbers are agreed.
 - **The garage** lists the three places beside the mech (picture E, over labels round the mech), so it fits half a split screen.
+- **Any weapon on either side** (the parent's pick of three, 2026-12-31): left and right each carry a blaster, a rocket
+  pod, a hammer or a fist, and two the same are allowed. Not chosen: no doubles, and the blaster fixed on the right.
+  Built, not played. Claude's choices, all guesses: the fist is a quick, short, light jab with nothing to load; two
+  hammers or fists take turns, so two lunges never add up; a blaster's arm stays on, a pod takes the arm's place; BACK
+  shows EMPTY until step 5; the computer's mechs keep rockets and blaster; the fist borrows the hammer's sounds, quieter.
 - **It has to pack a punch.** The designer loves big impacts, explosions, weapon effects and things that break, and some of
   Mech Brawler's effects ([list and pictures](mech-brawler-pvp-reference.md#guns)). The rule against rapid flashing holds: a
   blast swells and fades, and the camera dips once and never shakes.
 - **An EFFECTS setting**, because the parent wants the PC to look its best and the tablet to stay fast, as commercial games do
   with video settings. The PC starts on MAX and the tablet on LOW. MAX is never made or offered on the tablet.
 - **Build order, one playable step each:** 1 rocket pod on the left side, blasts, crates that break (built). 2 a hammer arm (built).
-  3 the garage, with blaster, rockets, fist and hammer. 4 lift, speed, health and armour. 5 back packs and specials.
+  3 the garage, with blaster, rockets, fist and hammer (built). 4 lift, speed, health and armour. 5 back packs and specials.
   6 upgrades and saving.
 - Played by the parent (2026-12-31): "the feel of rockets and the shove is good". On the PC they want a more realistic
   rocket trail and explosions, with a MAX effects level that makes full use of a top graphics card.
@@ -46,7 +51,7 @@ The parent wants melee weapons, special abilities, several weapons on a mech, me
 - Claude's choices in step 1, guesses where the line above doesn't cover them: a rocket starts slowly and speeds up, so it can be dodged, and never curves, even
   on MAX. Four in a pod, and the reload button fills both weapons. Damage falls off with distance and cover stops a blast. A
   mech's own blast shoves it but doesn't hurt it. A crate takes eight blaster shots or one rocket nearby, and is back next
-  round. Until the garage exists, every mech has the blaster on the right, and LEFT SIDE in the menu's garage chooses the pod or the hammer.
+  round.
 - **The hammer is the hammer fist** (picture A of three; the parent, 2026-12-31): the forearm is the handle. The booster
   hammer (C: rocket motors on the head) will be a power-up for it, and the long hammer (B: a hand grips a tall shaft) a
   legendary hammer. Built, not played.

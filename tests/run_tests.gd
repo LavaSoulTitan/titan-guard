@@ -607,7 +607,7 @@ func hammer() -> void:
 	a.input.fire2 = false
 	await secs(1.0)
 	check(main.arena.crates().size() == crates - 1 and main.sound.played.get("crate_break", 0) > 0, "one blow smashes a crate")
-	check(a.rockets == Tuning.ROCKET_PACK and a.rocket_reload == 0.0, "the reload button has nothing to fill on the left")
+	check(a.loads[0] == 0 and a.reloads[0] == 0.0, "the reload button has nothing to fill on the left")
 	# Tanker carries one too, and the computer keeps its rockets
 	main.show_menu()
 	Settings.mech[0] = Mech.TANKER
@@ -630,6 +630,170 @@ func hammer() -> void:
 	check(is_equal_approx(b.health, b.max_health - Tuning.HAMMER_DAMAGE), "and its blow lands the same (%.0f of %.0f health left, aim %s, mech at %s)" % [b.health, b.max_health, a.aim_point, b.global_position])
 	Settings.mech[0] = 0
 	Settings.left = [0, 0]
+	Settings.write()
+	main.show_menu()
+
+
+## Any part on either side: what the garage's LEFT SIDE and RIGHT SIDE lines give a mech.
+func both_sides() -> void:
+	# every pair, on both mechs, is built with the right pieces and none left over
+	var wrong := []
+	for kind in Mech.KINDS.size():
+		for l in Mech.PARTS.size():
+			for r in Mech.PARTS.size():
+				var stand := Node3D.new()
+				root.add_child(stand)
+				var m: MechModel = TankerModel.new() if kind == Mech.TANKER else MechModel.new()
+				m.sides = [l, r]
+				m.setup(Color.WHITE)
+				stand.add_child(m)
+				m.reset()
+				m.pose(0.0, MenuStage.STILL)
+				m.measure(0.0, 0.0)
+				for i in 2:
+					var part: int = [l, r][i]
+					var aims: bool = part == Mech.BLASTER or part == Mech.ROCKETS
+					var ok: bool = (m.mounts[i] != null) == aims and (m.heads[i] != null) == (part == Mech.HAMMER) and m._arm[i].visible == (part != Mech.ROCKETS)
+					# what aims sits on its own side of the mech (x is to the right)
+					if aims and signf(m.spots[i].x) != (-1.0 if i == 0 else 1.0):
+						ok = false
+					if not ok:
+						wrong.append("%s %s/%s side %d" % [Mech.KINDS[kind].name, Mech.PARTS[l], Mech.PARTS[r], i])
+				stand.free()
+	check(wrong.is_empty(), "all 16 pairs of parts fit both mechs, each on its own side %s" % [wrong])
+	main.pads = [0, 1]
+	var hits := func() -> int: return main.sound.played.get("hammer_hit", 0)
+	# two blasters: each trigger fires the one on its side
+	Settings.left = [Mech.BLASTER, Mech.ROCKETS]
+	Settings.right = [Mech.BLASTER, Mech.ROCKETS]
+	Settings.write()
+	Settings.left = [0, 0]
+	Settings.right = [3, 3]
+	Settings.read()
+	check(Settings.left == [Mech.BLASTER, Mech.ROCKETS] and Settings.right == [Mech.BLASTER, Mech.ROCKETS], "what each side carries is remembered")
+	await begin(main.Mode.VERSUS)
+	var a: Mech = main.mechs[0]
+	var b: Mech = main.mechs[1]
+	place(b, Vector3(30, 0, 2), Vector3(30, 0, 30))
+	place(a, Vector3(30, 0, 30), b.global_position + Mech.CHEST)
+	await secs(0.2)
+	check(a.loads == [Tuning.MAGAZINE, Tuning.MAGAZINE] and b.loads == [Tuning.ROCKET_PACK, Tuning.ROCKET_PACK], "two blasters hold a magazine each, two pods four rockets each")
+	check(a.pivot(0).x < a.pivot(1).x - 1.0, "the second blaster is on the left shoulder (%.1f m from the other)" % (a.pivot(1).x - a.pivot(0).x))
+	a.input.fire2 = true
+	await secs(0.5)
+	a.input.fire2 = false
+	check(a.loads[0] < Tuning.MAGAZINE and a.loads[1] == Tuning.MAGAZINE and b.health < b.max_health, "the left trigger fires the left blaster only, and it hits")
+	var was: float = b.health
+	a.input.fire = true
+	a.input.fire2 = true
+	await secs(1.0)
+	a.input.fire = false
+	a.input.fire2 = false
+	await secs(0.6)
+	check(was - b.health >= Tuning.SHOT_DAMAGE * 8, "both triggers together fire both (%.0f damage in a second)" % (was - b.health))
+	a.input.reload = true
+	await secs(0.1)
+	a.input.reload = false
+	check(a.reloads[0] > 0.0 and a.reloads[1] > 0.0, "the reload button fills both")
+	# two pods: the right trigger launches from the right
+	place(a, Vector3(30, 0, 30), Vector3(30, 3, -200))
+	place(b, Vector3(-30, 0, 30), Vector3(-30, 3, -200))
+	await secs(0.2)
+	b.input.fire = true
+	await secs(0.1)
+	b.input.fire = false
+	check(b.loads == [Tuning.ROCKET_PACK, Tuning.ROCKET_PACK - 1] and main.shots.rockets_flying() == 1, "the right trigger launches a rocket from the right pod")
+	check(not b.model._arm[0].visible and not b.model._arm[1].visible, "with a pod on each side it has no arms")
+	await secs(2.0)
+	# two hammers take turns; a fist is quick and light
+	main.show_menu()
+	Settings.left = [Mech.HAMMER, Mech.FIST]
+	Settings.right = [Mech.HAMMER, Mech.BLASTER]
+	await begin(main.Mode.VERSUS)
+	a = main.mechs[0]
+	b = main.mechs[1]
+	check(a.model.heads[0] != null and a.model.heads[1] != null and a.loads == [0, 0], "a hammer on each arm, and nothing to load")
+	place(b, Vector3(30, 0, 2), Vector3(30, 0, 30))
+	place(a, Vector3(30, 0, 8.5), Vector3(30, 3, -200))
+	await secs(0.2)
+	a.input.fire = true
+	a.input.fire2 = true
+	var together := 0
+	var swung := [false, false]
+	for i in 30:
+		await secs(0.02)
+		var busy := 0
+		for k in 2:
+			swung[k] = swung[k] or a.swings[k] >= 0.0
+			if a.swings[k] >= 0.0 and a.swings[k] < Tuning.HAMMER_WINDUP + Tuning.HAMMER_STRIKE:
+				busy += 1
+		together += 1 if busy == 2 else 0
+	await secs(0.5)
+	a.input.fire = false
+	a.input.fire2 = false
+	check(together == 0 and swung == [true, true], "both triggers held: the two hammers take turns, so two lunges never add up into one leap")
+	check(b.health <= Tuning.HEALTH - Tuning.HAMMER_DAMAGE, "and the first blow lands (%.0f damage)" % (Tuning.HEALTH - b.health))
+	await secs(1.0)
+	# the fist
+	place(a, Vector3(30, 0, 30), Vector3(30, 3, -200))
+	place(b, Vector3(30, 0, 6.5), Vector3(30, 3, 200))
+	await secs(0.2)
+	var before: int = hits.call()
+	b.input.fire2 = true
+	await secs(0.05)
+	b.input.fire2 = false
+	await secs(Tuning.FIST_WINDUP + Tuning.FIST_STRIKE + 0.1)
+	check(a.health == Tuning.HEALTH and hits.call() == before, "a fist is short: from 23 m away it hits nothing")
+	await secs(0.5)
+	place(b, Vector3(30, 0, 26.2), Vector3(30, 3, 200))
+	await secs(0.2)
+	b.input.fire2 = true
+	await secs(0.05)
+	b.input.fire2 = false
+	await secs(Tuning.FIST_WINDUP + Tuning.FIST_STRIKE + 0.15)
+	check(is_equal_approx(a.health, Tuning.HEALTH - Tuning.FIST_DAMAGE), "from 3.8 m its jab lands: %.0f damage, far less than a hammer" % (Tuning.HEALTH - a.health))
+	await secs(0.6)
+	# a fist is solid too
+	place(a, Vector3(30, 0, 30), Vector3(30, 3, -200))
+	place(b, Vector3(-10.3, 0, -8), Vector3(-200, 3, -8))
+	await secs(0.2)
+	var inside := 0
+	var least := 1.0
+	b.input.fire2 = true
+	await secs(0.05)
+	b.input.fire2 = false
+	for i in 30:
+		await secs(0.02)
+		if b.swings[0] >= 0.0:
+			least = minf(least, b.model.stops[0])
+			if b._hammer_met(deg_to_rad(b.yaw), 0):
+				inside += 1
+	check(inside == 0, "punched at a container, the fist never goes into it (it got %.0f%% of the way out)" % (least * 100.0))
+	# Tanker: a blaster on the left, a hammer on the right
+	main.show_menu()
+	Settings.mech[0] = Mech.TANKER
+	Settings.left = [Mech.BLASTER, 0]
+	Settings.right = [Mech.HAMMER, 3]
+	await begin(main.Mode.VERSUS)
+	a = main.mechs[0]
+	b = main.mechs[1]
+	place(b, Vector3(30, 0, 2), Vector3(30, 0, 30))
+	place(a, Vector3(30, 0, 9), Vector3(30, 3, -200))
+	await secs(0.2)
+	check(a.model.mounts[0] != null and a.model.mounts[1] == null and a.model.heads[1] != null and a.pivot(0).x < 30.0, "Tanker with its blaster moved to the left and a hammer on the right")
+	a.input.fire2 = true
+	await secs(0.3)
+	a.input.fire2 = false
+	check(a.loads[0] < Tuning.MAGAZINE, "its left trigger fires the blaster")
+	was = b.health
+	a.input.fire = true
+	await secs(0.05)
+	a.input.fire = false
+	await secs(0.9)
+	check(was - b.health >= Tuning.HAMMER_DAMAGE, "and its right trigger swings the hammer, which lands")
+	Settings.mech[0] = 0
+	Settings.left = [0, 0]
+	Settings.right = [3, 3]
 	Settings.write()
 	main.show_menu()
 
@@ -1508,7 +1672,7 @@ func _run() -> void:
 	a.input.reload = false
 	await secs(Tuning.RELOAD_TIME - 0.2)
 	check(a.reload_left > 0.0 and main.sound.played.shot - fired_before == Tuning.MAGAZINE, "it can't fire while it reloads")
-	check(a._tip > 0.0, "and the barrel tips up")
+	check(a._tips[1] > 0.0, "and the barrel tips up")
 	await secs(0.3)
 	check(a.ammo > Tuning.MAGAZINE - 4 and main.sound.played.shot - fired_before > Tuning.MAGAZINE, "then it is full and fires again")
 	a.input.fire = false
@@ -1897,6 +2061,7 @@ func _run() -> void:
 	check(not paused and main.mechs.is_empty(), "back to the menu")
 	await tanker()
 	await hammer()
+	await both_sides()
 	DirAccess.remove_absolute(Settings.path)
 	print("%d of %d checks passed" % [checks - fails, checks])
 	quit(1 if fails else 0)

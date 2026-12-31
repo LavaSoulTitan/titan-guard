@@ -3,8 +3,8 @@
 Delete a line when it is done, and record any decision in [design-decisions.md](design-decisions.md).
 
 ## To decide (the parent and the designer)
-- Modular mechs ([the plan](design-decisions.md#modular-mechs-the-parents-picks-2026-12-31-steps-1-and-2-are-built)):
-  the numbers for lift, speed, health and armour, and how upgrades are earned. Next to build: step 3, the garage.
+- Modular mechs ([the plan](design-decisions.md#modular-mechs-the-parents-picks-2026-12-31-steps-1-to-3-are-built)):
+  the numbers for lift, speed, health and armour, and how upgrades are earned. Next to build: step 4.
 - The hammer: should the computer's mechs carry one? How is the booster power-up earned or switched on?
 - Challenges, XP, mech levels and weapon power-ups: the parent is reading the proposal.
 - Still free for melee and changing weapon: the right stick click and the D-pad. Y is kept for the special.
@@ -28,6 +28,8 @@ Delete a line when it is done, and record any decision in [design-decisions.md](
 - Rockets: are both weapons at once too strong, and is the computer fair with them on each skill level?
 - The camera's dip, the three new sounds (rocket, explosion, crate), and sprint on a click of the left stick.
 - Crates: eight shots or one rocket. There are only four: more?
+- Any weapon on either side (unplayed): two blasters or two pods against one of each, whether two hammers are too strong,
+  the fist (18 damage, 0.44 s a jab, reach), and how each pair looks on both mechs.
 - The hammer fist (unplayed): the wind-up (0.35 s), the lunge (about 4 m), its reach, 45 damage and the shove; whether a
   dodge beats it in a real fight; the two new sounds; how the arm looks at rest on each mech.
 - EFFECTS MAX on the PC (the parent likes how it looks): the speed in split screen with several mechs firing, and whether
@@ -48,7 +50,9 @@ Delete a line when it is done, and record any decision in [design-decisions.md](
   choice for how hard a blast thumps the camera.
 - The computer fires rockets but never dodges one on purpose, and never carries or dodges a hammer.
 - The hammer is only checked for cover and mechs from the moment the blow starts down: raised over the head it is not.
-- On the tablet's own screen the left button's word follows player 1's choice.
+- On the tablet's own screen the two big buttons' words follow player 1's choices.
+- With no blaster or pod, the crosshair still shows, though a hammer and a fist ignore it. The fist has no sounds of its own.
+- A fist can't reach cover to be stopped by it while the mech carries a blaster: the barrel keeps the mech further off.
 
 ## Housekeeping
 - `main` has no branch protection on GitHub, and merge commits are allowed although the rule is squash only.

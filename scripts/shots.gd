@@ -222,52 +222,54 @@ func _explode(at: Vector3, dir: Vector3, by: Mech, direct: Object) -> void:
 	exploded.emit(at, at.y < 2.5)
 
 
-## A hammer blow from `by`, going `way`: it hurts and throws back the mechs in front of it, and smashes crates. Cover in
+## A blow from `by` with a hammer or a fist (`m`: Tuning.melee), going `way`: it hurts and throws back the mechs in front of it, and smashes crates. Cover in
 ## between stops it. True if it landed on anything.
-func hammer(by: Mech, way: Vector3) -> bool:
+func hammer(by: Mech, way: Vector3, m: Dictionary = Tuning.melee(Mech.HAMMER)) -> bool:
 	var side := way.cross(Vector3.UP)
 	var at := Vector3.ZERO
 	var landed := false
 	var hurt := false
-	for m: Mech in mechs:
-		if not is_instance_valid(m) or m == by or not m.alive:
+	for f: Mech in mechs:
+		if not is_instance_valid(f) or f == by or not f.alive:
 			continue
-		var to := m.global_position - by.global_position
-		var wide: float = Mech.KINDS[m.kind].radius
-		if absf(to.y) > 4.0 or to.dot(way) < 0.0 or to.dot(way) > Tuning.HAMMER_REACH + wide or absf(to.dot(side)) > Tuning.HAMMER_WIDE + wide or not _open(by.chest(), m.chest()):
+		var to := f.global_position - by.global_position
+		var wide: float = Mech.KINDS[f.kind].radius
+		if absf(to.y) > 4.0 or to.dot(way) < 0.0 or to.dot(way) > m.reach + wide or absf(to.dot(side)) > m.wide + wide or not _open(by.chest(), f.chest()):
 			continue
-		if m.team != by.team and m.can_act:
-			m.take_hit(Tuning.HAMMER_DAMAGE * by.power, by)
+		if f.team != by.team and f.can_act:
+			f.take_hit(m.damage * by.power, by)
 			hurt = true
-		m.shove(way * Tuning.HAMMER_SHOVE + Vector3(0, Tuning.HAMMER_LIFT, 0))
-		m.jolt(1.0)
-		at = m.chest() - way * wide
+		f.shove(way * m.shove + Vector3(0, m.lift, 0))
+		f.jolt(m.loud)
+		at = f.chest() - way * wide
 		landed = true
 	if arena:
 		for c in arena.crates():
 			var half: Vector3 = c[2] / 2.0
-			var near: Vector3 = (by.global_position + way * Tuning.HAMMER_REACH * 0.5 + Vector3(0, 1.5, 0)).clamp(c[1] - half, c[1] + half)
+			var near: Vector3 = (by.global_position + way * m.reach * 0.5 + Vector3(0, 1.5, 0)).clamp(c[1] - half, c[1] + half)
 			var to := near - by.global_position
-			if to.dot(way) < 0.0 or to.dot(way) > Tuning.HAMMER_REACH or absf(to.dot(side)) > Tuning.HAMMER_WIDE or absf(to.y) > 4.0:
+			if to.dot(way) < 0.0 or to.dot(way) > m.reach or absf(to.dot(side)) > m.wide or absf(to.y) > 4.0:
 				continue
-			arena.hurt(c[0], Tuning.HAMMER_DAMAGE * Tuning.HAMMER_CRATES * by.power, way)
+			arena.hurt(c[0], m.damage * m.crates * by.power, way)
 			if not landed:
 				at = near
 			landed = true
 	if landed:
-		by.jolt(0.45)
-		made_sound.emit("hammer_hit", at, 1.0)
-		thumped.emit(at, way)
+		by.jolt(0.45 * m.loud)
+		made_sound.emit("hammer_hit", at, m.loud)
+		if m.loud >= 1.0:
+			thumped.emit(at, way)
 	if hurt:
 		made_sound.emit("hit", at, 1.0)      # the ring that tells you that you hit
 	return landed
 
 
 ## A hammer rings off something that a blow can't hurt.
-func clang(by: Mech, at: Vector3, way: Vector3) -> void:
-	by.jolt(0.45)
-	made_sound.emit("hammer_hit", at, 0.8)
-	thumped.emit(at, way)
+func clang(by: Mech, at: Vector3, way: Vector3, loud := 1.0) -> void:
+	by.jolt(0.45 * loud)
+	made_sound.emit("hammer_hit", at, 0.8 * loud)
+	if loud >= 1.0:
+		thumped.emit(at, way)
 
 
 ## Nothing solid between a blast and a spot.

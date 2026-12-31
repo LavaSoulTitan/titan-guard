@@ -127,10 +127,10 @@ func _draw_hud() -> void:
 			for d in [Vector2(1, 1), Vector2(-1, 1), Vector2(1, -1), Vector2(-1, -1)]:
 				_hud.draw_line(mid + d * 24.0, mid + d * 38.0, col, t + 1.5, true)
 	# round the crosshair, where the player is looking: a ring that fills while it reloads, or what to press when it is empty
-	if mech.reload_left > 0.0:
+	if _loaded() < 1.0:
 		_hud.draw_arc(mid, 46.0, 0, TAU, 48, Color(0, 0, 0, 0.45), 9.0, true)
 		_hud.draw_arc(mid, 46.0, -PI / 2.0, -PI / 2.0 + TAU * _loaded(), 48, Color("ff9a3d"), 5.0, true)
-	elif mech.ammo <= 0 and mech.alive:
+	elif mech.alive and range(2).any(func(i): return mech.full(i) > 0 and mech.loads[i] <= 0):
 		var press := mech.input.reload_button()
 		var words := "EMPTY: PRESS RELOAD" if press == "RELOAD" else "EMPTY: PRESS %s TO RELOAD" % press
 		_hud.draw_string_outline(font, mid + Vector2(-250, 84), words, HORIZONTAL_ALIGNMENT_CENTER, 500, 28, 8, Color(0, 0, 0, 0.7))
@@ -156,28 +156,9 @@ func _draw_hud() -> void:
 	_hud.draw_rect(Rect2(w - 264, 904, 240, 72), Color(0.05, 0.07, 0.12, 0.75))
 	_hud.draw_string(font, Vector2(w - 248, 934), "BOOST", HORIZONTAL_ALIGNMENT_LEFT, 208, 22, Color(1, 1, 1, 0.5) if mech.tired else Color.WHITE)
 	_bar(Rect2(w - 248, 946, 208, 14), mech.boost / 100.0, Color("7f8b99") if mech.tired or mech.boost < Tuning.DODGE_COST else Color("6fe0c8"))
-	# ammo, bottom right
-	var loading := mech.reload_left > 0.0
-	var part := float(mech.ammo) / Tuning.MAGAZINE
-	var low := part < Tuning.AMMO_LOW
-	_hud.draw_rect(Rect2(w - 264, 984, 240, 72), Color(0.05, 0.07, 0.12, 0.75))
-	_hud.draw_string(font, Vector2(w - 248, 1014), "RELOADING" if loading else "AMMO", HORIZONTAL_ALIGNMENT_LEFT, 208, 22)
-	if not loading:
-		_hud.draw_string(font, Vector2(w - 148, 1014), "%d / %d" % [mech.ammo, Tuning.MAGAZINE], HORIZONTAL_ALIGNMENT_RIGHT, 108, 22, Color("ff5a4a") if low else Color.WHITE)
-	_bar(Rect2(w - 248, 1026, 208, 14), _loaded() if loading else part, Color("7f8b99") if loading else Color("ff5a4a") if low else Color("ff9a3d"))
-	# rockets, to the left of the ammo: the left trigger's side on the left
-	var filling := mech.rocket_reload > 0.0
-	_hud.draw_rect(Rect2(w - 516, 984, 240, 72), Color(0.05, 0.07, 0.12, 0.75))
-	if mech.left == Mech.HAMMER:
-		# the bar empties as it swings and is full when it can swing again
-		var whole := Tuning.HAMMER_WINDUP + Tuning.HAMMER_STRIKE + Tuning.HAMMER_REST
-		_hud.draw_string(font, Vector2(w - 500, 1014), "HAMMER", HORIZONTAL_ALIGNMENT_LEFT, 208, 22)
-		_bar(Rect2(w - 500, 1026, 208, 14), 1.0 if mech.swing < 0.0 else mech.swing / whole, Color("e0603a") if mech.swing < 0.0 else Color("7f8b99"))
-	else:
-		_hud.draw_string(font, Vector2(w - 500, 1014), "RELOADING" if filling else "ROCKETS", HORIZONTAL_ALIGNMENT_LEFT, 208, 22)
-		if not filling:
-			_hud.draw_string(font, Vector2(w - 400, 1014), "%d / %d" % [mech.rockets, Tuning.ROCKET_PACK], HORIZONTAL_ALIGNMENT_RIGHT, 108, 22, Color.WHITE if mech.rockets > 0 else Color("ff5a4a"))
-		_bar(Rect2(w - 500, 1026, 208, 14), 1.0 - mech.rocket_reload / Tuning.ROCKET_RELOAD if filling else float(mech.rockets) / Tuning.ROCKET_PACK, Color("7f8b99") if filling else Color("e0603a"))
+	# what each side carries, bottom right: the left trigger's side on the left
+	for i in 2:
+		_side(font, i, w - 516.0 + 252.0 * i)
 	_hud.draw_set_transform(Vector2.ZERO, 0.0, Vector2(k, k))
 	# a soft edge when hit; it fades slowly, so a burst of hits glows instead of flashing
 	if mech.hit_flash > 0.0:
@@ -230,9 +211,33 @@ func _words(font: Font, at: Vector2, what: String, big: int, c: Color) -> void:
 	_hud.draw_string(font, at - Vector2(300, 0), what, HORIZONTAL_ALIGNMENT_CENTER, 600, big, c)
 
 
-## How much of the reload is done, 0 to 1.
+## How much of the reload is done, 0 to 1: the side that has furthest to go.
 func _loaded() -> float:
-	return 1.0 - mech.reload_left / Tuning.RELOAD_TIME
+	return minf(_filled(0), _filled(1))
+
+
+func _filled(i: int) -> float:
+	return 1.0 - mech.reloads[i] / (Tuning.RELOAD_TIME if mech.sides[i] == Mech.BLASTER else Tuning.ROCKET_RELOAD)
+
+
+## One side's panel: shots or rockets left, or a bar that empties as a hammer or fist swings and is full when it can swing again.
+func _side(font: Font, i: int, x: float) -> void:
+	_hud.draw_rect(Rect2(x, 984, 240, 72), Color(0.05, 0.07, 0.12, 0.75))
+	var part: int = mech.sides[i]
+	if mech.full(i) == 0:
+		var m := Tuning.melee(part)
+		var at: float = mech.swings[i]
+		_hud.draw_string(font, Vector2(x + 16, 1014), Mech.PARTS[part], HORIZONTAL_ALIGNMENT_LEFT, 208, 22)
+		_bar(Rect2(x + 16, 1026, 208, 14), 1.0 if at < 0.0 else at / (m.windup + m.strike + m.rest), Color("e0603a") if at < 0.0 else Color("7f8b99"))
+		return
+	var loading: bool = mech.reloads[i] > 0.0
+	var has := float(mech.loads[i]) / mech.full(i)
+	var low: bool = has < Tuning.AMMO_LOW if part == Mech.BLASTER else mech.loads[i] <= 0
+	var colour := Color("ff9a3d") if part == Mech.BLASTER else Color("e0603a")
+	_hud.draw_string(font, Vector2(x + 16, 1014), "RELOADING" if loading else ("AMMO" if part == Mech.BLASTER else "ROCKETS"), HORIZONTAL_ALIGNMENT_LEFT, 208, 22)
+	if not loading:
+		_hud.draw_string(font, Vector2(x + 116, 1014), "%d / %d" % [mech.loads[i], mech.full(i)], HORIZONTAL_ALIGNMENT_RIGHT, 108, 22, Color("ff5a4a") if low else Color.WHITE)
+	_bar(Rect2(x + 16, 1026, 208, 14), _filled(i) if loading else has, Color("7f8b99") if loading else Color("ff5a4a") if low and part == Mech.BLASTER else colour)
 
 
 func _bar(r: Rect2, part: float, c: Color) -> void:

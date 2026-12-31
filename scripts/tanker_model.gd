@@ -45,7 +45,7 @@ var _placed := false                   # false until it has been drawn once wher
 
 
 func reset() -> void:
-	gun_at = GUN
+	_rest_mounts()
 	_out = 0.0
 	_kick = 0.0
 	_lean = 0.0
@@ -61,13 +61,22 @@ func setup(colour: Color) -> void:
 	_colour = colour
 	barrel = GUN_BARREL
 	step_sound = "track"
-	gun_at = GUN
+	gun_place = GUN
 	var body := TANKER.instantiate()
 	body.scale = Vector3.ONE * SIZE
 	body.rotation.y = PI            # the model looks along +Z, the game along -Z
 	add_child(body)
 	hull = body.find_child("Hull")
-	gun = body.find_child("Blaster")
+	# the blaster it was drawn with is the right side's; one on the left is the same again, mirrored
+	var blaster: Node3D = body.find_child("Blaster")
+	if sides[0] == Mech.BLASTER:
+		mounts[0] = blaster.duplicate()
+		mounts[0].position.x = -blaster.position.x
+		blaster.get_parent().add_child(mounts[0])
+	if sides[1] == Mech.BLASTER:
+		mounts[1] = blaster
+	else:
+		blaster.visible = false
 	_hull_at = hull.position
 	_paint = _worn(colour)
 	var dark := _worn(Color("33363c"))
@@ -121,10 +130,11 @@ func setup(colour: Color) -> void:
 		var inward := 1.0 if side == "Right" else -1.0
 		for z in [-0.6, 0.6]:
 			_box(hold, Vector3(1.1, 0.34, 0.34), Vector3(inward * 1.145, 1.15, z), dark)
-	if left == Mech.HAMMER:
-		_build_hammer(dark, looks.Bone, 1.55, 1.15)
-	else:
-		_build_pod(dark, looks.Bone)
+	for i in 2:
+		match sides[i]:
+			Mech.ROCKETS: _build_pod(i, dark, looks.Bone)
+			Mech.HAMMER: _build_hammer(i, dark, looks.Bone, 1.55, 1.15)
+	_rest_mounts()
 	_place_links()
 	_note_pieces(body, false)       # its tracks have footprints of their own
 	if Tablet.on:
@@ -183,10 +193,11 @@ func pose(delta: float, m: Dictionary) -> void:
 		_forearm[i].rotation.x = -1.71 + 0.2 * _air * (1.0 - _rise) + 0.26 * fall
 	_hold(fall)
 	if fall == 0.0:
-		var way := Basis(Vector3.UP, m.hull)
-		gun_at = way.inverse() * (hull.global_transform * gun.position - get_parent().global_position)
+		_find_mounts(m.hull)
 	else:
-		gun.rotation.x = lerpf(gun.rotation.x, 0.45, fall)      # the blaster droops
+		for i in 2:
+			if sides[i] == Mech.BLASTER:
+				mounts[i].rotation.x = lerpf(mounts[i].rotation.x, 0.45, fall)      # the blaster droops
 	_paint.albedo_color = _colour.lerp(Color.WHITE, m.glow)
 	if _light:
 		_light.set_shader_parameter("glow", m.glow)

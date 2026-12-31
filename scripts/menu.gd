@@ -150,13 +150,16 @@ func _home() -> void:
 	_buttons([["GARAGE", _go.bind(Page.GARAGE)], ["SETTINGS", _go.bind(Page.SETTINGS)], ["QUIT", get_tree().quit]])
 
 
-## Until the garage has its own screen for fitting weapons, this is where a mech and its left side are picked.
+## Each player picks a mech and what it carries in each of its three places. The mech on the deck wears it at once.
+const BACKS := ["EMPTY"]       # nothing goes on the back yet
 func _garage() -> void:
 	_title("GARAGE")
 	for i in _people():
 		var card := _card(_col, "PLAYER %d" % (i + 1), PLAYERS[i])
 		_choice(card, "MECH", "P%d MECH" % (i + 1), Mech.KINDS.map(func(k): return k.name), func(): return Settings.mech, i)
-		_choice(card, "LEFT SIDE", "P%d LEFT" % (i + 1), Mech.LEFTS, func(): return Settings.left, i)
+		_choice(card, "LEFT SIDE", "P%d LEFT" % (i + 1), Mech.PARTS, func(): return Settings.left, i)
+		_choice(card, "RIGHT SIDE", "P%d RIGHT" % (i + 1), Mech.PARTS, func(): return Settings.right, i)
+		_choice(card, "BACK", "P%d BACK" % (i + 1), BACKS, func(): return [0, 0], i)
 	_buttons([["BACK", back]])
 
 
@@ -184,11 +187,11 @@ func _settings() -> void:
 
 
 const KEYS := [["", "Controller", "Keyboard and mouse"], ["Move", "Left stick", "W A S D"], ["Aim", "Right stick", "Mouse"],
-	["Blaster", "RT", "Left button"], ["Rocket or hammer", "LT", "Right button"], ["Reload", "X", "R"], ["Jump", "A", "Space"],
+	["Right side", "RT", "Left button"], ["Left side", "LT", "Right button"], ["Reload", "X", "R"], ["Jump", "A", "Space"],
 	["Sprint", "Click the left stick", "Hold Shift"], ["Dodge left, right", "LB, RB", "Q, E"], ["Crouch, stand up", "B", "C"],
 	["Pause", "START", "Esc"], ["Full screen", "", "F11"]]
 const TOUCHES := [["", "Touch", "Controller"], ["Move", "Left thumb", "Left stick"], ["Sprint", "Push the left thumb further", "Click the left stick"],
-	["Aim", "Drag the right thumb", "Right stick"], ["Blaster", "FIRE", "RT"], ["Rocket or hammer", "ROCKET or HAMMER", "LT"], ["Reload", "RELOAD", "X"],
+	["Aim", "Drag the right thumb", "Right stick"], ["Right side", "Right big button", "RT"], ["Left side", "Left big button", "LT"], ["Reload", "RELOAD", "X"],
 	["Jump", "JUMP", "A"], ["Dodge left, right", "DODGE arrows", "LB, RB"], ["Crouch, stand up", "CROUCH", "B"],
 	["Pause", "Button by the clock", "START"]]
 
@@ -557,7 +560,7 @@ func _drop_stage() -> void:
 
 
 func _wear() -> void:
-	_stage.show_mechs(range(_people()).map(func(i): return [Settings.mech[i], Settings.left[i], main.paint_of(i, _people() == 1)]))
+	_stage.show_mechs(range(_people()).map(func(i): return [Settings.mech[i], [Settings.left[i], Settings.right[i]], main.paint_of(i, _people() == 1)]))
 
 
 func _put_tags() -> void:
@@ -567,7 +570,7 @@ func _put_tags() -> void:
 	for i in _tags.size():
 		var t: Array = _tags[i]
 		t[1].text = Mech.KINDS[Settings.mech[i]].name
-		t[2].text = "Blaster + " + Mech.LEFTS[Settings.left[i]].capitalize()
+		t[2].text = Mech.PARTS[Settings.left[i]].capitalize() + " + " + Mech.PARTS[Settings.right[i]].capitalize()
 		t[0].size = Vector2(280, 0)
 		var at := _stage.feet(i) / k
 		t[0].position = Vector2(clampf(at.x - 140.0, EDGE + COLUMN + 20.0, size.x / k - EDGE - 280.0), minf(at.y + 24.0, 1080.0 - HINT - 124.0))

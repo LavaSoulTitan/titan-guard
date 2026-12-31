@@ -18,8 +18,8 @@ More mechs, weapons and arenas come later.
 |---|---|---|
 | Move | Left stick | W A S D |
 | Aim | Right stick | Mouse |
-| Blaster (right side) | RT | Left button |
-| Rocket or hammer (left side) | LT | Right button |
+| What the right side carries | RT | Left button |
+| What the left side carries | LT | Right button |
 | Reload | X | R |
 | Jump | A | Space |
 | Sprint | Click the left stick; it lasts until you let the stick go | Hold Shift |
@@ -35,7 +35,8 @@ Jumping, sprinting or dodging stands it up again.
 
 ## Pick a mech
 Both players' mechs stand on the home screen. Choose **GARAGE** there to change them: **MECH** is which one, and
-**LEFT SIDE** is what it carries on its left. The choices are remembered. On the tablet's touch screen there is one mech.
+**LEFT SIDE** and **RIGHT SIDE** are what it carries on each side: a blaster, a rocket pod, a hammer or a fist, in any
+pair, two the same if you like. Each trigger works its own side. **BACK** is empty for now. The choices are remembered. On the tablet's touch screen there is one mech.
 
 - **RUSTBACK** walks on two legs.
 - **TANKER** drives on two tank tracks. The tracks turn to the way it drives while its body keeps aiming, and when it
@@ -81,15 +82,17 @@ a half seconds of firing. Press reload to fill it again, at any time: it takes 2
 do it as often as you like. An empty blaster only clicks until you reload.
 An orange X shows where cover will stop your shot before it reaches the crosshair.
 
-The rocket pod on the left shoulder holds 4 rockets, and the same reload button fills it in 3 seconds. A rocket starts
+A rocket pod holds 4 rockets, and the same reload button fills it in 3 seconds. A rocket starts
 slowly and speeds up, so it can be dodged. Where it lands it does up to 30 damage, less the further away a mech is and
 none beyond 6.5 metres or behind cover, and it shoves every mech near it, yours too. Crates break after eight blaster shots or
 one rocket nearby, and are back next round.
 
-**LEFT SIDE** in the garage puts a hammer on the left arm in place of the rocket pod, for each player. LT raises it, then the
+A hammer takes the place of a hand. Its trigger raises it, then the
 swing throws your mech about 4 metres forward and the blow lands straight ahead of it, on what is in front of the mech itself (not the
-crosshair) within about 7 metres: 45 damage, a hard shove, and one blow smashes a crate. You can see it coming, so a dodge gets clear. Hold LT to
-keep swinging.
+crosshair) within about 7 metres: 45 damage, a hard shove, and one blow smashes a crate. You can see it coming, so a dodge gets clear. Hold the trigger to
+keep swinging; two hammers take turns.
+
+A fist is a quick, short jab: 18 damage and a small shove, with nothing to reload.
 
 **EFFECTS** in the settings chooses how much fire, smoke and wreckage a blast throws out: LOW, FULL or
 MAX. MAX is for a PC with a strong graphics card: rockets leave thin lines of smoke, and blasts are a flash, a ring of dust and

@@ -40,19 +40,36 @@ const POD_UP := Vector3(0.05, 1.15, 0)  # from the left shoulder joint up to whe
 const POD_BARREL := 0.9            # from there to the front of the pod
 
 var hull: Node3D
-var gun: Node3D
 var foot: Array = []               # left, right
-var gun_at := Mech.GUN_PIVOT       # where the gun turns, from the mech's feet; shots start from here
+## What each side carries, rows of Mech.PARTS: [left, right]. Set it before setup.
+var sides := [Mech.ROCKETS, Mech.BLASTER]
+var mounts: Array = [null, null]   # the blaster or rocket pod on each side: what turns to aim
+var heads: Array = [null, null]    # the head of the hammer on each side
+var spots := [Vector3.ZERO, Vector3.ZERO]   # where each side's blaster or pod turns, from the mech's feet; its shots start from here
+var reach := [0.0, 0.0]            # from there to its front end
+var gun_place := Mech.GUN_PIVOT    # where a blaster on the right turns (x = right); one on the left is mirrored
 var hull_print: Array = []         # [middle, half size, underside] of each piece of the hull seen from above, turned with it (see measure)
 var _legs_print: Array = []
 var _hull_bits: Array = []         # [piece, its corners] for measure
 var _leg_bits: Array = []
 var barrel := Mech.BARREL          # from there to the end of the barrel
-var left := 0                      # what is on the left side, a row of Mech.LEFTS; set it before setup
-var hammer: Node3D                 # the head of the hammer fist, on the end of the left forearm
-var pod: Node3D                    # the rocket pod, on a mount that takes the place of the left arm
-var pod_at := Vector3(-1.85, 5.2, 0.7)   # where the pod turns, from the mech's feet; rockets start from here
-var _noses: Array = []             # the rockets you can see in the pod
+var _noses: Array = [[], []]       # the rockets you can see in each side's pod
+# The first of each that it carries, for code that only cares about one (the computer's mechs, the tests).
+var left: int:
+	get: return sides[0]
+	set(v): sides[0] = v
+var gun: Node3D:
+	get: return _first(mounts, Mech.BLASTER)
+var pod: Node3D:
+	get: return _first(mounts, Mech.ROCKETS)
+var hammer: Node3D:
+	get: return _first(heads, Mech.HAMMER)
+var gun_at: Vector3:
+	get: return spots[sides.find(Mech.BLASTER)] if sides.has(Mech.BLASTER) else gun_place
+var pod_at: Vector3:
+	get: return spots[maxi(sides.find(Mech.ROCKETS), 0)]
+var swing_stop: float:
+	get: return stops[maxi(sides.find(Mech.HAMMER), 0)]
 var step_sound := "step"          # what is heard each time gait() has gone half way round
 var _pelvis: Node3D
 var _thigh: Array = []
@@ -101,6 +118,11 @@ func footprints(_duck: float) -> Array:
 
 ## Measure where every piece of the hull (arms, gun and all) and of the legs is now, seen from above. mech.gd calls
 ## this after pose() with the ways the hull and the legs face (radians).
+func _first(of: Array, part: int) -> Node3D:
+	var i := sides.find(part)
+	return of[i] if i >= 0 else null
+
+
 func measure(hull_turn: float, legs_turn: float) -> void:
 	hull_print = _prints_of(_hull_bits, hull_turn)
 	_legs_print = _prints_of(_leg_bits, legs_turn)
@@ -126,8 +148,8 @@ func _prints_of(bits: Array, turn: float) -> Array:
 ## Call it before the tablet joins the pieces up.
 func _note_pieces(body: Node3D, legs := true) -> void:
 	for m: MeshInstance3D in body.find_children("*", "MeshInstance3D", true, false):
-		if not _arm[0].visible and (m == _arm[0] or _arm[0].is_ancestor_of(m)):
-			continue               # the arm the rocket pod replaced isn't there to bump into anything
+		if _gone(m, body):
+			continue               # the arm a rocket pod replaced isn't there to bump into anything
 		# a part built in code hangs on the piece that moves it, and the tablet swaps it for a joined one
 		var piece: Node3D = m.get_parent() if m.material_override else m
 		var corners := PackedVector3Array()
@@ -140,8 +162,18 @@ func _note_pieces(body: Node3D, legs := true) -> void:
 			_leg_bits.append([piece, corners])
 
 
+## A piece that was taken off, or is on something that was.
+func _gone(m: Node3D, body: Node3D) -> bool:
+	var n: Node = m
+	while n and n != body:
+		if n is Node3D and not n.visible:
+			return true
+		n = n.get_parent()
+	return false
+
+
 func reset() -> void:
-	gun_at = Mech.GUN_PIVOT
+	_rest_mounts()
 	_walk = 0.0
 	_lean = 0.0
 
@@ -167,11 +199,12 @@ func setup(colour: Color) -> void:
 			var look: String = m.mesh.surface_get_material(i).resource_name
 			if looks.has(look):
 				m.set_surface_override_material(i, looks[look])
-	_build_gun(looks.Dark, looks.Orange)
-	if left == Mech.HAMMER:
-		_build_hammer(looks.Dark, looks.Orange, 1.17)
-	else:
-		_build_pod(looks.Dark, looks.Orange)
+	for i in 2:
+		match sides[i]:
+			Mech.BLASTER: _build_gun(i, looks.Dark, looks.Orange)
+			Mech.ROCKETS: _build_pod(i, looks.Dark, looks.Orange)
+			Mech.HAMMER: _build_hammer(i, looks.Dark, looks.Orange, 1.17)
+	_rest_mounts()
 	_note_pieces(body)
 	if Tablet.on:
 		_light = Tablet.lighten(self, _paint)
@@ -229,8 +262,7 @@ func pose(delta: float, m: Dictionary) -> void:
 		_forearm[i].rotation.x = -1.2 + 0.4 * swing + 0.4 * _air + 0.8 * fall
 	_hold(fall)
 	if fall == 0.0:
-		var way := Basis(Vector3.UP, m.hull)
-		gun_at = way.inverse() * (hull.global_transform * gun.position - get_parent().global_position)
+		_find_mounts(m.hull)
 	_paint.albedo_color = _colour.lerp(Color.WHITE, m.glow)
 	if _light:
 		_light.set_shader_parameter("glow", m.glow)
@@ -288,50 +320,60 @@ func _reach(i: int, ahead: float, height: float, tilt: float, lean: float) -> vo
 	foot[i].rotation = Vector3(tilt - hip - knee, 0, 0)
 
 
-## Where the pod is now, after all the leaning and bobbing (mech.gd asks after each pose()). `way` is where the
-## hull looks, radians.
-func find_pod(way: float) -> void:
-	pod_at = Basis(Vector3.UP, way).inverse() * (hull.global_transform * pod.position - get_parent().global_position)
+## Where each blaster and pod is now, after all the leaning and bobbing. `way` is where the hull looks, radians.
+func _find_mounts(way: float) -> void:
+	var back := Basis(Vector3.UP, way).inverse()
+	for i in 2:
+		if mounts[i]:
+			spots[i] = back * (hull.global_transform * mounts[i].position - get_parent().global_position)
 
 
-## Turn the gun on its shoulder post to point at a spot in the world.
-func point_gun(at: Vector3) -> void:
-	_point(gun, at)
+## Where they are on a mech standing still, before it has been drawn.
+func _rest_mounts() -> void:
+	for i in 2:
+		var mirror := -1.0 if i == 0 else 1.0
+		if sides[i] == Mech.BLASTER:
+			spots[i] = gun_place * Vector3(mirror, 1, 1)
+			reach[i] = barrel
+		elif sides[i] == Mech.ROCKETS:
+			spots[i] = Vector3(1.85 * mirror, 5.2, 0.7)
+			reach[i] = POD_BARREL
 
 
-func point_pod(at: Vector3) -> void:
-	_point(pod, at)
-
-
-func _point(what: Node3D, at: Vector3) -> void:
-	var d := hull.global_transform.orthonormalized().affine_inverse() * at - what.position * SIZE
+## Turn the blaster or pod on a side to point at a spot in the world.
+func point(i: int, to: Vector3) -> void:
+	var what: Node3D = mounts[i]
+	var d := hull.global_transform.orthonormalized().affine_inverse() * to - what.position * SIZE
 	if d.length() > 0.1:
 		what.rotation = Vector3(-atan2(d.y, Vector2(d.x, d.z).length()), atan2(d.x, d.z), 0)
 
 
-## Show as many rockets in the pod as it has left. (The tablet's pod is one piece, so there it always looks full.)
-func show_rockets(left: int) -> void:
-	for i in _noses.size():
-		if is_instance_valid(_noses[i]):
-			_noses[i].visible = i < left
+## Show as many rockets in a side's pod as it has left. (The tablet's pod is one piece, so there it always looks full.)
+func show_rockets(i: int, left_in_it: int) -> void:
+	for k in _noses[i].size():
+		if is_instance_valid(_noses[i][k]):
+			_noses[i][k].visible = k < left_in_it
 
 
-# ---------- the hammer fist on the left arm ----------
+# ---------- the hammer fist and the plain fist ----------
 
 const ARM_UP := Vector2(-2.4, -0.9)        # the upper arm and the forearm, radians: the hammer raised over the head
 const ARM_DOWN := Vector2(-1.0, -0.25)     # and at the end of the blow, straight out in front
+const FIST_BACK := Vector2(0.75, -2.3)     # a fist drawn back beside the body
+const FIST_OUT := Vector2(-1.35, -0.2)     # and punched straight out
 
-## The left forearm becomes the handle: a piston rod runs on from the wrist to a heavy head with a steel face at each end.
+## The forearm becomes the handle: a piston rod runs on from the wrist to a heavy head with a steel face at each end.
 ## `wrist`: how far down the forearm the hand was, metres.
-func _build_hammer(dark: Material, trim: Material, wrist: float, big := 1.0) -> void:
+func _build_hammer(i: int, dark: Material, trim: Material, wrist: float, big := 1.0) -> void:
 	var steel := _worn(Color("8b919c"))
 	steel.metallic = 0.6
-	var arm: Node3D = _forearm[0]
+	var arm: Node3D = _forearm[i]
 	_tube(arm, 0.27 * big, 0.34, Vector3(0, -wrist + 0.1, 0), dark, false)
 	_tube(arm, 0.17 * big, 1.0, Vector3(0, -wrist - 0.4, 0), steel, false)
-	for i in 3:
-		_tube(arm, 0.22 * big, 0.08, Vector3(0, -wrist - 0.22 - i * 0.18, 0), dark, false)
-	hammer = Node3D.new()
+	for k in 3:
+		_tube(arm, 0.22 * big, 0.08, Vector3(0, -wrist - 0.22 - k * 0.18, 0), dark, false)
+	var hammer := Node3D.new()
+	heads[i] = hammer
 	hammer.name = "Hammer"
 	hammer.position = Vector3(0, -wrist - 1.0, 0) / SIZE
 	arm.add_child(hammer)
@@ -341,55 +383,67 @@ func _build_hammer(dark: Material, trim: Material, wrist: float, big := 1.0) -> 
 		_box(hammer, Vector3(1.0, 0.9, 0.1) * big, Vector3(0, 0, z * 0.53 * big), trim)
 
 
-## Move the hammer arm for a swing that started `t` seconds ago (less than 0: no swing). Call it after pose.
-## The hammer is carried cocked, its head above the waist, so that it clears the legs whichever way they turn.
+## A hammer is carried cocked, its head above the waist, so that it clears the legs whichever way they turn.
 var hold := Vector2(0.5, -2.4)             # the upper arm and the forearm, radians
 
 func _hold(fall: float) -> void:
-	if hammer:
-		_arm[0].rotation.x = lerpf(hold.x, _arm[0].rotation.x, fall)
-		_forearm[0].rotation.x = lerpf(hold.y, _forearm[0].rotation.x, fall)
+	for i in 2:
+		if heads[i]:
+			_arm[i].rotation.x = lerpf(hold.x, _arm[i].rotation.x, fall)
+			_forearm[i].rotation.x = lerpf(hold.y, _forearm[i].rotation.x, fall)
 
 
-var swing_stop := 1.0                      # how far through the blow the arm got before the head met something (0 to 1)
+var stops := [1.0, 1.0]                    # how far through the blow each arm got before it met something (0 to 1)
 
-## Where the hammer's pieces are now, as measure() gives them: for mech.gd to see what a swing runs into.
-func hammer_print(hull_turn: float) -> Array:
-	return _prints_of(_hull_bits.filter(func(bit: Array) -> bool: return bit[0] == hammer or hammer.is_ancestor_of(bit[0])), hull_turn)
+## Where the pieces of a side's hammer or fist are now, as measure() gives them: for mech.gd to see what a swing runs into.
+func strike_print(i: int, hull_turn: float) -> Array:
+	var head: Node3D = heads[i] if heads[i] else _forearm[i]
+	return _prints_of(_hull_bits.filter(func(bit: Array) -> bool: return bit[0] == head or head.is_ancestor_of(bit[0])), hull_turn)
 
 
-func swing_arm(t: float) -> void:
-	if t < 0.0 or not hammer:
-		swing_stop = 1.0
+## The middle of a side's hammer head, or of its fist.
+func strike_at(i: int) -> Vector3:
+	return heads[i].global_position if heads[i] else _forearm[i].global_transform * Vector3(0, -1.1 / SIZE, 0)
+
+
+## Move a side's arm for a swing that started `t` seconds ago (less than 0: no swing). Call it after pose.
+func swing_arm(i: int, t: float) -> void:
+	if t < 0.0 or not sides[i] in [Mech.HAMMER, Mech.FIST]:
+		stops[i] = 1.0
 		return
-	var rest := Vector2(_arm[0].rotation.x, _forearm[0].rotation.x)
+	var m := Tuning.melee(sides[i])
+	var up := ARM_UP if sides[i] == Mech.HAMMER else FIST_BACK
+	var down := ARM_DOWN if sides[i] == Mech.HAMMER else FIST_OUT
+	var rest := Vector2(_arm[i].rotation.x, _forearm[i].rotation.x)
 	var to: Vector2
-	if t < Tuning.HAMMER_WINDUP:
-		to = rest.lerp(ARM_UP, 1.0 - pow(1.0 - t / Tuning.HAMMER_WINDUP, 2.0))
-	elif t < Tuning.HAMMER_WINDUP + Tuning.HAMMER_STRIKE:
-		to = ARM_UP.lerp(ARM_DOWN, minf(pow((t - Tuning.HAMMER_WINDUP) / Tuning.HAMMER_STRIKE, 2.0), swing_stop))
+	if t < m.windup:
+		to = rest.lerp(up, 1.0 - pow(1.0 - t / m.windup, 2.0))
+	elif t < m.windup + m.strike:
+		to = up.lerp(down, minf(pow((t - m.windup) / m.strike, 2.0), stops[i]))
 	else:
-		to = ARM_UP.lerp(ARM_DOWN, swing_stop).lerp(rest, smoothstep(0.15, 1.0, (t - Tuning.HAMMER_WINDUP - Tuning.HAMMER_STRIKE) / Tuning.HAMMER_REST))
-	_arm[0].rotation.x = to.x
-	_forearm[0].rotation.x = to.y
+		to = up.lerp(down, stops[i]).lerp(rest, smoothstep(0.15, 1.0, (t - m.windup - m.strike) / m.rest))
+	_arm[i].rotation.x = to.x
+	_forearm[i].rotation.x = to.y
 
 
-# ---------- the rocket pod in place of the left arm ----------
+# ---------- the rocket pod in place of an arm ----------
 
-## The left arm comes off at the shoulder. A capped mount takes its place, and the pod turns on a post above it,
+## The arm comes off at the shoulder. A capped mount takes its place, and the pod turns on a post above it,
 ## as the blaster does on the other shoulder. It is kept narrow: no wider than the arm it replaces.
 ## (The model looks along +Z and its left is +X.)
-func _build_pod(dark: Material, trim: Material) -> void:
-	_arm[0].visible = false
-	var joint: Vector3 = _arm[0].position * SIZE
+func _build_pod(i: int, dark: Material, trim: Material) -> void:
+	_arm[i].visible = false
+	var joint: Vector3 = _arm[i].position * SIZE
+	var out := 0.05 if i == 0 else -0.05
 	# the mount doesn't move, so it is part of the hull
-	_box(hull, Vector3(0.5, 0.7, 0.7), joint + Vector3(0.05, 0, 0), dark)
-	_box(hull, Vector3(0.62, 0.34, 0.84), joint + Vector3(0.05, 0.3, 0), _paint)
-	_box(hull, Vector3(0.66, 0.1, 0.88), joint + Vector3(0.05, 0.1, 0), trim)
-	_tube(hull, 0.2, POD_UP.y - 0.75, joint + Vector3(POD_UP.x, (POD_UP.y - 0.25) / 2.0, 0), dark, false)
-	pod = Node3D.new()
+	_box(hull, Vector3(0.5, 0.7, 0.7), joint + Vector3(out, 0, 0), dark)
+	_box(hull, Vector3(0.62, 0.34, 0.84), joint + Vector3(out, 0.3, 0), _paint)
+	_box(hull, Vector3(0.66, 0.1, 0.88), joint + Vector3(out, 0.1, 0), trim)
+	_tube(hull, 0.2, POD_UP.y - 0.75, joint + Vector3(out, (POD_UP.y - 0.25) / 2.0, 0), dark, false)
+	var pod := Node3D.new()
+	mounts[i] = pod
 	pod.name = "Pod"
-	pod.position = (joint + POD_UP) / SIZE
+	pod.position = (joint + Vector3(out, POD_UP.y, 0)) / SIZE
 	hull.add_child(pod)
 	var red := _worn(Color("c8402a"))
 	_box(pod, Vector3(1.0, 0.96, 1.4), Vector3(0, 0, 0.1), _paint)
@@ -398,27 +452,28 @@ func _build_pod(dark: Material, trim: Material) -> void:
 	for x in [-0.24, 0.24]:
 		for y in [-0.23, 0.23]:
 			_tube(pod, 0.19, 0.14, Vector3(x, y, POD_BARREL - 0.07), dark)
-			_noses.append(_tube(pod, 0.14, 0.3, Vector3(x, y, POD_BARREL + 0.05), red, true, 0.02))
+			_noses[i].append(_tube(pod, 0.14, 0.3, Vector3(x, y, POD_BARREL + 0.05), red, true, 0.02))
 
 
-func _build_gun(dark: Material, trim: Material) -> void:
+func _build_gun(i: int, dark: Material, trim: Material) -> void:
 	var steel := _worn(Color("8b919c"))
 	steel.metallic = 0.6
 	# the gun turns about the middle of its barrel, exactly where mech.gd says shots start
-	var at := Vector3(-Mech.GUN_PIVOT.x, Mech.GUN_PIVOT.y - HIP - hull.position.y * SIZE, -Mech.GUN_PIVOT.z)
+	var at := Vector3(Mech.GUN_PIVOT.x * (1.0 if i == 0 else -1.0), Mech.GUN_PIVOT.y - HIP - hull.position.y * SIZE, -Mech.GUN_PIVOT.z)
 	var post := Node3D.new()
 	post.position = at / SIZE
 	hull.add_child(post)
 	_tube(post, 0.17, GUN_POST, Vector3(0, -GUN_POST / 2.0 - 0.1, 0), dark, false)
-	gun = Node3D.new()
+	var gun := Node3D.new()
+	mounts[i] = gun
 	gun.position = post.position
 	hull.add_child(gun)
 	_box(gun, Vector3(0.5, 0.48, 1.15), Vector3(0, 0, 0.05), _paint)
 	_box(gun, Vector3(0.53, 0.14, 0.42), Vector3(0, 0.2, -0.2), trim)
 	_tube(gun, 0.13, 1.1, Vector3(0, 0, 1.12), dark)
 	_tube(gun, 0.19, 0.28, Vector3(0, 0, Mech.BARREL - 0.14), steel)
-	for i in 3:
-		_tube(gun, 0.17, 0.06, Vector3(0, 0, 0.82 + i * 0.2), steel)
+	for k in 3:
+		_tube(gun, 0.17, 0.06, Vector3(0, 0, 0.82 + k * 0.2), steel)
 
 
 # sizes and places in metres, like everything else here
