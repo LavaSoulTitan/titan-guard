@@ -351,17 +351,25 @@ func _hold(fall: float) -> void:
 		_forearm[0].rotation.x = lerpf(hold.y, _forearm[0].rotation.x, fall)
 
 
+var swing_stop := 1.0                      # how far through the blow the arm got before the head met something (0 to 1)
+
+## Where the hammer's pieces are now, as measure() gives them: for mech.gd to see what a swing runs into.
+func hammer_print(hull_turn: float) -> Array:
+	return _prints_of(_hull_bits.filter(func(bit: Array) -> bool: return bit[0] == hammer or hammer.is_ancestor_of(bit[0])), hull_turn)
+
+
 func swing_arm(t: float) -> void:
 	if t < 0.0 or not hammer:
+		swing_stop = 1.0
 		return
 	var rest := Vector2(_arm[0].rotation.x, _forearm[0].rotation.x)
 	var to: Vector2
 	if t < Tuning.HAMMER_WINDUP:
 		to = rest.lerp(ARM_UP, 1.0 - pow(1.0 - t / Tuning.HAMMER_WINDUP, 2.0))
 	elif t < Tuning.HAMMER_WINDUP + Tuning.HAMMER_STRIKE:
-		to = ARM_UP.lerp(ARM_DOWN, pow((t - Tuning.HAMMER_WINDUP) / Tuning.HAMMER_STRIKE, 2.0))
+		to = ARM_UP.lerp(ARM_DOWN, minf(pow((t - Tuning.HAMMER_WINDUP) / Tuning.HAMMER_STRIKE, 2.0), swing_stop))
 	else:
-		to = ARM_DOWN.lerp(rest, smoothstep(0.15, 1.0, (t - Tuning.HAMMER_WINDUP - Tuning.HAMMER_STRIKE) / Tuning.HAMMER_REST))
+		to = ARM_UP.lerp(ARM_DOWN, swing_stop).lerp(rest, smoothstep(0.15, 1.0, (t - Tuning.HAMMER_WINDUP - Tuning.HAMMER_STRIKE) / Tuning.HAMMER_REST))
 	_arm[0].rotation.x = to.x
 	_forearm[0].rotation.x = to.y
 
