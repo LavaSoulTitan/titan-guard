@@ -56,10 +56,10 @@ func _run() -> void:
 	var pick: Node = main._buttons.get_child(0)
 	check(pick.get_child(0).text == "MECH: RUSTBACK" and pick.get_child(1).text == "LEFT: ROCKETS", "one button to pick the mech and one for its left side, as there is one player")
 	check(pick.get_child(0).custom_minimum_size.y >= 66.0, "big enough for a finger")
-	check(main._buttons.get_child(1).text == "1 PLAYER", "no 2 PLAYERS without two controllers")
+	check(main._buttons.get_child(1).text == "1 PLAYER", "no 2 player buttons without two controllers")
 	main.pads = [0, 1]
 	main.show_menu()
-	check(main._buttons.get_child(2).text == "2 PLAYERS", "two controllers bring it back")
+	check(main._buttons.get_child(2).get_child(0).text == "2P VERSUS" and main._buttons.get_child(2).get_child(1).text == "2P TEAM", "two controllers bring both kinds of 2 player match")
 	check(main._buttons.get_child(0).get_child_count() == 2 and main._buttons.get_child(1).get_child(1).text == "P2 LEFT: ROCKETS", "with a mech button and a left side button for each player")
 	await process_frame
 	var tall: float = main._menu_box.get_child(0).get_combined_minimum_size().y

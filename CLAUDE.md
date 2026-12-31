@@ -2,7 +2,7 @@
 
 A 3D mech-versus-mech game, designed by a child (the designer) and built by the parent with Claude's help. Godot 4.7.2
 (standard build, GDScript, Forward+). Windows PC first, also a Fire tablet. Offline. Two players side by side in split screen,
-or one player against the computer.
+against each other or as a team, or one player against the computer.
 
 @AGENTS.md
 
@@ -31,6 +31,7 @@ or one player against the computer.
 ```
 godot --headless --path . --import
 godot --headless --path . --fixed-fps 60 --quit-after 60000 -s tests/run_tests.gd
+godot --headless --path . --fixed-fps 60 --quit-after 60000 -s tests/run_team_tests.gd
 godot --headless --path . --fixed-fps 60 --quit-after 60000 -s tests/run_tablet_tests.gd
 ```
 

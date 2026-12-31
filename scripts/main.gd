@@ -2,10 +2,12 @@ extends Node
 ## Runs everything: the start menu, the split screen, the rounds and the pause screen.
 
 enum State { MENU, COUNTDOWN, FIGHT, ROUND_END, MATCH_END }
-enum Mode { VERSUS, COMPUTER, PRACTICE }      # 2 players; 1 player against the computer; targets
+enum Mode { VERSUS, COMPUTER, PRACTICE, TEAM }      # 2 players; 1 player against the computer; targets; 2 players against the computer
 
 const COLOURS := [Color("ffc83d"), Color("5fb4ff")]
 const COMPUTER_COLOUR := Color("e86a5a")
+const TEAM_COLOUR := Color("dfe6f2")
+const TEAM_GAP := 8.0          # metres between two teammates at the start
 ## The computer's mechs: name, colour, paint. Repainted Rustbacks until the designer's other mechs are modelled.
 const RIVALS := [
 	["STORMCALLER", Color("b48cff"), Color("5f45a0")],
@@ -27,7 +29,8 @@ var shots: Shots
 var dust: Dust
 var blasts: Blasts
 var sound: Sound
-var mechs: Array = []          # player 1, then player 2, the computer's mechs or the practice targets
+var people := 2                # how many are playing: the first ones in `mechs`
+var mechs: Array = []          # player 1, then player 2 and the computer's mechs or the practice targets
 var brains: Array = []         # one for each of the computer's mechs
 var _turn_left := 0.0          # until another computer mech gets the turn to shoot
 var views: Array = []
@@ -66,7 +69,8 @@ func _ready() -> void:
 func start(what: Mode) -> void:
 	_clear()
 	mode = what
-	solo = mode != Mode.VERSUS
+	solo = mode in [Mode.COMPUTER, Mode.PRACTICE]
+	people = 1 if solo else 2
 	wins = [0, 0]
 	_world = Node.new()
 	_world.process_mode = Node.PROCESS_MODE_PAUSABLE
@@ -89,24 +93,28 @@ func start(what: Mode) -> void:
 	shots.thumped.connect(blasts.thump)
 	arena.broke.connect(blasts.wreck)
 	arena.broke.connect(func(at: Vector3, _size: Vector3, _push: Vector3): sound.play_at("crate_break", at))
+	for i in people:
+		_add_mech("PLAYER %d" % (i + 1), i, COLOURS[i], _paint(i), Settings.mech[i], Settings.left[i])
 	if solo:
-		_add_mech("PLAYER 1", 0, COLOURS[0], _paint(0), Settings.mech[0], Settings.left[0])
-		for i in (3 if mode == Mode.PRACTICE else Settings.opponents):
-			if mode == Mode.PRACTICE:
-				_add_mech("TARGET %d" % (i + 1), 1, Color("e07a6a"), Color("9c3b30")).input.scripted = true
-			else:
-				_add_rival(i)
 		mechs[0].cam = Tuning.CAM_SOLO
-		mechs[0].foes = mechs.slice(1)
-	else:
-		for i in 2:
-			_add_mech("PLAYER %d" % (i + 1), i, COLOURS[i], _paint(i), Settings.mech[i], Settings.left[i])
+	if mode == Mode.VERSUS:
 		mechs[0].foes = [mechs[1]]
 		mechs[1].foes = [mechs[0]]
+	elif mode == Mode.PRACTICE:
+		for i in 3:
+			_add_mech("TARGET %d" % (i + 1), 1, Color("e07a6a"), Color("9c3b30")).input.scripted = true
+	else:
+		for i in Settings.opponents:
+			_add_rival(i)
+	if mode != Mode.VERSUS:
+		for m: Mech in mechs.slice(0, people):
+			m.team = 0
+			m.foes = mechs.slice(people)
+			m.mates = mechs.slice(0, people).filter(func(x): return x != m)
 	shots.mechs = mechs
 	assign_pads()
-	sound.listeners = [mechs[0]] if solo else mechs.duplicate()
-	for i in (1 if solo else 2):
+	sound.listeners = mechs.slice(0, people)
+	for i in people:
 		var v := PlayerView.new()
 		v.mech = mechs[i]
 		v.arena = arena
@@ -154,10 +162,10 @@ func _add_mech(title: String, pid: int, colour: Color, paint: Color, kind := 0, 
 ## One of the computer's mechs, with a Brain to press its buttons.
 func _add_rival(i: int) -> void:
 	var m := _add_mech(RIVALS[i][0], 1, RIVALS[i][1], RIVALS[i][2])
-	m.max_health = Tuning.AI_HEALTH[Settings.opponents - 1]
-	m.power = Tuning.AI_POWER[Settings.opponents - 1]
+	m.max_health = (Tuning.TEAM_AI_HEALTH if mode == Mode.TEAM else Tuning.AI_HEALTH)[Settings.opponents - 1]
+	m.power = (Tuning.TEAM_AI_POWER if mode == Mode.TEAM else Tuning.AI_POWER)[Settings.opponents - 1]
 	m.cam = Tuning.CAM_GUN
-	m.foes = [mechs[0]]
+	m.foes = mechs.slice(0, people)
 	m.input.scripted = true
 	var b := Brain.new()
 	b.mech = m
@@ -176,12 +184,13 @@ func _start_round() -> void:
 		mechs[0].reset(Arena.SPAWNS[0], Mech.CHEST)
 		for i in 3:
 			_reset_target(i + 1)
-	elif mode == Mode.COMPUTER:
-		mechs[0].reset(Arena.SPAWNS[0], Arena.SPAWNS[1] + mechs[1].chest_up())
+	elif mode != Mode.VERSUS:
+		for i in people:
+			mechs[i].reset(Arena.SPAWNS[0] + Vector3((i - (people - 1) / 2.0) * TEAM_GAP, 0, 0), Arena.SPAWNS[1] + mechs[people].chest_up())
 		Brain.deal(brains)
 		for i in brains.size():
 			var at: Vector3 = Arena.SPAWNS[1] + Vector3((i - (brains.size() - 1) / 2.0) * 4.0, 0, 0)
-			mechs[i + 1].reset(at, Arena.SPAWNS[0] + mechs[0].chest_up())
+			mechs[people + i].reset(at, Arena.SPAWNS[0] + mechs[0].chest_up())
 			brains[i].reset()
 		_turn_left = 0.0
 	else:
@@ -226,16 +235,15 @@ func _process(delta: float) -> void:
 				_run_targets(delta)
 				return
 			_turn_left -= delta
-			if mode == Mode.COMPUTER and _turn_left <= 0.0:
+			if mode != Mode.VERSUS and _turn_left <= 0.0:
 				_turn_left = Tuning.AI_TURN_TIME
-				Brain.share_turns(brains, Tuning.SKILLS[Settings.skill].shooters)
+				Brain.share_turns(brains, Tuning.SKILLS[Settings.skill].shooters * people)
 			time_left = maxf(time_left - delta, 0.0)
 			if time_left <= 0.0:
 				# the side with the larger part of its health left wins
-				var a: float = mechs[0].health / mechs[0].max_health
-				var b := 0.0
-				for m: Mech in mechs.slice(1):
-					b += m.health / m.max_health / (mechs.size() - 1)
+				var side := 1 if mode == Mode.VERSUS else people
+				var a := _health_left(mechs.slice(0, side))
+				var b := _health_left(mechs.slice(side))
 				end_round(-1 if is_equal_approx(a, b) else (0 if a > b else 1), "TIME UP!  ")
 		State.ROUND_END:
 			wait -= delta
@@ -244,6 +252,14 @@ func _process(delta: float) -> void:
 					_end_match()
 				else:
 					_start_round()
+
+
+## How much of its health a side has left, 0 to 1. A mech that is down counts as none.
+func _health_left(side: Array) -> float:
+	var sum := 0.0
+	for m: Mech in side:
+		sum += m.health / m.max_health / side.size()
+	return sum
 
 
 ## winner: 0 or 1, or -1 for a draw (the round is played again).
@@ -263,17 +279,22 @@ func end_round(winner: int, why := "") -> void:
 
 
 func _winner_text(side: int) -> String:
-	if mode == Mode.COMPUTER and side == 1:
+	if mode != Mode.VERSUS and side == 1:
 		return "THE COMPUTER WINS"
+	if mode == Mode.TEAM:
+		return "YOUR TEAM WINS"
 	return "%s WINS" % mechs[side].name
 
 
 func _on_knocked_out(m: Mech, _by: Mech) -> void:
 	if mode == Mode.PRACTICE:
 		m.set_meta("back_in", Tuning.TARGET_RESPAWN)
-	elif m == mechs[0]:
+		return
+	var side := 1 if mode == Mode.VERSUS else people
+	var out := func(x): return not x.alive
+	if mechs.slice(0, side).all(out):
 		end_round(1)
-	elif mechs.slice(1).all(func(x): return not x.alive):
+	elif mechs.slice(side).all(out):
 		end_round(0)
 	else:
 		_turn_left = 0.0       # one of the computer's mechs is down: another takes its turn
@@ -356,7 +377,7 @@ func _on_pad(device: int, connected: bool) -> void:
 	_show_touch()
 	_note.text = _pad_note()
 	if Tablet.on and state == State.MENU:
-		show_menu()               # 2 PLAYERS is only there with two controllers
+		show_menu()               # the two player buttons are only there with two controllers
 
 
 func _pad_in_use(device: int) -> bool:
@@ -365,7 +386,7 @@ func _pad_in_use(device: int) -> bool:
 
 func _pad_note() -> String:
 	if Tablet.on:
-		return ["Two Xbox controllers switched on add a 2 PLAYERS button.", "1 controller found: it plays instead of the touch controls."][pads.size()] if pads.size() < 2 else "2 controllers found."
+		return ["Two Xbox controllers switched on add buttons for 2 players.", "1 controller found: it plays instead of the touch controls."][pads.size()] if pads.size() < 2 else "2 controllers found."
 	match pads.size():
 		0: return "No controllers found. Switch on two Xbox controllers to play with 2 players."
 		1: return "1 controller found. 2 players: player 1 uses the keyboard and mouse, player 2 the controller."
@@ -423,7 +444,7 @@ func show_menu() -> void:
 	var who := [[_mech_text.bind(0, true), _next_mech.bind(0), _left_text.bind(0, true), _next_left.bind(0)]] if alone else [
 		[_mech_text.bind(0), _next_mech.bind(0), _mech_text.bind(1), _next_mech.bind(1)],
 		[_left_text.bind(0), _next_left.bind(0), _left_text.bind(1), _next_left.bind(1)]]
-	var two := [] if alone else [["2 PLAYERS", start.bind(Mode.VERSUS)]]
+	var two := [] if alone else [["2P VERSUS", start.bind(Mode.VERSUS), "2P TEAM", start.bind(Mode.TEAM)]]
 	_show_buttons("TITAN GUARD", who + two + [["1 PLAYER", start.bind(Mode.COMPUTER)],
 		[_opponents_text, _next_opponents, _skill_text, _next_skill],      # side by side, or the menu gets taller than the screen
 		["PRACTICE", start.bind(Mode.PRACTICE)], ["QUIT", get_tree().quit]], true)
@@ -446,7 +467,7 @@ func _clear() -> void:
 
 ## rows: ["TEXT", what it does] is a big button. [what it says, what changes it] (two
 ## functions) is a small button for a choice, which stays on screen and shows the new choice.
-## Four functions are two such choices side by side, one for each player.
+## Four functions are two such choices side by side, one for each player, and two big buttons fit side by side too.
 func _show_buttons(title: String, rows: Array, options := false) -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	_title.text = title
@@ -454,6 +475,7 @@ func _show_buttons(title: String, rows: Array, options := false) -> void:
 	for b in _buttons.get_children():
 		_buttons.remove_child(b)
 		b.queue_free()
+	var first: Control = null      # the first big button
 	for r in rows:
 		if r[0] is Callable:
 			if r.size() == 4:
@@ -461,16 +483,24 @@ func _show_buttons(title: String, rows: Array, options := false) -> void:
 			else:
 				_choice(r[0], r[1])
 			continue
-		var b := Button.new()
-		b.text = r[0]
-		b.custom_minimum_size = Vector2(460, 70)
-		b.add_theme_font_size_override("font_size", 30)
-		b.pressed.connect(sound.play.bind("click"))
-		b.pressed.connect(r[1], CONNECT_DEFERRED)
-		_buttons.add_child(b)
+		var to: Container = _buttons
+		if r.size() == 4:
+			to = HBoxContainer.new()
+			to.add_theme_constant_override("separation", 14)
+			_buttons.add_child(to)
+		for i in range(0, r.size(), 2):
+			var b := Button.new()
+			b.text = r[i]
+			b.custom_minimum_size = Vector2(223 if r.size() == 4 else 460, 70)
+			b.add_theme_font_size_override("font_size", 30)
+			b.pressed.connect(sound.play.bind("click"))
+			b.pressed.connect(r[i + 1], CONNECT_DEFERRED)
+			to.add_child(b)
+			if first == null:
+				first = b
 	if options:
-		var people := 1 if (solo and state != State.MENU) or (Tablet.on and pads.size() < 2) else 2
-		if people == 1:
+		var rows_for := 1 if (solo and state != State.MENU) or (Tablet.on and pads.size() < 2) else 2
+		if rows_for == 1:
 			_choice(_invert_text.bind(0, true), _flip_invert.bind(0))
 			_look_slider(0)
 			_choice(_help_text.bind(0, true), _next_help.bind(0))
@@ -490,9 +520,7 @@ func _show_buttons(title: String, rows: Array, options := false) -> void:
 		else:
 			_pair(loud, _next_volume, effects, _next_effects)
 	_menu.visible = true
-	# the first big button
-	var big := _buttons.get_children().filter(func(x): return x is Button and x.custom_minimum_size.y >= 70)
-	(big[0] if big else _buttons.get_child(0)).grab_focus()
+	first.grab_focus()
 
 
 ## How high a small button is: on the tablet big enough for a finger, unless two controllers add more rows.
@@ -738,7 +766,7 @@ func _draw_overlay() -> void:
 	_overlay.draw_set_transform(Vector2.ZERO, 0.0, Vector2(k, k))
 	var font := ThemeDB.fallback_font
 	if mode != Mode.PRACTICE:
-		var colours := [COLOURS[0], COLOURS[1] if mode == Mode.VERSUS else COMPUTER_COLOUR]
+		var colours := [TEAM_COLOUR if mode == Mode.TEAM else COLOURS[0], COLOURS[1] if mode == Mode.VERSUS else COMPUTER_COLOUR]
 		_overlay.draw_rect(Rect2(mid - 150, 20, 300, 66), Color(0.05, 0.07, 0.12, 0.88))
 		var t := int(ceilf(time_left))
 		_overlay.draw_string(font, Vector2(mid - 60, 69), "%d:%02d" % [t / 60, t % 60], HORIZONTAL_ALIGNMENT_CENTER, 120, 44)

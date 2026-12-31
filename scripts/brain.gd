@@ -1,6 +1,6 @@
 class_name Brain
 extends Node
-## Plays one mech for the computer in a 1 player match.
+## Plays one mech for the computer, against one player or a team of two.
 ##
 ## It is held to what a player can do: it presses the same walk, jump and fire buttons, it
 ## turns no faster than a controller stick does, its gun runs empty and reloads the same, and it gets no
@@ -11,6 +11,9 @@ extends Node
 ## distance. The others pick a POST (see _pick_post) and fight from there: a sniper far away,
 ## a flanker where the player isn't looking. Posts are kept apart, so a group surrounds the
 ## player instead of moving as one swarm.
+##
+## Against a team each one picks a player to go for (see _pick_foe), so the group shares itself out between them.
+## "The player" below is that one.
 ##
 ## The better ones go behind cover for a moment when hurt or empty. Most opponents that are badly
 ## hurt, whatever their skill, sprint away and hide, then come back as a sniper.
@@ -39,6 +42,7 @@ var brave := false             # it fights on when badly hurt
 var ran := false               # it has already run away this round
 
 var _foe: Mech
+var _foe_left := 0.0           # seconds until it may go for the other player
 var _post_left := 0.0          # seconds until it finds another
 var _post_check := 0.0
 var _dodge_now := false
@@ -79,6 +83,8 @@ func _on_hit(_m: Mech, _by: Mech, damage: float) -> void:
 ## A fresh round.
 func reset() -> void:
 	mode = Mode.FIGHT
+	_foe = null
+	_foe_left = 0.0
 	sees = false
 	my_turn = true
 	waited = 0.0
@@ -158,10 +164,7 @@ func _physics_process(delta: float) -> void:
 	inp.reload = false
 	inp.dodge = 0
 	inp.used_mouse = true          # no aim assist for the computer
-	_foe = null
-	for f: Mech in mech.foes:
-		if f.alive and (_foe == null or _dist(f.global_position) < _dist(_foe.global_position)):
-			_foe = f
+	_pick_foe(delta)
 	if not (mech.alive and mech.can_act) or _foe == null:
 		return
 	if not my_turn:
@@ -175,6 +178,30 @@ func _physics_process(delta: float) -> void:
 	_turn(delta)
 	_walk(delta, go)
 	_fire(delta)
+
+
+## Who to go for: the nearest player, but one that others are already on seems further off. It stays on that player
+## for a while, so it doesn't dither between two.
+func _pick_foe(delta: float) -> void:
+	_foe_left -= delta
+	if _foe and _foe.alive and _foe_left > 0.0:
+		return
+	_foe_left = Tuning.AI_TARGET_TIME
+	var was := _foe
+	var best := INF
+	_foe = null
+	for f: Mech in mech.foes:
+		if not f.alive:
+			continue
+		var on_it := squad.filter(func(b): return b != self and b.mech.alive and b._foe == f).size()
+		var score := _dist(f.global_position) + on_it * Tuning.AI_TARGET_SHARE
+		if score < best:
+			best = score
+			_foe = f
+	if was and _foe != was:        # start afresh: see this one before shooting, and find a place that suits
+		_seen_for = 0.0
+		post = null
+		_path_age = 99.0
 
 
 func _look_for_foe(delta: float) -> void:
@@ -405,10 +432,13 @@ func _walk(delta: float, go: Vector3) -> void:
 		_stuck = 0.0
 
 
-## True if cover would stop the player's shots at a spot.
+## True if cover would stop every player's shots at a spot.
 func hidden_at(spot: Vector3) -> bool:
-	var q := PhysicsRayQueryParameters3D.create(_foe.gun_pivot(), spot + Mech.CHEST, Arena.WORLD_LAYER)
-	return not mech.get_world_3d().direct_space_state.intersect_ray(q).is_empty()
+	for f: Mech in mech.foes:
+		var q := PhysicsRayQueryParameters3D.create(f.gun_pivot(), spot + Mech.CHEST, Arena.WORLD_LAYER)
+		if f.alive and mech.get_world_3d().direct_space_state.intersect_ray(q).is_empty():
+			return false
+	return true
 
 
 ## True if it could shoot at the player from a spot.

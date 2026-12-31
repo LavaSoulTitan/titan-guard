@@ -10,6 +10,7 @@ signal was_hit(mech: Mech, by: Mech, damage: float)
 signal stomped(at: Vector3, strength: float)     # took off or landed
 signal made_sound(what: String, at: Vector3, strength: float)
 signal knocked_out(mech: Mech, by: Mech)
+signal rebooted(mech: Mech)                       # its teammate got it going again
 
 const CHEST := Vector3(0, 3.1, 0)                # standing; chest() is where it is right now
 const TALL := 5.0                                # the shape that shots hit
@@ -39,12 +40,14 @@ var colour := Color.WHITE          # its shots and its health bar
 var paint := Color.WHITE           # its body
 var input := PlayerInput.new()
 var foes: Array = []               # the mechs this one fights
+var mates: Array = []              # the other players on its side (team mode)
 var shots: Shots                   # who draws and moves the bullets
 var cam: Dictionary = Tuning.CAM_SPLIT
 
 var max_health := Tuning.HEALTH
 var health := Tuning.HEALTH
 var alive := true
+var reboot := 0.0                  # shut down: how much of the restart its teammate has done (0 to 1)
 var can_act := false               # false during the countdown
 var yaw := 0.0                     # degrees
 var pitch := Tuning.PITCH_START
@@ -147,6 +150,7 @@ func reset(at: Vector3, look_at_point: Vector3) -> void:
 	velocity = Vector3.ZERO
 	health = max_health
 	alive = true
+	reboot = 0.0
 	ammo = Tuning.MAGAZINE
 	reload_left = 0.0
 	_clicked = false
@@ -240,6 +244,7 @@ func _process(delta: float) -> void:
 
 func _physics_process(delta: float) -> void:
 	input.poll()
+	_restart(delta)
 	var free := alive and can_act
 	var want := Vector3.ZERO
 	_use_boost(delta, free)
@@ -764,6 +769,24 @@ func take_hit(damage: float, by: Mech) -> void:
 		input.rumble(0.6, 1.0, 0.5)
 		made_sound.emit("knock_out", global_position, 1.0)
 		knocked_out.emit(self, by)
+
+
+## Shut down in team mode: with a working teammate beside it for REBOOT_TIME it gets up again, with part of its health.
+## The teammate can go on moving and shooting. Without them the restart runs back down.
+func _restart(delta: float) -> void:
+	if alive or not can_act or mates.is_empty():
+		return
+	var helped := mates.any(func(m: Mech): return m.alive and m.global_position.distance_to(global_position) < Tuning.REBOOT_REACH)
+	reboot = clampf(reboot + (delta if helped else -delta) / Tuning.REBOOT_TIME, 0.0, 1.0)
+	if reboot < 1.0:
+		return
+	reboot = 0.0
+	alive = true
+	health = max_health * Tuning.REBOOT_HEALTH
+	input.rumble(0.6, 0.6, 0.4)
+	stomped.emit(global_position, 0.5)
+	made_sound.emit("reboot", global_position, 1.0)
+	rebooted.emit(self)
 
 
 ## A blast throws a mech back and its feet grip less for a moment, so it slides. It is never stunned: it can still

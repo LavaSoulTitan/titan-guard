@@ -12,7 +12,7 @@ Each script opens with a comment saying what it does; this file covers what span
 | shots.gd, dust.gd | pooled bullets, rockets, sparks and dust. shots.gd decides who a blast or a hammer blow hurts and shoves |
 | blast.gd | what a blast and a broken crate look like; `Blasts.LEVELS` is the EFFECTS setting |
 | blast_max.gd | EFFECTS MAX (PC only): rocket trails and blasts as soft smoke and fire, drawn by its own shaders |
-| brain.gd | plays one mech for the computer |
+| brain.gd | plays one mech for the computer, against one player or a team |
 | arena.gd, deck.gd, mesh_maker.gd | where cover is and what stops a shot; what it looks like; joining shapes into one mesh |
 | player_input.gd, touch_controls.gd | one player's buttons (`scripted` lets tests press them); the tablet's on-screen ones |
 | player_view.gd | one player's camera and display |
@@ -56,6 +56,11 @@ Each script opens with a comment saying what it does; this file covers what span
 3. To thin a model, drop faces that can never be seen, then simplify with a small absolute error. General automatic thinning
    ruined flat panels and drive wheels. Treads are cheaper made in code (one MultiMesh) than modelled.
 4. Look at it in real game pictures: close-ups showed lumpy wheels that the numbers did not.
+
+## Who is on which side
+`main.people` is how many are playing: they come first in `main.mechs`, the computer's mechs or targets after them. `pid`
+is whose settings, colour and camera a mech has, `team` its side, `foes` who it fights, `mates` its teammates (team mode
+only). In team mode `Mech._restart` gets a mech that is down going again, and `Brain._pick_foe` shares out the opponents.
 
 ## Computer opponents
 - A Brain only presses a player's buttons. Skill is a row of `Tuning.SKILLS`, tactics are `Tuning.TACTICS`.
