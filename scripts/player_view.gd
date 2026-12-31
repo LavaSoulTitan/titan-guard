@@ -112,6 +112,9 @@ func _draw_hud() -> void:
 		_hud.draw_string(font, p + Vector2(-74, -13), f.name, HORIZONTAL_ALIGNMENT_CENTER, 148, 16)
 		_bar(Rect2(p.x - 74, p.y - 9, 148, 5), f.health / f.max_health, f.colour)
 
+	for f: Mech in mech.mates:
+		_draw_mate(f, k, w, font)
+
 	# crosshair: red on a mech; the hit mark shows a shot landed
 	var c := Color("ff5a4a") if mech.on_target else Color.WHITE
 	for pass_ in 2:
@@ -183,6 +186,48 @@ func _draw_hud() -> void:
 		var a := atan2(from.x, -from.z) - PI / 2.0
 		_hud.draw_arc(mid, 150.0, a - 0.4, a + 0.4, 24, Color(1, 0.5, 0.35, 0.8 * mech.hit_flash / Tuning.HIT_GLOW), 12.0, true)
 		_hud.draw_rect(Rect2(7, 7, w - 14, 1066), Color(1, 0.5, 0.35, 0.45 * mech.hit_flash / Tuning.HIT_GLOW), false, 14.0)
+
+
+## The teammate: their name and health, through cover too. Shut down, a ring at the edge of the picture shows the way
+## to them; it fills while they are being restarted. A player who is down sees their own ring in the middle.
+func _draw_mate(f: Mech, k: float, w: float, font: Font) -> void:
+	var orange := Color("ff9a3d")
+	if not mech.alive:
+		var c := Vector2(w / 2.0, 170.0)
+		_ring(c, 44.0, mech.reboot, orange)
+		_words(font, c + Vector2(0, 86), "SHUT DOWN", 34, orange)
+		_words(font, c + Vector2(0, 122), "RESTARTING" if mech.reboot > 0.0 and f.alive else "YOUR TEAMMATE CAN RESTART YOU", 24, Color.WHITE)
+		return
+	var top := f.global_position + Vector3(0, 6.0 if f.alive else 4.5, 0)
+	var behind := camera.is_position_behind(top)
+	var p := camera.unproject_position(top) / k
+	if f.alive:
+		if not behind:
+			_hud.draw_rect(Rect2(p.x - 80, p.y - 32, 160, 32), Color(0.05, 0.07, 0.12, 0.5))
+			_hud.draw_string(font, p + Vector2(-74, -13), f.name, HORIZONTAL_ALIGNMENT_CENTER, 148, 16, f.colour)
+			_bar(Rect2(p.x - 74, p.y - 9, 148, 5), f.health / f.max_health, f.colour)
+		return
+	if behind:      # to the side it is nearer to, low down
+		var side := camera.global_transform.basis.inverse() * (top - camera.global_position)
+		p = Vector2(0.0 if side.x < 0.0 else w, 700.0)
+	p = p.clamp(Vector2(130, 180), Vector2(w - 130, 800))
+	_ring(p, 34.0, f.reboot, orange)
+	var far := mech.global_position.distance_to(f.global_position)
+	_words(font, p + Vector2(0, 8), "%d m" % roundi(far), 20, Color.WHITE)
+	_words(font, p + Vector2(0, 68), "RESTARTING" if far < Tuning.REBOOT_REACH else "GO TO %s" % f.name, 22, orange)
+
+
+func _ring(at: Vector2, r: float, part: float, c: Color) -> void:
+	_hud.draw_circle(at, r + 5.0, Color(0.05, 0.07, 0.12, 0.6))
+	_hud.draw_arc(at, r, 0, TAU, 48, Color(1, 1, 1, 0.25), 7.0, true)
+	if part > 0.0:
+		_hud.draw_arc(at, r, -PI / 2.0, -PI / 2.0 + TAU * part, 48, c, 7.0, true)
+
+
+## Words with a dark edge, `at` the middle of the line.
+func _words(font: Font, at: Vector2, what: String, big: int, c: Color) -> void:
+	_hud.draw_string_outline(font, at - Vector2(300, 0), what, HORIZONTAL_ALIGNMENT_CENTER, 600, big, 8, Color(0, 0, 0, 0.7))
+	_hud.draw_string(font, at - Vector2(300, 0), what, HORIZONTAL_ALIGNMENT_CENTER, 600, big, c)
 
 
 ## How much of the reload is done, 0 to 1.

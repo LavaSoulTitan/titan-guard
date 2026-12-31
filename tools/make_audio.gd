@@ -196,6 +196,13 @@ func _initialize() -> void:
 		metal(b, 0.6, 1.2, 120, 0.9, 4.5)
 		noise(b, 0.6, 0.5, 2500, 300, 1.2, 8.0)
 		rubble(b, 0.85, 14, 0.16))
+	# a teammate is restarted: a turbine winds up from nothing, then the joints lock and it stands
+	make("reboot", 1.5, func(b: Buf):
+		tone(b, 0.0, 0.9, 32, 120, 1.0, 1.2)
+		noise(b, 0.0, 0.9, 300, 2600, 0.8, 1.0)
+		metal(b, 0.75, 0.5, 130, 0.7, 9.0)
+		tone(b, 0.75, 0.35, 120, 45, 1.2, 10.0)
+		noise(b, 0.78, 0.4, 5000, 1200, 0.7, 10.0, 700.0))
 	# the countdown: a heavy lock dropping into place, then the arena horn
 	make("count", 0.25, func(b: Buf):
 		tone(b, 0.0, 0.12, 120, 60, 0.9, 28.0)

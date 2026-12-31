@@ -6,6 +6,7 @@ Delete a line when it is done, and record any decision in [design-decisions.md](
 - Modular mechs ([the plan](design-decisions.md#modular-mechs-the-parents-picks-2026-12-31-steps-1-and-2-are-built)):
   the numbers for lift, speed, health and armour, and how upgrades are earned. Next to build: step 3, the garage.
 - The hammer: should the computer's mechs carry one? How is the booster power-up earned or switched on?
+- Challenges, XP, mech levels and weapon power-ups: the parent is reading the proposal.
 - Still free for melee and changing weapon: the right stick click and the D-pad. Y is kept for the special.
 - Should the computer use Tanker?
 - Should an empty gun reload by itself?
@@ -13,6 +14,9 @@ Delete a line when it is done, and record any decision in [design-decisions.md](
 - The licence: the repository is public without one.
 
 ## To judge at the next playtest
+- Team mode (unplayed): too easy or too hard with 1, 2 and 3 opponents; whether 3 seconds, 40% health and no limit on
+  restarts feel right; whether the ring is easy to follow; the restart sound; whether shoving each other is fun or annoying;
+  and the speed with five mechs in two views.
 - MAX aim assist with two players: can a dodge still beat it, and is it fair? Also on the tablet, with a thumb.
 - LIGHT as the starting aim assist: helpful or sticky?
 - One player against 2 and 3 opponents since they were made easier, and which skill level suits the designer.

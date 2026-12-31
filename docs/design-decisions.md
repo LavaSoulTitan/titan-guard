@@ -62,6 +62,18 @@ The parent wants melee weapons, special abilities, several weapons on a mech, me
   may pass through cover or a mech, moving parts included, and each new part gets a test for it. A swung hammer stops
   where its head meets something and the blow lands there: on a container or a wall it rings off with a clang and sparks.
 
+## Team mode, challenges and unlocks
+The parent (2026-12-31) wants a two player team against the computer, and challenges for XP and items, alone or together.
+- **Order:** team mode, then the garage, with the home screen being tidied alongside. The rest of the proposal (rivals that carry
+  the weapon you win, XP, levels) is still being read: nothing else is agreed.
+- **No random drops**, at least for now: what a win gives is known before the fight. In Mech Brawler the designer was
+  frustrated that the best weapons never came up.
+- **Team mode is built, not played.** Proposed first and not objected to: a player who is knocked out can be restarted by the
+  other, so nobody sits and watches; teammates can't hurt each other but blasts shove them; opponents share themselves out.
+- Claude's choices, all guesses: 3 seconds right beside a mech restarts it, with 40% health, as often as you like, and
+  the helper can fight on. The opponents' health and power were set so that computer-played teams win about as often as
+  a computer-played single player. That says nothing about how it feels.
+
 ## Movement (settled)
 - Turning, aiming speed and camera distance. Up/down aim is inverted by default, with a switch for each player.
 - Jumps are massive metal: explosive take-off, fast drop, hard landing, never floaty. Early ones felt like low gravity.

@@ -142,7 +142,12 @@ const COUNTDOWN := 3.0
 const ROUND_END_TIME := 3.5
 const TARGET_RESPAWN := 3.0    # practice targets come back after this long
 
-# Computer opponents (1 player). Every one of these is a guess.
+# Team mode: a player who is knocked out shuts down where they fell, and their teammate can restart them.
+const REBOOT_REACH := 6.5      # metres between the middles of the two mechs: right beside it
+const REBOOT_TIME := 3.0       # seconds the teammate must stay there; the ring runs back down at the same speed without them
+const REBOOT_HEALTH := 0.4     # part of full health it gets up with
+
+# Computer opponents (1 player and team). Every one of these is a guess.
 #   turn: how fast it turns, as a part of a player's full stick     react: seconds from seeing you to firing
 #   miss: how far its aim wanders, degrees                          lead: how well it aims ahead of a moving mech (0 to 1)
 #   burst / rest: seconds it fires, then pauses                     top_up: out of sight, it reloads with less than this part left
@@ -160,6 +165,12 @@ const SKILLS := [
 ]
 const AI_HEALTH := [200.0, 110.0, 70.0]    # each opponent's health when there are 1, 2 or 3 of them
 const AI_POWER := [1.0, 0.7, 0.45]        # and how hard its shots hit, as a part of a player's
+# Against a team of two there are twice as many guns, but each opponent can still only shoot at one player. `shooters`
+# above counts for each player, so two fire at once on EASY and NORMAL.
+const TEAM_AI_HEALTH := [360.0, 200.0, 140.0]
+const TEAM_AI_POWER := [1.3, 0.85, 0.7]
+const AI_TARGET_TIME := 4.0    # seconds an opponent stays on one player before it thinks about the other
+const AI_TARGET_SHARE := 30.0  # each other opponent already on a player makes that player seem this many metres further off
 # Tactics: each opponent is dealt a different one at random every round, and changes to
 # another now and then, so they don't all do the same thing.
 #   range: how far from the player it likes to fight

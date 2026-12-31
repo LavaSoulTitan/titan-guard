@@ -1,7 +1,8 @@
 # Titan Guard
 
 A 3D mech-versus-mech game made with Godot 4 for a Windows PC. Two players share one
-screen, side by side, with an Xbox controller each, or one player fights the computer.
+screen, side by side, with an Xbox controller each, against each other or as a team against the computer. Or one player
+fights the computer.
 
 This is an early playable test in the first arena, a cargo platform at sea, to find out whether the cameras, controls and
 opponents feel right. There are two mechs to pick from: the Rustback, which walks, and Tanker, which drives on two
@@ -67,7 +68,7 @@ With one controller, player 2 has it and player 1 uses the keyboard and mouse.
 - The pause button is next to the clock. **PICTURE** on the menu or pause screen chooses FAST, MEDIUM or SHARP.
   **EFFECTS** starts on LOW there.
 
-A connected controller replaces the touch controls, and two controllers add 2 PLAYERS.
+A connected controller replaces the touch controls, and two controllers add 2P VERSUS and 2P TEAM.
 
 ## Rules
 Best of 3 rounds, 90 seconds each, 200 health. Knock the other mech out, or have more
@@ -89,6 +90,17 @@ keep swinging.
 **EFFECTS** on the menu and pause screen chooses how much fire, smoke and wreckage a blast throws out: LOW, FULL or
 MAX. MAX is for a PC with a strong graphics card: rockets leave thin lines of smoke, and blasts are a flash, a ring of dust and
 drifting smoke. The tablet has LOW and FULL.
+
+## 2 players
+**2P VERSUS** is a match against each other. **2P TEAM** is both of you against the computer, with the same AGAINST and
+SKILL choices as 1 PLAYER (below).
+- The computer's mechs share themselves out between you, and are tougher than against one player (360, 200 or 140 health
+  each for 1, 2 or 3 of them).
+- You can't hurt each other. A blast or a hammer still shoves your teammate.
+- Knocked out, a mech shuts down where it stands. A ring shows its teammate the way: stand right beside it for 3 seconds
+  and it is up again with 40% of its health. You can move and shoot meanwhile. Walk away and the ring runs back down.
+- The round is lost only when you are both down, and won when every opponent is. If time runs out, the side with more of
+  its health left wins, and a mech that is down counts as none.
 
 ## 1 player
 **1 PLAYER** is a match against the computer, with the same rules. Two buttons under it choose:
