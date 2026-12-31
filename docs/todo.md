@@ -14,6 +14,7 @@ Delete a line when it is done, and record any decision in [design-decisions.md](
 - The licence: the repository is public without one.
 
 ## To judge at the next playtest
+- The home screen (unplayed): is it easy to find things with a controller, and with a finger? How long the tablet takes to show it.
 - Team mode (unplayed): too easy or too hard with 1, 2 and 3 opponents; whether 3 seconds, 40% health and no limit on
   restarts feel right; whether the ring is easy to follow; the restart sound; whether shoving each other is fun or annoying;
   and the speed with five mechs in two views.
