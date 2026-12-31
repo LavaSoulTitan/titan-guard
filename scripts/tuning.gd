@@ -25,10 +25,14 @@ const DUCK := 1.1              # metres lower; behind a single container (3.7 m)
 const DUCK_SPEED := 4.0        # walking speed while crouched
 const DUCK_CAM := 0.6          # the camera goes down this far with it
 
-# Cover moves what sticks out of a mech's round body instead of passing through it.
-const FEET_PUSH := 12.0        # metres a second, the fastest cover shoves a mech whose feet (Tanker's tracks) are in it
-const GUN_GIVE := 1.3          # metres, the furthest cover slides a gun back over its mech
-const GUN_SLIDE := 14.0        # metres a second, how fast the gun slides there and back
+# Cover shoves a mech whose parts reach past its round body, instead of letting them through.
+const FEET_PUSH := 12.0        # metres a second, the fastest cover shoves a mech whose hull, legs or tracks are in it
+
+# Bumping into cover and the wall: heard, with a sound for what it is made of.
+const TAP_SPEED := 1.5         # metres a second into it: slower than this makes no sound
+const BASH_SPEED := 7.0        # faster than this is a bash, not a tap (walking is 9, crouched 4)
+const SCRAPE_SPEED := 2.5      # sliding along it faster than this scrapes
+const SCRAPE_EVERY := 2.0      # metres slid between two scrapes
 
 # Jumping: tons of metal, so a hard shove up, a fast drop and a heavy landing. No floating.
 const JUMP_CROUCH := 0.07      # seconds the legs bend before the push

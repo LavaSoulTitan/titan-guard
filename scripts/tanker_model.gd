@@ -68,9 +68,6 @@ func setup(colour: Color) -> void:
 	add_child(body)
 	hull = body.find_child("Hull")
 	gun = body.find_child("Blaster")
-	gun_home = gun.position
-	gun_back = 0.35
-	gun_wide = 0.29
 	_hull_at = hull.position
 	_paint = _worn(colour)
 	var dark := _worn(Color("33363c"))
@@ -125,6 +122,7 @@ func setup(colour: Color) -> void:
 		for z in [-0.6, 0.6]:
 			_box(hold, Vector3(1.1, 0.34, 0.34), Vector3(inward * 1.145, 1.15, z), dark)
 	_place_links()
+	_note_pieces(body, false)       # its tracks have footprints of their own
 	if Tablet.on:
 		_light = Tablet.lighten(self, _paint)
 		_blob = Tablet.blob()
@@ -181,7 +179,7 @@ func pose(delta: float, m: Dictionary) -> void:
 		_forearm[i].rotation.x = -1.71 + 0.2 * _air * (1.0 - _rise) + 0.26 * fall
 	if fall == 0.0:
 		var way := Basis(Vector3.UP, m.hull)
-		gun_at = way.inverse() * (hull.global_transform * gun_home - get_parent().global_position)
+		gun_at = way.inverse() * (hull.global_transform * gun.position - get_parent().global_position)
 	else:
 		gun.rotation.x = lerpf(gun.rotation.x, 0.45, fall)      # the blaster droops
 	_paint.albedo_color = _colour.lerp(Color.WHITE, m.glow)
@@ -203,7 +201,7 @@ func solids() -> Array:
 ## A hair narrower than the tracks, so that driving along a wall it is the body that touches.
 func footprints(duck: float) -> Array:
 	var out := SPREAD * smoothstep(0.0, 0.55, duck)
-	return [[Vector2(-HALF - out, 0), TRACK_FLOOR], [Vector2(HALF + out, 0), TRACK_FLOOR]]
+	return [[Vector2(-HALF - out, 0), TRACK_FLOOR, 0.0], [Vector2(HALF + out, 0), TRACK_FLOOR, 0.0]]
 
 
 func solid_at(i: int) -> Transform3D:

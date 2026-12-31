@@ -21,12 +21,14 @@ Delete a line when it is done, and record any decision in [design-decisions.md](
 - Which look sensitivity suits the designer. If it is far from 100%, make that the normal speed.
 - The hit's ring and the deeper footsteps, since both were redone.
 - Tanker as a target: is its 3.4 m wide hit column fair?
-- Cover sliding Tanker aside as it crouches, and guns sliding back next to the tall containers: does it look and feel right?
+- Cover shoving mechs whose parts touch it: leaning on cover, turning beside it, Tanker crouching beside it. Does it feel right?
+- The nine bump sounds (bash, tap, scrape on containers, steel and stone): right for each, and not too many?
 - Tablet: button positions, reaching RELOAD, any blink at match start. Speed is unmeasured with 2 or 3 opponents and with two players.
 
 ## Known gaps
 - The computer's mechs never crouch.
-- The Rustback's shoulders and arms are wider than its round body, so they still poke into cover it leans on.
+- Two mechs that bump can still overlap at the shoulders or tracks: only their round columns stop each other.
+- Tablet: the cost of keeping parts out of cover is unmeasured there.
 - HARD does about a fifth more damage since reloading replaced overheating; EASY and NORMAL are unchanged (simulated fights).
 - Only the Rustback and Tanker exist in 3D.
 

@@ -79,6 +79,50 @@ func _initialize() -> void:
 		noise(b, 0.0, 0.2, 2200, 400, 1.0, 22.0)
 		tone(b, 0.0, 0.1, 140, 70, 0.7, 28.0)
 		band(b, 0.02, 0.2, 1200, 2.0, 0.3, 20.0))
+	# A mech bumping into things. Three things to bump into: "metal" is a container (a big hollow steel box: it booms
+	# and rings on), "plate" is the wall and the steel crates (thick, solid: a short hard clank), "stone" is a
+	# barrier (a dull thud and grit, no ring). And three ways: a bash at speed, a tap, and a scrape along it.
+	make("bash_metal", 1.0, func(b: Buf):
+		noise(b, 0.0, 0.04, 7000, 2000, 0.8, 60.0)            # the crack of the first touch
+		tone(b, 0.0, 0.7, 70, 34, 1.1, 6.0)                   # the box booms
+		metal(b, 0.0, 0.95, 62, 0.8, 5.0)                     # and its walls ring on
+		metal(b, 0.01, 0.5, 190, 0.3, 10.0)
+		band(b, 0.0, 0.3, 380, 1.3, 1.5, 12.0))
+	make("tap_metal", 0.4, func(b: Buf):
+		noise(b, 0.0, 0.02, 4000, 1500, 0.4, 120.0)
+		tone(b, 0.0, 0.16, 110, 60, 0.6, 22.0)
+		metal(b, 0.0, 0.36, 120, 0.5, 13.0, 6, 0.8))
+	make("scrape_metal", 0.5, func(b: Buf):
+		band(b, 0.0, 0.5, 900, 2.0, 1.2, 5.0)                 # steel dragging on steel
+		band(b, 0.0, 0.5, 2300, 3.0, 0.6, 6.0)
+		noise(b, 0.0, 0.5, 3000, 1200, 0.5, 4.0, 600.0)
+		metal(b, 0.0, 0.45, 410, 0.15, 6.0, 5, 1.0)           # the box hums with it
+		tone(b, 0.0, 0.4, 80, 60, 0.3, 6.0))
+	make("bash_plate", 0.7, func(b: Buf):
+		noise(b, 0.0, 0.03, 8000, 2500, 0.8, 70.0)
+		tone(b, 0.0, 0.4, 95, 45, 1.1, 9.0)
+		metal(b, 0.0, 0.5, 150, 0.7, 9.0, 7, 0.6)
+		band(b, 0.0, 0.2, 480, 1.3, 1.4, 14.0))
+	make("tap_plate", 0.3, func(b: Buf):
+		noise(b, 0.0, 0.015, 5000, 2000, 0.4, 140.0)
+		tone(b, 0.0, 0.1, 160, 80, 0.5, 30.0)
+		metal(b, 0.0, 0.26, 210, 0.5, 18.0, 5, 0.9))
+	make("scrape_plate", 0.5, func(b: Buf):
+		band(b, 0.0, 0.5, 1300, 2.5, 1.1, 5.0)
+		noise(b, 0.0, 0.5, 4000, 1500, 0.45, 4.5, 900.0)
+		metal(b, 0.0, 0.45, 520, 0.12, 7.0, 5, 1.0))
+	make("bash_stone", 0.6, func(b: Buf):
+		tone(b, 0.0, 0.4, 85, 38, 1.2, 10.0)                  # a dead thud: stone doesn't ring
+		noise(b, 0.0, 0.3, 1600, 300, 1.4, 14.0)
+		band(b, 0.0, 0.2, 600, 1.2, 1.0, 18.0)
+		rubble(b, 0.08, 8, 0.2))                              # grit knocked loose
+	make("tap_stone", 0.25, func(b: Buf):
+		tone(b, 0.0, 0.12, 120, 60, 0.6, 30.0)
+		noise(b, 0.0, 0.1, 1400, 400, 0.9, 36.0))
+	make("scrape_stone", 0.5, func(b: Buf):
+		noise(b, 0.0, 0.5, 1800, 500, 1.2, 5.0)               # grinding
+		band(b, 0.0, 0.45, 700, 1.5, 0.8, 6.0)
+		rubble(b, 0.05, 6, 0.12))
 	# reloading: a heavy catch lets go, the magazine drags out, a breath of air
 	make("reload", 0.8, func(b: Buf):
 		tone(b, 0.0, 0.1, 170, 70, 0.9, 28.0)

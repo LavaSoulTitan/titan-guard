@@ -41,6 +41,9 @@ A to change it. The choice is remembered. On the tablet's touch screen there is 
   through fewer gaps. Its tracks stop shots, wherever they are. Crouching beside cover slides it aside to make room for
   its tracks; where there is no room it stands back up.
 
+No part of a mech goes through cover or the wall: they shove it aside. Bumping into them is heard, louder the harder
+it hits.
+
 Both have the same speed, jump, dodge, health and blaster, so a match between them is fair. If both players pick the
 same mech, player 2's is painted another colour.
 
