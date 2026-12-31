@@ -233,6 +233,195 @@ func bursts(m: Mech, foe: Mech) -> void:
 	check(m.health == m.max_health, "a dodge gets out of the way of a shot from 30 m")
 
 
+## The rocket pod on the left side: rockets, blasts, shoves and crates that break.
+func rockets(a: Mech, b: Mech) -> void:
+	var booms := []
+	var note := func(at: Vector3, _on_floor: bool): booms.append(at)
+	main.shots.exploded.connect(note)
+	# one pull, one rocket: it starts slowly, speeds up, and blows up on the mech the crosshair is on
+	place(b, Vector3(30, 0, 2), Vector3(30, 0, 30))
+	place(a, Vector3(30, 0, 32), b.global_position + Mech.CHEST)
+	await secs(0.1)
+	a.input.fire2 = true
+	await secs(0.05)
+	check(a.rockets == Tuning.ROCKET_PACK - 1 and main.shots.rockets_flying() == 1 and a.ammo == Tuning.MAGAZINE, "the left side fires a rocket, and the blaster stays full")
+	var flying: Dictionary = main.shots._rockets.filter(func(r): return r.live)[0]
+	var slow: float = flying.speed
+	await secs(0.4)
+	check(a.rockets == Tuning.ROCKET_PACK - 1, "holding the trigger doesn't empty the pod at once")
+	a.input.fire2 = false
+	check(slow < Tuning.SHOT_SPEED * 0.4 and flying.speed > slow + 10.0 and flying.speed <= Tuning.ROCKET_TOP, "a rocket starts slowly and speeds up (%d, then %d m/s)" % [slow, flying.speed])
+	await secs(1.0)
+	check(booms.size() == 1 and booms[0].distance_to(Vector3(30, Mech.CHEST.y, 2)) < 2.0, "it blows up on the mech the crosshair was on")
+	check(is_equal_approx(b.health, Tuning.HEALTH - Tuning.ROCKET_DAMAGE), "and does its full damage (%.0f)" % (Tuning.HEALTH - b.health))
+	check(b.global_position.z < 1.5 and absf(b.global_position.x - 30.0) < 0.6, "the blast shoves it straight back (%.1f m)" % (2.0 - b.global_position.z))
+	check(main.sound.played.get("rocket", 0) > 0 and main.sound.played.get("explosion", 0) > 0, "with a whoosh and a boom")
+	# shoved, it can still act: nothing stuns a mech
+	place(b, Vector3(30, 0, 2), Vector3(30, 0, 30))
+	place(a, Vector3(30, 0, 32), b.global_position + Mech.CHEST)
+	await secs(0.1)
+	a.input.fire2 = true
+	await secs(0.05)
+	a.input.fire2 = false
+	while booms.size() < 2:
+		await physics_frame
+	b.input.fire = true
+	await secs(0.1)
+	b.input.fire = false
+	check(b.can_act and b.ammo < Tuning.MAGAZINE, "a mech that was just shoved can still shoot: nothing stuns it")
+	var in_air := 0.1
+	while not b.is_on_floor() and in_air < 2.0:
+		await physics_frame
+		in_air += 1.0 / 120.0
+	check(in_air < 0.5, "the blast lifts it off its feet for less than half a second (%.2f s)" % in_air)
+	b.input.dodge = 1
+	await secs(0.05)
+	b.input.dodge = 0
+	check(b.dodging, "and it can dodge again as soon as its feet are back on the floor")
+	await secs(1.5)
+	# beside a mech: less damage, and it is shoved away from the blast
+	place(b, Vector3(30, 0, 2), Vector3(30, 0, 30))
+	place(a, Vector3(30, 0, 32), Vector3(30, 0, 6.5))
+	await secs(0.1)
+	a.input.fire2 = true
+	await secs(0.05)
+	a.input.fire2 = false
+	await secs(1.6)
+	var lost := Tuning.HEALTH - b.health
+	check(booms.size() == 3 and lost > 3.0 and lost < Tuning.ROCKET_DAMAGE - 3.0, "a rocket on the floor beside a mech hurts it less (%.0f)" % lost)
+	check(b.global_position.z < 1.8, "and shoves it away from the blast, less far (%.1f m)" % (2.0 - b.global_position.z))
+	# a side-step dodges one, and so does a dodge when it is aimed at the feet
+	place(b, Vector3(30, 0, 2), Vector3(30, 0, 30))
+	place(a, Vector3(30, 0, 30), b.global_position + Mech.CHEST)
+	await secs(0.1)
+	b.input.move = Vector2(1, 0)
+	a.input.fire2 = true
+	await secs(0.05)
+	a.input.fire2 = false
+	await secs(1.6)
+	b.input.move = Vector2.ZERO
+	check(b.health == Tuning.HEALTH, "side-stepping dodges a rocket from 28 m")
+	place(b, Vector3(30, 0, 2), Vector3(30, 0, 30))
+	place(a, Vector3(30, 0, 30), b.global_position + Vector3(0, 0.1, 0))
+	await secs(0.1)
+	a.input.fire2 = true
+	await secs(0.05)
+	a.input.fire2 = false
+	await secs(0.35)
+	b.input.dodge = 1
+	await secs(0.05)
+	b.input.dodge = 0
+	await secs(1.5)
+	check(booms.size() == 5 and booms[4].distance_to(Vector3(30, 0, 2)) < 4.0 and b.health == Tuning.HEALTH, "a dodge gets clear of a rocket aimed at its feet (which lands %.1f m from where it stood)" % booms[-1].distance_to(Vector3(30, 0, 2)))
+	# its own blast shoves a mech but doesn't hurt it
+	place(a, Vector3(20, 0, 8), Vector3(0, 3, 8))        # 3 m from the side of the tall containers
+	await secs(0.1)
+	a.input.fire2 = true
+	await secs(0.05)
+	a.input.fire2 = false
+	while booms.size() < 6:
+		await physics_frame
+	await process_frame
+	await process_frame
+	check(a.kick > 0.0 and main.views[0].camera.global_position.y < a.camera_transform().origin.y - 0.01, "a blast nearby thumps the camera down")
+	var eye_before := a.camera_transform()
+	await secs(0.6)
+	check(booms.size() == 6 and a.health == Tuning.HEALTH and a.global_position.x > 20.4, "a mech's own blast shoves it back but doesn't hurt it (%.1f m)" % (a.global_position.x - 20.0))
+	check(a.kick == 0.0 and absf(a.camera_transform().basis.z.dot(eye_before.basis.z) - 1.0) < 0.0001, "the thump fades in half a second and never moves the aim")
+	await secs(0.6)
+	# cover stops a blast
+	place(b, Vector3(17, 0, -23.2), Vector3(17, 0, 0))
+	place(a, Vector3(17, 0, -2), Vector3(17, 2, -18.2))
+	await secs(0.1)
+	a.input.fire2 = true
+	await secs(0.05)
+	a.input.fire2 = false
+	await secs(1.2)
+	check(booms.size() == 7 and absf(booms[6].z + 18.2) < 0.2, "(a rocket lands on the far side of a container, %.1f m from a mech)" % (booms[-1].z - b.global_position.z))
+	check(b.health == Tuning.HEALTH and b.global_position.distance_to(Vector3(17, 0, -23.2)) < 0.2, "cover stops a blast: no damage, no shove")
+	# cover between a mech and its pod: the rocket goes off on the mech's side of it
+	place(a, Vector3(20, 0, 8), Vector3(0, 3, 8))
+	main.shots.launch(a, Vector3(15.0, 5, 8), Vector3(14.1, 5, 8), Vector3(0, 5, 8))
+	await secs(0.1)
+	check(booms.size() == 8 and absf(booms[-1].x - 15.8) < 0.1 and main.shots.rockets_flying() == 0, "a pod poked into cover can't fire through it")
+	await secs(1.0)
+	# the reload button fills the pod, and the blaster with it if that isn't full
+	place(a, Vector3(30, 0, 32), Vector3(30, 3, 0))
+	var whooshes: int = main.sound.played.rocket
+	a.input.fire2 = true
+	await secs(Tuning.ROCKET_GAP * (Tuning.ROCKET_PACK - 1) + 0.3)
+	check(a.rockets == 0 and main.sound.played.rocket - whooshes == Tuning.ROCKET_PACK, "the pod holds %d rockets, one every %.1f s" % [Tuning.ROCKET_PACK, Tuning.ROCKET_GAP])
+	await secs(Tuning.ROCKET_GAP + 0.2)
+	a.input.fire2 = false
+	check(a.rockets == 0 and a.rocket_reload == 0.0 and main.sound.played.rocket - whooshes == Tuning.ROCKET_PACK, "empty, it waits for the reload button")
+	a.input.reload = true
+	await secs(0.05)
+	a.input.reload = false
+	check(a.rocket_reload > 0.0 and a.reload_left == 0.0, "reload fills the pod, and leaves a full blaster alone")
+	a.input.fire = true
+	a.input.fire2 = true
+	await secs(0.3)
+	a.input.fire = false
+	check(a.rockets == 0 and a.ammo < Tuning.MAGAZINE, "the blaster still fires while the pod reloads")
+	await secs(Tuning.ROCKET_RELOAD)
+	a.input.fire2 = false
+	check(a.rockets == Tuning.ROCKET_PACK - 1, "after %d seconds the pod is full and fires again" % Tuning.ROCKET_RELOAD)
+	await secs(1.0)
+
+	# crates break: eight blaster shots, or one rocket anywhere near
+	main.arena.restore()
+	var crate := Vector3(-22, 0, 5)
+	var cell: Vector2i = main.arena.cell_of(crate)
+	check(main.arena.crates().size() == 4 and main.arena.grid.is_point_solid(cell), "(four crates, and the computer's mechs walk round them)")
+	place(b, Vector3(-22, 0, -3), crate)
+	place(a, Vector3(-22, 0, 20), crate + Vector3(0, 1.2, 0))
+	await secs(0.1)
+	a.input.fire = true
+	while a.ammo > Tuning.MAGAZINE - 7:
+		await physics_frame
+	a.input.fire = false
+	await secs(0.5)
+	check(main.arena.crates().size() == 4 and b.health == Tuning.HEALTH, "a crate stands up to seven blaster shots")
+	a.input.fire = true
+	await secs(0.05)
+	a.input.fire = false
+	await secs(0.5)
+	check(main.arena.crates().size() == 3, "the eighth breaks it")
+	check(main.blasts.bits_out() > 4 and main.sound.played.get("crate_break", 0) > 0, "it bursts into pieces, with a crash")
+	check(not main.arena.grid.is_point_solid(cell), "the computer's mechs can walk where it stood")
+	place(a, Vector3(-22, 0, 20), b.global_position + Mech.CHEST)
+	await secs(0.1)
+	a.input.fire = true
+	await secs(0.05)
+	a.input.fire = false
+	await secs(0.6)
+	check(b.health < Tuning.HEALTH, "and it no longer stops shots")
+	b.input.move = Vector2(0, 1)
+	await secs(1.2)
+	b.input.move = Vector2.ZERO
+	check(b.global_position.z > 5.0, "or mechs")
+	place(b, Vector3(30, 0, -30), Vector3(0, 0, 0))
+	place(a, Vector3(22, 0, 12), Vector3(22, 0, -1.5))
+	await secs(0.1)
+	a.input.fire2 = true
+	await secs(0.05)
+	a.input.fire2 = false
+	await secs(1.2)
+	check(main.arena.crates().size() == 2, "a rocket on the floor near a crate smashes it")
+	main._start_round()
+	await secs(Tuning.COUNTDOWN + 0.2)
+	check(main.arena.crates().size() == 4 and main.arena.grid.is_point_solid(cell) and a.rockets == Tuning.ROCKET_PACK and main.shots.rockets_flying() == 0, "a new round: the crates are back and the pods are full")
+	place(b, Vector3(-22, 0, -3), crate)
+	place(a, Vector3(-22, 0, 20), crate + Vector3(0, 1.2, 0))
+	await secs(0.1)
+	a.input.fire = true
+	await secs(0.05)
+	a.input.fire = false
+	await secs(0.6)
+	check(b.health == Tuning.HEALTH, "and stop shots again")
+	main.shots.exploded.disconnect(note)
+
+
 ## How many degrees player 2 (on controller 5) turns in 0.3 s with the stick right over.
 func turned() -> float:
 	var from: float = main.mechs[1].yaw
@@ -428,7 +617,7 @@ func assist(a: Mech, b: Mech) -> void:
 	main.pause()
 	await process_frame
 	var both: Array = main._buttons.get_children().filter(func(x): return x is HBoxContainer)
-	check(both.size() == 2 and both[1].get_child(1).text == "P2 ASSIST: LIGHT", "an aim assist button each on the pause screen, starting at LIGHT")
+	check(both.size() == 3 and both[1].get_child(1).text == "P2 ASSIST: LIGHT", "an aim assist button each on the pause screen, starting at LIGHT")
 	both[1].get_child(1).pressed.emit()
 	check(Settings.aim_help == [1, 2] and b.input.aim_help == 2 and both[1].get_child(1).text == "P2 ASSIST: STRONG", "player 2 can have more than player 1")
 	Settings.read()
@@ -709,6 +898,9 @@ func _run() -> void:
 	await assist(a, b)
 	main.time_left = Tuning.ROUND_TIME
 
+	await rockets(a, b)
+	main.time_left = Tuning.ROUND_TIME
+
 	# cover: a tall block stops shots, a low one is fired over
 	place(b, Vector3(-14, 0, -20), Vector3(-14, 0, 0))
 	place(a, Vector3(-14, 0, 2), b.global_position + Mech.CHEST)
@@ -762,6 +954,7 @@ func _run() -> void:
 	# ammo: a magazine lasts 6 to 7 seconds of firing, then nothing until the reload button is pressed
 	place(a, Vector3(30, 0, 30), Vector3(30, 3, 41))
 	var fired_before: int = main.sound.played.get("shot", 0)
+	var clicks_before: int = main.sound.played.get("empty", 0)
 	a.input.fire = true
 	var lasted := 0.0
 	while a.ammo > 0 and lasted < 10.0:
@@ -770,7 +963,7 @@ func _run() -> void:
 	check(lasted > 6.0 and lasted < 7.0, "a magazine of %d shots lasts %.1f s of firing" % [Tuning.MAGAZINE, lasted])
 	await secs(3.0)
 	check(a.ammo == 0 and a.reload_left == 0.0, "empty, it doesn't reload by itself")
-	check(main.sound.played.shot - fired_before == Tuning.MAGAZINE and main.sound.played.get("empty", 0) == 1, "it fires no more, and clicks once")
+	check(main.sound.played.shot - fired_before == Tuning.MAGAZINE and main.sound.played.get("empty", 0) - clicks_before == 1, "it fires no more, and clicks once")
 	a.input.reload = true
 	await secs(0.05)
 	a.input.reload = false
@@ -880,6 +1073,26 @@ func _run() -> void:
 	for x in [JOY_AXIS_LEFT_Y, JOY_AXIS_RIGHT_X, JOY_AXIS_TRIGGER_RIGHT]:
 		axis(5, x, 0.0)
 	await secs(0.5)
+	# each trigger works its own side, and a click of the left stick sprints until the stick is let go
+	axis(5, JOY_AXIS_TRIGGER_LEFT, 1.0)
+	await secs(0.1)
+	axis(5, JOY_AXIS_TRIGGER_LEFT, 0.0)
+	check(main.mechs[1].rockets == Tuning.ROCKET_PACK - 1 and main.mechs[0].rockets == Tuning.ROCKET_PACK, "LT fires a rocket, for that player only")
+	axis(5, JOY_AXIS_LEFT_Y, -1.0)
+	await secs(0.4)
+	check(not main.mechs[1].sprinting, "(walking)")
+	button(5, JOY_BUTTON_LEFT_STICK, true)
+	await secs(0.1)
+	button(5, JOY_BUTTON_LEFT_STICK, false)
+	await secs(0.4)
+	check(main.mechs[1].sprinting and not main.mechs[0].sprinting, "a click of the left stick sprints, without holding it")
+	axis(5, JOY_AXIS_LEFT_Y, 0.0)
+	await secs(0.3)
+	axis(5, JOY_AXIS_LEFT_Y, -1.0)
+	await secs(0.3)
+	check(not main.mechs[1].sprinting, "letting the stick go ends the sprint")
+	axis(5, JOY_AXIS_LEFT_Y, 0.0)
+	await secs(2.0)
 	for side in [[JOY_BUTTON_RIGHT_SHOULDER, 1.0, "RB dodges right"], [JOY_BUTTON_LEFT_SHOULDER, -1.0, "LB dodges left"]]:
 		button(3, side[0], true)
 		await secs(0.1)
@@ -959,7 +1172,9 @@ func _run() -> void:
 	check(main.wins == [0, 1] and main.message == "THE COMPUTER WINS THE ROUND", "a knocked-out player loses the round")
 	# easy is easier than hard: hits on a player who keeps side-stepping, in 8 seconds
 	var hurt := []
+	var launched := []
 	for level in [0, 2]:
+		launched.append(-main.sound.played.get("rocket", 0))
 		Settings.skill = level
 		await begin(main.Mode.COMPUTER)
 		main.brains[0].tactic = Tuning.TACTICS[0]                        # the same tactic for both
@@ -969,7 +1184,9 @@ func _run() -> void:
 			main.mechs[0].input.move.x = 1.0 if i % 360 < 180 else -1.0
 			await physics_frame
 		hurt.append(main.mechs[0].max_health - main.mechs[0].health)
+		launched[-1] += main.sound.played.get("rocket", 0)
 	check(hurt[0] < hurt[1], "EASY hurts a side-stepping player less than HARD (%d and %d damage in 8 s)" % hurt)
+	check(launched[1] > 0 and launched[0] <= launched[1], "the computer fires rockets too, more of them on HARD (%d and %d in 8 s)" % launched)
 	# the computer reloads too: empty on every level, and out of sight before that on NORMAL and HARD
 	for level in 3:
 		Settings.skill = level

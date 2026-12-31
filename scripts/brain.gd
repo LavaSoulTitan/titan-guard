@@ -52,6 +52,7 @@ var _side := 1.0               # which way it side-steps
 var _side_left := 0.0
 var _burst := 0.0              # seconds of firing left
 var _rest := 0.0               # seconds of pause left
+var _rocket := false           # this burst starts with a rocket
 var _dry := false              # it ran empty and hasn't reloaded yet
 var _miss := Vector2.ZERO      # how far off its aim is at the moment, degrees
 var _miss_to := Vector2.ZERO
@@ -151,6 +152,7 @@ func _physics_process(delta: float) -> void:
 	var inp := mech.input
 	inp.move = Vector2.ZERO
 	inp.fire = false
+	inp.fire2 = false
 	inp.jump = false
 	inp.sprint = false
 	inp.reload = false
@@ -193,6 +195,9 @@ func _reload() -> void:
 	elif mech.reload_left <= 0.0:
 		_dry = false
 	mech.input.reload = mech.reload_left <= 0.0 and (_dry or (_unseen_for > 0.5 and mech.ammo < Tuning.MAGAZINE * skill.top_up))
+	# the same button fills the rocket pod: it does that once the pod is empty and the player is out of sight
+	if mech.rockets <= 0 and mech.rocket_reload <= 0.0 and mech.reload_left <= 0.0 and _unseen_for > 0.5:
+		mech.input.reload = true
 
 
 func _pick_mode(delta: float) -> void:
@@ -452,11 +457,17 @@ func _fire(delta: float) -> void:
 	_rest -= delta
 	if ready and _burst <= 0.0 and _rest <= 0.0:
 		_burst = skill.burst
+		# now and then a burst starts with a rocket, but not from close by, where the player couldn't dodge it
+		_rocket = mech.rockets > 0 and mech.rocket_reload <= 0.0 and _dist(_foe.global_position) > Tuning.AI_ROCKET_NEAR \
+			and rng.randf() < skill.rockets
 	if _burst > 0.0:
 		_burst -= delta
 		if _burst <= 0.0:
 			_rest = skill.rest
 		mech.input.fire = ready and _clear_shot()
+		if _rocket and mech.input.fire:
+			mech.input.fire2 = true
+			_rocket = false
 
 
 ## Nothing but the player in front of the barrel: no cover, and no mech on its own side.

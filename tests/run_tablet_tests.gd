@@ -112,6 +112,15 @@ func _run() -> void:
 	finger(0, stick, false)
 	await secs(0.5)
 	check(a.input.move == Vector2.ZERO and not a.input.fire, "letting go stops both")
+	yaw = a.yaw
+	var shots_left := a.ammo
+	finger(1, button("ROCKET"), true)
+	slide(1, button("ROCKET") + Vector2(60, 0), Vector2(60, 0))
+	await secs(0.2)
+	finger(1, button("ROCKET"), false)
+	check(a.rockets == Tuning.ROCKET_PACK - 1 and a.ammo == shots_left and a.yaw < yaw - 3.0, "ROCKET fires the left side, and can be dragged to aim too")
+	check(Settings.effects == 0 and Blasts.LEVELS[0].name == "LOW", "the tablet starts with EFFECTS: LOW")
+	await secs(1.0)
 
 	finger(0, button("JUMP"), true)
 	finger(0, button("JUMP"), false)
@@ -214,7 +223,7 @@ func _run() -> void:
 	var tank: Mech = main.mechs[0]
 	var model := tank.model as TankerModel
 	var parts: Array = model.find_children("*", "MeshInstance3D", true, false).filter(func(m): return m.mesh != null and m.material_override == model._light)
-	check(model != null and parts.size() == 23, "Tanker is one thing to draw for each piece that moves (%d)" % parts.size())
+	check(model != null and parts.size() == 24, "Tanker is one thing to draw for each piece that moves, the rocket pod too (%d)" % parts.size())
 	var other: Array = main.mechs[1].model.find_children("*", "MeshInstance3D", true, false).filter(func(m): return m.mesh != null)
 	check(not parts.any(func(p): return other.any(func(o): return o.mesh == p.mesh)), "and none of them is a piece of the Rustback")
 	var wheel: Node3D = model._wheels[0][0][0]

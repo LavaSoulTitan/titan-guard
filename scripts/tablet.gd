@@ -52,8 +52,8 @@ static func set_sky(env: Environment) -> void:
 const SUN := Vector2(-0.878, -0.549)      # how far a shadow reaches (x, z) for each metre of height; see Deck.light
 
 ## The shadows of the cover and the wall, worked out once and laid on the deck as one flat shape.
-static func flat_shadows(arena: Arena) -> void:
-	var boxes: Array = arena.cover.duplicate()
+static func flat_shadows(arena: Arena) -> Node:
+	var boxes: Array = arena.standing()
 	var h := Arena.HALF
 	for s in [-1.0, 1.0]:
 		boxes.append([Vector3(0, 0, s * (h.y + 0.5)), Vector3(h.x * 2.0 + 2.0, Arena.WALL_HIGH, 1)])
@@ -91,6 +91,7 @@ static func flat_shadows(arena: Arena) -> void:
 	n.mesh = st.commit()
 	n.material_override = _shade("ALPHA = 0.5;")
 	arena.add_child(n)
+	return n
 
 
 ## A soft round shadow under a mech.

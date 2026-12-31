@@ -120,6 +120,7 @@ func setup(colour: Color) -> void:
 		var inward := 1.0 if side == "Right" else -1.0
 		for z in [-0.6, 0.6]:
 			_box(hold, Vector3(1.1, 0.34, 0.34), Vector3(inward * 1.145, 1.15, z), dark)
+	_build_pod(dark, looks.Bone)
 	_place_links()
 	if Tablet.on:
 		_light = Tablet.lighten(self, _paint)

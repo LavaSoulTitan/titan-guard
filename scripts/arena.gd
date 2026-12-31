@@ -3,10 +3,13 @@ extends Node3D
 ## The STEEL DECK arena: a flat deck, a wall round the edge and containers, barriers and crates for cover.
 ## This file says where everything is, how big it is and what stops a shot; deck.gd draws it.
 ## Every piece of cover has a twin on the opposite side, so neither player has an advantage.
+## Crates break (hurt): they are gone until the next round (restore), with their shadow and the room they took.
 ##
 ## Cover between a player's camera and their own mech turns see-through, but only on that
 ## player's half of the screen. Each piece therefore has a solid and a ghost picture, and
 ## each camera only shows the picture layers that belong to its player (see layers below).
+
+signal broke(middle: Vector3, size: Vector3, push: Vector3)      # a crate was smashed; push is the way the last hit went
 
 const HALF := Vector2(36.0, 42.0)      # half the size of the floor (x, z)
 const SPAWNS := [Vector3(0, 0, 32), Vector3(0, 0, -32)]
@@ -22,6 +25,10 @@ var _lanes := {}                       # -1 and 1: the same grid, but one side o
 var hide_spots: Array = []             # places next to cover tall enough to hide behind
 
 var posts: Array = []                  # open places all over the deck that an opponent can fight from
+
+var _crates := {}     # body -> {health, at (middle of its base), size} for every crate, broken or not
+var _gone: Array = [] # the crates that are broken now
+var _shadows: Node    # the tablet's flat shadows, made again when a crate goes or comes back
 
 var _solid := {}      # body -> its solid picture
 var _ghost := {}      # body -> its see-through picture
@@ -67,10 +74,12 @@ func _ready() -> void:
 		for twin in 2:
 			var at: Vector3 = c[1] if twin == 0 else Vector3(-c[1].x, 0, -c[1].z)
 			var colours: Array = c[3 + twin].map(func(x): return Color(x))
-			_block(at, c[2], Deck.cover(c[0], c[2], colours))
+			var body := _block(at, c[2], Deck.cover(c[0], c[2], colours))
 			cover.append([at, c[2]])
+			if c[0] == "crate":
+				_crates[body] = {"health": Tuning.CRATE_HEALTH, "at": at, "size": c[2]}
 	if Tablet.on:
-		Tablet.flat_shadows(self)
+		_shadows = Tablet.flat_shadows(self)
 		_joined = Tablet.join_arena(self, _solid)
 	_make_grid()
 
@@ -91,14 +100,10 @@ func _make_grid() -> void:
 		for z in grid.region.size.y:
 			var id := Vector2i(x, z)
 			var p := grid.get_point_position(id)
-			var shut := x == 0 or z == 0 or x == grid.region.size.x - 1 or z == grid.region.size.y - 1
 			for c in cover:
-				var reach: Vector2 = Vector2(c[1].x, c[1].z) / 2.0 + Vector2(KEEP_OFF, KEEP_OFF)
-				if absf(p.x - c[0].x) < reach.x and absf(p.y - c[0].z) < reach.y:
-					shut = true
-					if c[1].y >= 3.5:
-						tall[id] = true
-			grid.set_point_solid(id, shut)
+				if c[1].y >= 3.5 and _beside(p, c):
+					tall[id] = true
+			grid.set_point_solid(id, _shut(id))
 	for x in range(2, grid.region.size.x - 2, 3):
 		for z in range(2, grid.region.size.y - 2, 3):
 			if not grid.is_point_solid(Vector2i(x, z)):
@@ -128,6 +133,81 @@ func _make_grid() -> void:
 				var spot := Vector3(p.x, 0, p.y)
 				if not spot in hide_spots:
 					hide_spots.append(spot)
+
+
+## True if a mech's middle would be too close to this piece of cover.
+func _beside(p: Vector2, c: Array) -> bool:
+	var reach: Vector2 = Vector2(c[1].x, c[1].z) / 2.0 + Vector2(KEEP_OFF, KEEP_OFF)
+	return absf(p.x - c[0].x) < reach.x and absf(p.y - c[0].z) < reach.y
+
+
+## True if a mech can't stand on this square: it is at the edge, or cover that still stands is in the way.
+func _shut(id: Vector2i) -> bool:
+	if id.x == 0 or id.y == 0 or id.x == grid.region.size.x - 1 or id.y == grid.region.size.y - 1:
+		return true
+	var p := grid.get_point_position(id)
+	return standing().any(func(c): return _beside(p, c))
+
+
+# ---------- crates that break ----------
+
+## Every piece of cover that is still there: [middle of its base, size].
+func standing() -> Array:
+	var lost := _gone.map(func(b): return _crates[b].at)
+	return cover.filter(func(c): return not c[0] in lost)
+
+
+## The crates that still stand: [body, its middle, size].
+func crates() -> Array:
+	var out := []
+	for b in _crates:
+		if not b in _gone:
+			out.append([b, b.position, _crates[b].size])
+	return out
+
+
+## A shot or a blast landed on something. Only a crate minds. `push` is the way the hit was going.
+func hurt(body: Object, damage: float, push: Vector3) -> void:
+	if not body in _crates or body in _gone:
+		return
+	_crates[body].health -= damage
+	if _crates[body].health <= 0.0:
+		_gone.append(body)
+		_set_crate(body, false)
+		broke.emit(body.position, _crates[body].size, push)
+
+
+## A new round: every crate is back.
+func restore() -> void:
+	var back := _gone.duplicate()
+	_gone.clear()
+	for b in _crates:
+		_crates[b].health = Tuning.CRATE_HEALTH
+	for b in back:
+		_set_crate(b, true)
+
+
+## Take a crate out of the game or put it back: what stops shots and mechs, its picture, its shadow on the tablet
+## and the squares the computer's mechs may walk on.
+func _set_crate(body: StaticBody3D, there: bool) -> void:
+	body.collision_layer = WORLD_LAYER if there else 0
+	_solid[body].visible = there
+	_ghost[body].visible = there
+	var was := _was.duplicate()
+	_was.clear()
+	for pid in was:
+		set_ghosts(pid, was[pid])
+	if _shadows:
+		_shadows.free()
+		_shadows = Tablet.flat_shadows(self)
+	var c := [_crates[body].at, _crates[body].size]
+	for x in grid.region.size.x:
+		for z in grid.region.size.y:
+			var id := Vector2i(x, z)
+			if _beside(grid.get_point_position(id), c):
+				var shut := _shut(id)
+				for g: AStarGrid2D in [grid, _lanes[-1], _lanes[1]]:
+					g.set_point_solid(id, shut)
 
 
 func cell_of(at: Vector3) -> Vector2i:
@@ -170,7 +250,7 @@ func set_ghosts(pid: int, bodies: Array) -> void:
 		return
 	_was[pid] = bodies
 	if _joined:
-		Tablet.hide_pieces(_joined[pid], _solid.keys(), bodies)
+		Tablet.hide_pieces(_joined[pid], _solid.keys(), bodies + _gone)
 	for b in _solid:
 		var hidden: bool = b in bodies
 		_solid[b].set_layer_mask_value(2 + pid * 2, not hidden)
@@ -178,7 +258,7 @@ func set_ghosts(pid: int, bodies: Array) -> void:
 
 
 ## Something solid: it stops mechs and shots. `picture` is drawn round its middle.
-func _block(at: Vector3, size: Vector3, picture: Mesh) -> void:
+func _block(at: Vector3, size: Vector3, picture: Mesh) -> StaticBody3D:
 	var body := _body(at + Vector3(0, size.y / 2.0, 0), size, WORLD_LAYER)
 	var solid := MeshInstance3D.new()
 	solid.mesh = picture
@@ -196,6 +276,7 @@ func _block(at: Vector3, size: Vector3, picture: Mesh) -> void:
 	body.add_child(ghost)
 	_solid[body] = solid
 	_ghost[body] = ghost
+	return body
 
 
 func _wall(at: Vector3, size: Vector3) -> void:

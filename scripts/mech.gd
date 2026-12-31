@@ -3,7 +3,8 @@ extends CharacterBody3D
 ## One mech, about 5 m tall: how it walks, jumps, aims, shoots and gets hurt. Forward is -Z.
 ## What it looks like is in mech_model.gd (and tanker_model.gd for Tanker, which drives on tracks).
 ## The hull turns to where the player looks and the legs turn to where they walk.
-## The gun sits on the right shoulder, and shots leave from its barrel.
+## The blaster sits on the right shoulder and a rocket pod takes the place of the left arm. Shots leave from the barrel
+## and rockets from the pod. Each trigger works its own side.
 
 signal was_hit(mech: Mech, by: Mech, damage: float)
 signal stomped(at: Vector3, strength: float)     # took off or landed
@@ -44,6 +45,9 @@ var pitch := Tuning.PITCH_START
 
 var ammo := Tuning.MAGAZINE        # shots left before it must reload
 var reload_left := 0.0             # seconds until the reload is done; 0 = not reloading
+var rockets := Tuning.ROCKET_PACK  # rockets left in the pod
+var rocket_reload := 0.0           # seconds until the pod is full again; 0 = not reloading
+var kick := 0.0                    # a blast just thumped it: its player's camera dips (1 = right beside it), fading out
 var boost := 100.0                 # energy for sprinting and dodging
 var tired := false                 # it ran empty: no sprinting until it has filled a bit
 var sprinting := false
@@ -60,6 +64,10 @@ var _mine: Array[RID] = []             # everything of its own, which its own sh
 var _run := 0.0                    # 0 walking, 1 sprinting: how the legs move
 var _gap := 0.0
 var _clicked := false              # the empty gun has clicked since the trigger was pulled
+var _rocket_gap := 0.0
+var _pod_clicked := false          # and so has the empty pod
+var _pod_tip := 0.0                # how far the pod is tipped up for a reload (0 to 1)
+var _slide := 0.0                  # seconds its feet still grip less after a shove
 var _tip := 0.0                    # how far the barrel is tipped up for a reload (0 to 1)
 
 var aim_point := Vector3.ZERO      # where the shots are going
@@ -122,6 +130,13 @@ func reset(at: Vector3, look_at_point: Vector3) -> void:
 	reload_left = 0.0
 	_clicked = false
 	_tip = 0.0
+	rockets = Tuning.ROCKET_PACK
+	rocket_reload = 0.0
+	_rocket_gap = 0.0
+	_pod_clicked = false
+	_pod_tip = 0.0
+	_slide = 0.0
+	kick = 0.0
 	boost = 100.0
 	tired = false
 	sprinting = false
@@ -191,6 +206,7 @@ func _process(delta: float) -> void:
 		input.mouse = Vector2.ZERO
 	hit_flash = maxf(hit_flash - delta, 0.0)
 	hit_mark = maxf(hit_mark - delta, 0.0)
+	kick = maxf(kick - delta / Tuning.CAM_KICK_TIME, 0.0)
 	_pose(delta)
 
 
@@ -207,6 +223,9 @@ func _physics_process(delta: float) -> void:
 		grip = 0.0                 # a dodge can't be steered
 	elif _brake > 0.0 and is_on_floor():
 		grip = Tuning.DODGE_STOP * delta
+	elif _slide > 0.0:
+		grip *= Tuning.SHOVE_GRIP      # just shoved by a blast: it slides
+	_slide -= delta
 	var flat := Vector3(velocity.x, 0, velocity.z).move_toward(want, grip)
 	var pull := Tuning.GRAVITY_UP if velocity.y > 0.0 else Tuning.GRAVITY_DOWN
 	velocity = Vector3(flat.x, velocity.y - pull * delta, flat.z)
@@ -227,7 +246,9 @@ func _physics_process(delta: float) -> void:
 	_landed = maxf(_landed - delta / Tuning.LAND_TIME, 0.0)
 	_cam_y = lerpf(_cam_y, global_position.y, 1.0 - exp(-delta / Tuning.CAM_LAG))
 	_aim()
+	_reload(delta, free)
 	_shoot(delta, free)
+	_launch(delta, free)
 
 
 ## Sprinting and dodging share one store of energy, which fills again after a short rest.
@@ -240,6 +261,8 @@ func _use_boost(delta: float, free: bool) -> void:
 		boost = maxf(boost - Tuning.SPRINT_COST * delta, 0.0)
 		_boost_wait = Tuning.BOOST_DELAY
 		tired = boost <= 0.0
+		if tired:
+			input.sprint_off()
 	elif _boost_wait <= 0.0:
 		boost = minf(boost + Tuning.BOOST_FILL * delta, 100.0)
 		if boost >= Tuning.BOOST_TIRED:
@@ -322,6 +345,15 @@ func muzzle() -> Vector3:
 	return gun_pivot() + (aim_point - gun_pivot()).normalized() * model.barrel
 
 
+## Where the rocket pod turns, and where its rockets leave it.
+func pod_pivot() -> Vector3:
+	return global_position + Basis(Vector3.UP, deg_to_rad(yaw)) * model.pod_at
+
+
+func pod_muzzle() -> Vector3:
+	return pod_pivot() + (aim_point - pod_pivot()).normalized() * MechModel.POD_BARREL
+
+
 ## Find what the crosshair is on, then point the gun at that spot.
 func _aim() -> void:
 	var c := camera_transform()
@@ -390,10 +422,9 @@ func _pull(turn: Vector2, delta: float) -> Vector2:
 	return way.limit_length(input.assist().pull * _near * delta)
 
 
-func _shoot(delta: float, free: bool) -> void:
-	_gap -= delta
-	if not input.fire:
-		_clicked = false
+## The reload button fills whatever isn't full: the blaster, the rocket pod or both. Each takes its own time, and
+## can't fire until it is done.
+func _reload(delta: float, free: bool) -> void:
 	if not free:
 		return
 	if reload_left > 0.0:
@@ -403,12 +434,28 @@ func _shoot(delta: float, free: bool) -> void:
 			ammo = Tuning.MAGAZINE
 			input.rumble(0.3, 0.2, 0.08)
 			made_sound.emit("loaded", muzzle(), 1.0)
-		return
-	if input.reload and ammo < Tuning.MAGAZINE:
+	elif input.reload and ammo < Tuning.MAGAZINE:
 		reload_left = Tuning.RELOAD_TIME
 		made_sound.emit("reload", muzzle(), 1.0)
-		return
-	if not input.fire or _gap > 0.0:
+	if rocket_reload > 0.0:
+		rocket_reload -= delta
+		if rocket_reload <= 0.0:
+			rocket_reload = 0.0
+			rockets = Tuning.ROCKET_PACK
+			input.rumble(0.3, 0.2, 0.08)
+			made_sound.emit("loaded", pod_muzzle(), 1.0)
+	elif input.reload and rockets < Tuning.ROCKET_PACK:
+		rocket_reload = Tuning.ROCKET_RELOAD
+		if reload_left != Tuning.RELOAD_TIME:      # one sound when both start together
+			made_sound.emit("reload", pod_muzzle(), 1.0)
+
+
+## The right side: the blaster.
+func _shoot(delta: float, free: bool) -> void:
+	_gap -= delta
+	if not input.fire:
+		_clicked = false
+	if not free or reload_left > 0.0 or not input.fire or _gap > 0.0:
 		return
 	if ammo <= 0:
 		# empty: one dull click for each pull of the trigger. It only reloads when the player says so.
@@ -421,6 +468,25 @@ func _shoot(delta: float, free: bool) -> void:
 	# if the barrel pokes into cover, the shot starts (and stops) at that cover
 	made_sound.emit("shot", muzzle(), 1.0)
 	shots.fire(self, gun_pivot(), muzzle(), aim_point)
+
+
+## The left side: the rocket pod.
+func _launch(delta: float, free: bool) -> void:
+	_rocket_gap -= delta
+	if not input.fire2:
+		_pod_clicked = false
+	if not free or rocket_reload > 0.0 or not input.fire2 or _rocket_gap > 0.0:
+		return
+	if rockets <= 0:
+		if not _pod_clicked:
+			_pod_clicked = true
+			made_sound.emit("empty", pod_muzzle(), 1.0)
+		return
+	_rocket_gap = Tuning.ROCKET_GAP
+	rockets -= 1
+	input.rumble(0.5, 0.3, 0.15)
+	made_sound.emit("rocket", pod_muzzle(), 1.0)
+	shots.launch(self, pod_pivot(), pod_muzzle(), aim_point)
 
 
 ## The first thing between two spots (cover or another mech), or nothing.
@@ -449,6 +515,22 @@ func take_hit(damage: float, by: Mech) -> void:
 		input.rumble(0.6, 1.0, 0.5)
 		made_sound.emit("knock_out", global_position, 1.0)
 		knocked_out.emit(self, by)
+
+
+## A blast throws a mech back and its feet grip less for a moment, so it slides. It is never stunned: it can still
+## steer, jump, dodge and shoot.
+func shove(push: Vector3) -> void:
+	if not alive:
+		return
+	velocity += push
+	_slide = Tuning.SHOVE_SLIDE
+
+
+## A blast thumps its player's camera and controller. strength: 0 to 1.
+func jolt(strength: float) -> void:
+	if strength > kick:
+		kick = strength
+		input.rumble(0.7 * strength, strength, 0.3)
 
 
 # ---------- looks ----------
@@ -490,5 +572,10 @@ func _pose(delta: float) -> void:
 		# the barrel tips up while it reloads, so the other player can see it too
 		_tip = move_toward(_tip, 1.0 if reload_left > 0.25 else 0.0, delta * 4.0)
 		model.gun.rotation.x -= RELOAD_TIP * smoothstep(0.0, 1.0, _tip)
+		model.find_pod(hull)
+		model.point_pod(aim_point)
+		_pod_tip = move_toward(_pod_tip, 1.0 if rocket_reload > 0.25 else 0.0, delta * 4.0)
+		model.pod.rotation.x -= RELOAD_TIP * smoothstep(0.0, 1.0, _pod_tip)
+		model.show_rockets(rockets)
 	for i in _parts.size():
 		_parts[i].global_transform = model.solid_at(i)
