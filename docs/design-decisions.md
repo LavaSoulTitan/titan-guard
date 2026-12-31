@@ -15,7 +15,7 @@ Things nobody has judged yet are in [todo.md](todo.md). Numbers are in scripts/t
 | Every mech has the same speed, jump, health and blaster for now | Claude's choice, so that a match is fair. To be replaced: see "Direction". |
 | Weapon damage is not copied from Mech Brawler | It was tuned against robots: a knock-out took from one shot to 29 seconds. |
 
-## Modular mechs (the parent's picks, 2026-12-31; step 1 is built and not yet played)
+## Modular mechs (the parent's picks, 2026-12-31; step 1 is built and played once)
 The parent wants melee weapons, special abilities, several weapons on a mech, mechs that differ, and upgrades.
 - **Three places to fit things: left side, right side and back** (picture B; not chosen: arms plus shoulder mounts, or every
   part swaps). A side takes an arm, which punches or holds a melee weapon, or a weapon mount in its place. The back pack
@@ -35,7 +35,9 @@ The parent wants melee weapons, special abilities, several weapons on a mech, me
 - **Build order, one playable step each:** 1 rocket pod on the left side, blasts, crates that break (built). 2 a hammer arm.
   3 the garage, with blaster, rockets, fist and hammer. 4 lift, speed, health and armour. 5 back packs and specials.
   6 upgrades and saving.
-- Claude's choices in step 1, all guesses: a rocket starts slowly and speeds up, so it can be dodged, and never curves, even
+- Played by the parent (2026-12-31): "the feel of rockets and the shove is good". On the PC they want a more realistic
+  rocket trail and explosions, with a MAX effects level that makes full use of a top graphics card. Concepts first.
+- Claude's choices in step 1, guesses where the line above doesn't cover them: a rocket starts slowly and speeds up, so it can be dodged, and never curves, even
   on MAX. Four in a pod, and the reload button fills both weapons. Damage falls off with distance and cover stops a blast. A
   mech's own blast shoves it but doesn't hurt it. A crate takes eight blaster shots or one rocket nearby, and is back next
   round. Until the garage exists, every mech has the blaster on the right and the pod in place of its left arm.
