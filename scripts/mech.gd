@@ -743,6 +743,48 @@ func _hammer(delta: float, free: bool) -> void:
 		swing = -1.0
 
 
+## The swinging hammer's head is in cover or in another mech.
+func _hammer_met(hull: float) -> bool:
+	var turn := Basis(Vector3.UP, hull)
+	var among: Variant = arena.near(global_position, FAR_REACH) if arena else null
+	for f: Array in model.hammer_print(hull):
+		var mid3 := global_position + turn * Vector3(f[0].x, 0, f[0].y)
+		var mid := Vector2(mid3.x, mid3.z)
+		var under: float = global_position.y + f[2]
+		if among != null and arena.push_out(mid, f[1], hull, under, 0.05, among).length() > 0.02:
+			return true
+		for other: Mech in get_tree().get_nodes_in_group(&"mechs"):
+			if other == self or not other.alive or global_position.distance_to(other.global_position) > FAR_REACH * 2.0:
+				continue
+			for b: Array in other.outline():
+				if under < b[4] and under + 1.0 > b[3] and Arena.apart(mid, f[1], hull, b[0], b[1], b[2]).length() > 0.02:
+					return true
+	return false
+
+
+## The hammer is solid: the arm stops where the head met something, and the blow lands there and then. If it lands on
+## nothing that a blow can hurt (a container, a wall), it rings off it.
+func _stop_hammer(hull: float) -> void:
+	var lo := 0.0
+	var hi := model.swing_stop
+	for i in 6:
+		model.swing_stop = (lo + hi) / 2.0
+		model.swing_arm(swing)
+		if _hammer_met(hull):
+			hi = model.swing_stop
+		else:
+			lo = model.swing_stop
+	model.swing_stop = lo
+	model.swing_arm(swing)
+	if _lunged and not _struck:
+		_struck = true
+		swing = maxf(swing, Tuning.HAMMER_WINDUP + Tuning.HAMMER_STRIKE)
+		velocity -= _swing_way * maxf(velocity.dot(_swing_way), 0.0)
+		if not shots.hammer(self, _swing_way):
+			shots.clang(self, model.hammer.global_position, _swing_way)
+		input.rumble(0.8, 0.8, 0.2)
+
+
 ## The first thing between two spots (cover or another mech), or nothing.
 func ray(from: Vector3, to: Vector3) -> Dictionary:
 	var q := PhysicsRayQueryParameters3D.create(from, to, Arena.WORLD_LAYER | Arena.MECH_LAYER | Arena.HIT_LAYER, _mine)
@@ -861,6 +903,8 @@ func _pose(delta: float) -> void:
 			model.show_rockets(rockets)
 	model.measure(hull, _legs)
 	if alive:
-		model.swing_arm(swing)      # after measuring: a swing is too quick to be stopped by cover, so it is looks only
+		model.swing_arm(swing)      # after measuring: cover doesn't shove the mech back for a swing, it stops the hammer
+		if swing >= Tuning.HAMMER_WINDUP and _hammer_met(hull):
+			_stop_hammer(hull)
 	for i in _parts.size():
 		_parts[i].global_transform = model.solid_at(i)

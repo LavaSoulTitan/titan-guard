@@ -263,6 +263,13 @@ func hammer(by: Mech, way: Vector3) -> bool:
 	return landed
 
 
+## A hammer rings off something that a blow can't hurt.
+func clang(by: Mech, at: Vector3, way: Vector3) -> void:
+	by.jolt(0.45)
+	made_sound.emit("hammer_hit", at, 0.8)
+	thumped.emit(at, way)
+
+
 ## Nothing solid between a blast and a spot.
 func _open(from: Vector3, to: Vector3) -> bool:
 	var q := PhysicsRayQueryParameters3D.create(from, to, Arena.WORLD_LAYER)
