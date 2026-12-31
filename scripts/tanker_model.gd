@@ -11,6 +11,7 @@ const TANKER := preload("res://models/tanker.glb")
 const GUN := Vector3(0.45, 5.0, 0.09)   # where the blaster turns: x = right, y = up, z = back
 const GUN_BARREL := 1.16                # from there to the front of the blaster
 const HALF := 1.2855                    # from the middle of the mech to the middle of a track
+const TRACK_FLOOR := Vector2(0.4, 1.9)  # half the floor one track covers: across and along
 ## The loop a track runs round, seen from the side: how far back, how high and how big (to the outside of the
 ## tread plates) each of its three end wheels is. Front, rear, drive wheel on top.
 const LOOP := [Vector3(-1.5, 0.45, 0.402), Vector3(1.5, 0.45, 0.402), Vector3(0.15, 1.992, 0.462)]
@@ -121,6 +122,7 @@ func setup(colour: Color) -> void:
 		for z in [-0.6, 0.6]:
 			_box(hold, Vector3(1.1, 0.34, 0.34), Vector3(inward * 1.145, 1.15, z), dark)
 	_place_links()
+	_note_pieces(body, false)       # its tracks have footprints of their own
 	if Tablet.on:
 		_light = Tablet.lighten(self, _paint)
 		_blob = Tablet.blob()
@@ -193,6 +195,13 @@ func solids() -> Array:
 		for x in [-0.42, 0.42]:
 			block.append(Vector3(x, _path[i].y, _path[i].x))
 	return [block, block]
+
+
+## The floor under each track: it reaches further than the round body, and further still when they slide out.
+## A hair narrower than the tracks, so that driving along a wall it is the body that touches.
+func footprints(duck: float) -> Array:
+	var out := SPREAD * smoothstep(0.0, 0.55, duck)
+	return [[Vector2(-HALF - out, 0), TRACK_FLOOR, 0.0], [Vector2(HALF + out, 0), TRACK_FLOOR, 0.0]]
 
 
 func solid_at(i: int) -> Transform3D:

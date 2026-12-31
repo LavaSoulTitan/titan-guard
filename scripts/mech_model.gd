@@ -22,6 +22,8 @@ const KNEE_MAX := 2.5              # radians; tighter than this and the leg plat
 const STRIDE := 1.1                # radians of the walk for each metre covered
 const RUN_DOWN := 0.26             # sprinting, a foot is on the floor for this part of each stride (walking: half)
 const RUN_DROP := 0.12             # and the hips ride this much lower still
+const FOOT_FRONT := 1.0            # a foot reaches this far ahead of its ankle, and this far behind
+const FOOT_BACK := 0.6
 const STEP_FRONT := 1.1            # how far ahead of the hips a foot comes down
 const STEP_LIFT := 0.35            # how high a foot swings
 const WALK_DROP := 0.24            # the hips ride this much lower while walking
@@ -39,6 +41,10 @@ var hull: Node3D
 var gun: Node3D
 var foot: Array = []               # left, right
 var gun_at := Mech.GUN_PIVOT       # where the gun turns, from the mech's feet; shots start from here
+var hull_print: Array = []         # [middle, half size, underside] of each piece of the hull seen from above, turned with it (see measure)
+var _legs_print: Array = []
+var _hull_bits: Array = []         # [piece, its corners] for measure
+var _leg_bits: Array = []
 var barrel := Mech.BARREL          # from there to the end of the barrel
 var step_sound := "step"          # what is heard each time gait() has gone half way round
 var _pelvis: Node3D
@@ -79,6 +85,52 @@ func solid_at(_i: int) -> Transform3D:
 	return global_transform
 
 
+## Where its legs are, seen from above, so mech.gd can keep them out of the cover: [middle, half size, underside]
+## for each piece, metres, x to its right and y behind it, turned with its legs. `duck` is how far it has crouched.
+## The Rustback's are measured from its legs as they are now (see measure).
+func footprints(_duck: float) -> Array:
+	return _legs_print
+
+
+## Measure where every piece of the hull (arms, gun and all) and of the legs is now, seen from above. mech.gd calls
+## this after pose() with the ways the hull and the legs face (radians).
+func measure(hull_turn: float, legs_turn: float) -> void:
+	hull_print = _prints_of(_hull_bits, hull_turn)
+	_legs_print = _prints_of(_leg_bits, legs_turn)
+
+
+## The box round each of some pieces, from the mech's feet, turned by `turn`: [middle, half size, underside].
+func _prints_of(bits: Array, turn: float) -> Array:
+	var from := Transform3D(Basis(Vector3.UP, turn), get_parent().global_position).affine_inverse()
+	var prints := []
+	for bit: Array in bits:
+		var to: Transform3D = from * bit[0].global_transform
+		var lo := Vector3.INF
+		var hi := -Vector3.INF
+		for corner: Vector3 in bit[1]:
+			var p := to * corner
+			lo = lo.min(p)
+			hi = hi.max(p)
+		prints.append([Vector2(lo.x + hi.x, lo.z + hi.z) / 2.0, Vector2(hi.x - lo.x, hi.z - lo.z) / 2.0, lo.y])
+	return prints
+
+
+## Remember the corners of every stiff piece, sorted into those that turn with the hull and the rest (the legs).
+## Call it before the tablet joins the pieces up.
+func _note_pieces(body: Node3D, legs := true) -> void:
+	for m: MeshInstance3D in body.find_children("*", "MeshInstance3D", true, false):
+		# a part built in code hangs on the piece that moves it, and the tablet swaps it for a joined one
+		var piece: Node3D = m.get_parent() if m.material_override else m
+		var corners := PackedVector3Array()
+		var box := m.mesh.get_aabb()
+		for i in 8:
+			corners.append(box.get_endpoint(i) if piece == m else m.transform * box.get_endpoint(i))
+		if hull == piece or hull.is_ancestor_of(piece):
+			_hull_bits.append([piece, corners])
+		elif legs:
+			_leg_bits.append([piece, corners])
+
+
 func reset() -> void:
 	gun_at = Mech.GUN_PIVOT
 	_walk = 0.0
@@ -107,6 +159,7 @@ func setup(colour: Color) -> void:
 			if looks.has(look):
 				m.set_surface_override_material(i, looks[look])
 	_build_gun(looks.Dark, looks.Orange)
+	_note_pieces(body)
 	if Tablet.on:
 		_light = Tablet.lighten(self, _paint)
 		_blob = Tablet.blob()
@@ -115,7 +168,8 @@ func setup(colour: Color) -> void:
 
 ## Put every piece in its place. Angles are radians, `phase` is how far through the walk it is,
 ## `speed` is 0 to 1, `turning` how fast the legs turn, `crouch` how much shorter the legs
-## are, `run` 0 (walking) to 1 (sprinting), `duck` 0 to 1 crouched, `back` walking backwards, `above` how far it is off the floor it jumped from.
+## are, `run` 0 (walking) to 1 (sprinting), `duck` 0 to 1 crouched, `back` walking backwards, `above` how far it is off the floor it jumped from,
+## `room` the metres clear of cover ahead of and behind its legs.
 func pose(delta: float, m: Dictionary) -> void:
 	_walk = move_toward(_walk, clampf(m.speed * 4.0, 0.0, 1.0), delta * 6.0)
 	_turn = move_toward(_turn, 0.0 if m.speed > 0.05 else clampf(m.turning, 0.0, 1.0), delta * 5.0)
@@ -123,6 +177,7 @@ func pose(delta: float, m: Dictionary) -> void:
 	_rise = move_toward(_rise, 1.0 if m.up > 0.0 else 0.0, delta * 7.0)
 	var ground := 1.0 - _air
 	var fall: float = m.fall * m.fall
+	var room: Array = m.get("room", [9.0, 9.0])
 
 	# hips: lower while walking, sinking as each foot takes the weight
 	var bob := WALK_BOB * (0.5 + 0.5 * cos(2.0 * (m.phase - PI / 2.0) - 0.7))
@@ -152,6 +207,8 @@ func pose(delta: float, m: Dictionary) -> void:
 		hang.y += hip
 		at = at.lerp(hang, _air)
 		at.y = maxf(at.y, _roll(0.0, at.z).y - m.above)      # never through the floor
+		# next to cover it takes shorter steps, so that no foot goes into it
+		at.x = clampf(at.x, minf(FOOT_BACK - room[1], 0.0), maxf(room[0] - FOOT_FRONT, 0.0))
 		at = at.lerp(Vector3(-1.1, 0.75, 1.3), fall)      # knocked out: down on its knees
 		_reach(i, at.x - fall * 0.5, at.y - hip, at.z, _pelvis.rotation.x)
 		var swing := (1.0 if i == 0 else -1.0) * sin(m.phase) * lerpf(ARM_SWING, RUN_ARMS, m.run) * _walk * ground

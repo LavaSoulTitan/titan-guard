@@ -31,7 +31,16 @@ Each script opens with a comment saying what it does; this file covers what span
 - The walk is worked out while playing, not recorded: each foot is told where to be and the leg follows, so a foot on the floor
   never skids. Tanker's treads work the same way: each link moves by exactly how far the mech drove. Both are tested.
 - Parts outside a mech's hit column: `MechModel.solids()` and `solid_at()` describe them, and mech.gd makes bodies on
-  `Arena.HIT_LAYER` that only shots see. They don't stop walking, so a crouched Tanker's tracks can poke into cover.
+  `Arena.HIT_LAYER` that only shots see.
+- A mech walks as one round column, but its shoulders, arms, gun, legs and tracks reach past it. `MechModel.measure()`
+  boxes every piece each frame (`hull_print`, `footprints()`); `Mech._clear_body` and `Arena.push_out` shove the mech
+  out of any cover a piece is in. Legs are left alone in the air, never turn into cover, and the Rustback shortens its
+  steps beside cover (`Mech._leg_room`).
+- Two mechs keep apart the same way, with two boxes each (`Mech.outline`: hull with arms and gun, legs or tracks),
+  tested by `Arena.apart`. The mech whose boxes moved into the other is the one shoved back (`Mech._mech_push`), and
+  where it can the shove is straight away from the other mech, so they glance off and slip past.
+- Bumps are heard: `Mech._touch` plays a bash or a tap as it arrives and `_scrape` while it slides. `Arena.stuff_at`
+  names what was hit (metal, plate or stone), and each has its own three sounds.
 - `gait()` and `step_sound` decide what a mech sounds like as it moves; Tanker gives one clank per CLATTER metres.
 - The Rustback model is toy size, faces +Z and has no textures; its legs and arms turn about X only.
 

@@ -587,6 +587,9 @@ func tanker() -> void:
 		tipped = maxf(tipped, model._kick)
 	check(a.is_on_floor() and tipped == 0.0, "a dodge keeps them flat")
 
+	await cover_clear(a, b)
+	await mechs_apart(a, b)
+
 	# two Tankers
 	main.show_menu()
 	main._next_mech(1)
@@ -601,6 +604,329 @@ func tanker() -> void:
 	main.show_menu()
 	Settings.mech = [0, 0]
 	Settings.write()
+
+
+## How far a spot is inside a piece of cover or beyond the wall (metres; 0 = outside).
+func buried(p: Vector3) -> float:
+	var deep := maxf(maxf(absf(p.x) - Arena.HALF.x, absf(p.z) - Arena.HALF.y), 0.0) if p.y < Arena.WALL_HIGH else 0.0
+	for c in main.arena.cover:
+		var side := minf(c[1].x / 2.0 - absf(p.x - c[0].x), c[1].z / 2.0 - absf(p.z - c[0].z))
+		if p.y < c[1].y:
+			deep = maxf(deep, side)
+	return deep
+
+
+## The deepest any corner of Tanker's tracks is inside cover, as they are drawn this frame.
+func tracks_in(m: Mech) -> float:
+	m._pose(0.0)
+	var deep := 0.0
+	for i in 2:
+		for x in [-0.42, 0.42]:
+			for z in [-1.9, 0.0, 1.9]:
+				deep = maxf(deep, buried(m.model.solid_at(i) * Vector3(x, 0.4, z)))
+	return deep
+
+
+## The deepest any piece of a mech (hull, arms, gun, legs: the corners of each) is inside cover, as drawn this frame.
+func parts_in(m: Mech) -> float:
+	m._pose(0.0)
+	var deep := 0.0
+	for bit: Array in m.model._hull_bits + m.model._leg_bits:
+		for corner: Vector3 in bit[1]:
+			deep = maxf(deep, buried(bit[0].global_transform * corner))
+	return deep
+
+
+## How deep a spot is inside one stiff piece of a mech (metres; 0 = outside). `bit` is [piece, its corners].
+func inside_bit(p: Vector3, bit: Array) -> float:
+	var to: Transform3D = bit[0].global_transform
+	var q: Vector3 = to.affine_inverse() * p
+	var lo := Vector3.INF
+	var hi := -Vector3.INF
+	for corner: Vector3 in bit[1]:
+		lo = lo.min(corner)
+		hi = hi.max(corner)
+	var deep := INF
+	for k in 3:
+		deep = minf(deep, minf(q[k] - lo[k], hi[k] - q[k]) * to.basis[k].length())
+	return maxf(deep, 0.0)
+
+
+## How deep a spot is inside one of Tanker's tracks (a triangle seen from the side).
+func inside_track(p: Vector3, m: Mech, i: int) -> float:
+	var q: Vector3 = m.model.solid_at(i).affine_inverse() * p
+	var top := lerpf(2.45, 0.85, clampf(absf(q.z - 0.15) / 1.65, 0.0, 1.0))
+	return maxf(minf(minf(0.42 - absf(q.x), 1.9 - absf(q.z)), top - q.y), 0.0)
+
+
+## The corners of every piece of a mech as it is drawn this frame, tracks and all.
+func corners_of(m: Mech) -> Array:
+	var all := []
+	for bit: Array in m.model._hull_bits + m.model._leg_bits:
+		for corner: Vector3 in bit[1]:
+			all.append(bit[0].global_transform * corner)
+	if m.model is TankerModel:
+		for i in 2:
+			for x in [-0.42, 0.42]:
+				for at in [Vector2(-1.9, 0.05), Vector2(-1.9, 0.8), Vector2(1.9, 0.05), Vector2(1.9, 0.8), Vector2(0.15, 2.4)]:
+					all.append(m.model.solid_at(i) * Vector3(x, at.y, at.x))
+	return all
+
+
+## The deepest any piece of one mech is inside any piece of the other, as they are drawn this frame.
+func overlap(m: Mech, n: Mech) -> float:
+	m._pose(0.0)
+	n._pose(0.0)
+	var deep := 0.0
+	for pair: Array in [[m, n], [n, m]]:
+		for p: Vector3 in corners_of(pair[0]):
+			for bit: Array in pair[1].model._hull_bits + pair[1].model._leg_bits:
+				deep = maxf(deep, inside_bit(p, bit))
+			if pair[1].model is TankerModel:
+				for i in 2:
+					deep = maxf(deep, inside_track(p, pair[1], i))
+	return deep
+
+
+## Two mechs never overlap (a is a Tanker, b a Rustback): each shoves the other's parts out, and neither can push
+## the other about.
+func mechs_apart(a: Mech, b: Mech) -> void:
+	var heard := func(what: String) -> int: return main.sound.played.get(what, 0)
+	var mid := Vector3(-24, 0, -29)          # open deck, 9 m from any cover
+	for pair: Array in [[b, a, "the Rustback", "Tanker"], [a, b, "Tanker", "the Rustback"]]:
+		var mover: Mech = pair[0]
+		var still: Mech = pair[1]
+		var worst := 0.0
+		var moved := 0.0
+		var knocks := 0
+		# into it from the front, the side, behind and at a slant, walking and sprinting
+		for from: Vector3 in [Vector3(0, 0, -9), Vector3(9, 0, 0), Vector3(0, 0, 9), Vector3(-7, 0, -6), Vector3(6, 0, 7)]:
+			for fast in 2:
+				main.time_left = 80.0
+				# the mover first, and a moment before the other: a mech put on the spot another has only just
+				# left is thrown onto its head
+				place(mover, mid + from, mid + Vector3(0, 3, 0))
+				await secs(0.05)
+				# the one standing still looks over the other's head: with the other mech under its crosshair its gun
+				# swings round to it, and a gun that swings into a mech moves its own mech back, which is right
+				# but not what this measures
+				place(still, mid, mid + Vector3(0, 30, -30))
+				place(mover, mid + from, mid + Vector3(0, 3, 0))
+				await secs(0.1)
+				main.sound.played.clear()
+				mover.input.move = Vector2(0.15, 1)
+				mover.input.sprint = fast == 1
+				for i in 70:
+					await process_frame
+					worst = maxf(worst, overlap(mover, still))
+				mover.input.move = Vector2.ZERO
+				mover.input.sprint = false
+				moved = maxf(moved, still.position.distance_to(mid))
+				knocks += heard.call("bash_plate") + heard.call("tap_plate")
+		check(worst < 0.12, "%s walking and sprinting into %s from five sides: no part of one is inside the other (%.2f m)" % [pair[2], pair[3], worst])
+		check(moved < 0.05, "and %s is not pushed about (%.2f m)" % [pair[3], moved])
+		check(knocks == 10, "each bump is heard once, as steel plate (%d of 10)" % knocks)
+		# standing against it and turning right round
+		worst = 0.0
+		for i in 120:
+			mover.yaw = wrapf(mover.yaw + 3.0, -180.0, 180.0)
+			await process_frame
+			worst = maxf(worst, overlap(mover, still))
+		check(worst < 0.12, "%s turning right round against %s: still apart (%.2f m)" % [pair[2], pair[3], worst])
+	# Tanker crouching right beside the Rustback: its tracks slide out and shove it away, not into the legs
+	main.time_left = 80.0
+	place(b, mid, mid + Vector3(0, 3, -30))
+	place(a, mid + Vector3(3.2, 0, 0), mid + Vector3(3.2, 3, -30))
+	await secs(0.3)
+	await physics_frame
+	a.input.duck = true
+	await physics_frame
+	a.input.duck = false
+	var deep := 0.0
+	for i in 60:
+		await process_frame
+		deep = maxf(deep, overlap(a, b))
+	check(a.ducking and (a.model as TankerModel)._out > TankerModel.SPREAD - 0.01 and deep < 0.12 and a.position.x > mid.x + 3.6, "Tanker crouching beside the Rustback slides away as its tracks slide out (%.2f m in, now %.1f m apart)" % [deep, a.position.x - mid.x])
+	# two that walk at each other a little off centre slip past, as they always have
+	place(a, mid + Vector3(0, 0, -9), mid + Vector3(0.8, 3, 30))
+	place(b, mid + Vector3(0.8, 0, 7), mid + Vector3(0, 3, -60))
+	await secs(0.1)
+	a.input.move = Vector2(0, 1)
+	b.input.move = Vector2(0, 1)
+	deep = 0.0
+	for i in 120:
+		await process_frame
+		deep = maxf(deep, overlap(a, b))
+	a.input.move = Vector2.ZERO
+	b.input.move = Vector2.ZERO
+	check(deep < 0.12 and a.position.z > b.position.z + 4.0, "walking at each other a little off centre, they glance off and pass (%.2f m in, %.1f m past)" % [deep, a.position.z - b.position.z])
+	place(a, Vector3(30, 0, 20), Vector3(30, 3, 0))
+	place(b, Vector3(30, 0, 30), Vector3(30, 3, 0))
+
+
+## Cover shoves a mech whose parts reach past its round body (a is a Tanker, b a Rustback), and bumps are heard.
+func cover_clear(a: Mech, b: Mech) -> void:
+	var model := a.model as TankerModel
+	# the tall stack of containers: its west side is the plane x = -15.8, from z = -12.5 to -3.5
+	main.time_left = 80.0
+	place(b, Vector3(-30, 0, 30), Vector3(-30, 3, 0))       # out of the way
+	place(a, Vector3(-19, 0, -3.5), Vector3(-19, 3, -30))
+	await secs(0.2)
+	a.input.move = Vector2(0.6, 1)            # along the stack, leaning on it
+	var deep := 0.0
+	for i in 30:
+		await process_frame
+		deep = maxf(deep, tracks_in(a))
+	a.input.move = Vector2.ZERO
+	await secs(0.5)
+	check(a.position.x > -17.9 and a.position.z < -5.5 and a.position.z > -10.5 and deep < 0.05, "Tanker drives along cover with its body against it and its tracks outside (%.2f m in)" % deep)
+	var was := a.position
+	await physics_frame
+	a.input.duck = true
+	await physics_frame
+	a.input.duck = false
+	deep = 0.0
+	for i in 60:
+		await process_frame
+		deep = maxf(deep, tracks_in(a))
+	check(a.ducking and model._out > TankerModel.SPREAD - 0.01, "crouched beside cover its tracks still slide all the way out")
+	check(deep < 0.05, "and never into the cover (%.2f m in)" % deep)
+	check(a.position.x < -18.37 and a.position.x > -18.7 and absf(was.z - a.position.z) < 0.05, "the cover slides Tanker aside to make room (%.2f m)" % (was.x - a.position.x))
+	# turning the hull to face the cover leaves the tracks where they are
+	var legs := a._legs
+	was = a.position
+	a.yaw -= 90.0
+	deep = 0.0
+	for i in 60:
+		await process_frame
+		deep = maxf(deep, tracks_in(a))
+	check(absf(angle_difference(legs, a._legs)) < 0.2 and a.position.distance_to(was) < 0.02 and deep < 0.05, "standing by cover, its tracks don't turn into it when the hull turns")
+	# driving straight at cover from four sides, standing and crouched
+	deep = 0.0
+	for from: Vector3 in [Vector3(-21, 0, -8), Vector3(-14, 0, -18), Vector3(8, 0, 4), Vector3(26, 0, 10), Vector3(30, 0, -10)]:
+		var to := Vector3(-14, 3, -8) if from.x < 0.0 else Vector3(8, 3, -3) if from.x < 20.0 else Vector3(60, 3, from.z)
+		for low in 2:
+			place(a, from, to)
+			if low == 1:
+				await duck(a)
+			a.input.move = Vector2(0.4, 1)
+			for i in 70:
+				await process_frame
+				deep = maxf(deep, tracks_in(a))
+			a.input.move = Vector2.ZERO
+	check(deep < 0.08, "driving into containers, a barrier and the wall, standing and crouched: its tracks stay out (%.2f m in)" % deep)
+	# no room: between two barriers 4.3 m apart the tracks can't slide out, so it stands back up
+	place(a, Vector3(6.25, 0, -5.75), Vector3(30, 3, -5.75))
+	await secs(0.2)
+	await physics_frame
+	a.input.duck = true
+	await physics_frame
+	a.input.duck = false
+	deep = 0.0
+	for i in 60:
+		await process_frame
+		deep = maxf(deep, tracks_in(a))
+	check(not a.ducking and deep < 0.08 and a.position.distance_to(Vector3(6.25, 0, -5.75)) < 0.3, "where there is no room to crouch it stands back up (%.2f m in)" % deep)
+	# in the open nothing has changed
+	place(a, Vector3(30, 0, 30), Vector3(30, 3, 0))
+	await duck(a)
+	await secs(0.3)
+	check(a.ducking and a.position.distance_to(Vector3(30, 0, 30)) < 0.01, "in the open a crouch moves nothing")
+	place(a, Vector3(30, 0, 20), Vector3(30, 3, 0))
+
+	# every part of both mechs: the Rustback's shoulders, arms, gun and striding legs all reach past its round body
+	for m: Mech in [b, a]:
+		main.time_left = 80.0
+		var worst := 0.0
+		var off := 0.0
+		var out: float = Mech.KINDS[m.kind].radius + 0.05
+		for look: Vector3 in [Vector3(0, 0, -30), Vector3(12, 0, -12), Vector3(30, 0, 0), Vector3(0, 0, 30), Vector3(12, 0, 12)]:
+			for fast in 2:
+				place(m, Vector3(-15.8 - out - 3.0, 0, -8), Vector3(-15.8 - out - 3.0, 4, -8) + look)
+				await secs(0.1)
+				m.input.move = Vector2(side_of(m).x, -side_of(m).z)
+				m.input.sprint = fast == 1
+				for i in 60:
+					await process_frame
+					worst = maxf(worst, parts_in(m))
+					off = maxf(off, (m.model.gun.global_transform * Vector3(0, 0, m.model.barrel / MechModel.SIZE)).distance_to(m.muzzle()))
+				m.input.move = Vector2.ZERO
+				m.input.sprint = false
+		var who := "Tanker" if m == a else "the Rustback"
+		check(worst < 0.12, "walking and sprinting into the tall containers, facing five ways: no part of %s goes in (%.2f m)" % [who, worst])
+		check(off < 0.02, "and shots still start at the tip of its gun (%.3f m off)" % off)
+		# standing against them and turning all the way round
+		worst = 0.0
+		for i in 120:
+			m.yaw = wrapf(m.yaw + 3.0, -180.0, 180.0)
+			await process_frame
+			worst = maxf(worst, parts_in(m))
+		check(worst < 0.12, "turning right round beside them: no part of %s goes in (%.2f m)" % [who, worst])
+		# crouched against a low barrier (its hull is lower than the top of it then)
+		place(m, Vector3(8, 0, 2), Vector3(8, 3, -30))
+		await duck(m)
+		m.input.move = Vector2(0, 1)
+		worst = 0.0
+		for i in 70:
+			await process_frame
+			worst = maxf(worst, parts_in(m))
+		m.input.move = Vector2.ZERO
+		check(worst < 0.12, "crouched, walking into a barrier: no part of %s goes in (%.2f m)" % [who, worst])
+		place(m, Vector3(30, 0, 30 if m == b else 20), Vector3(30, 3, 0))
+	# standing, the Rustback's arms are above a 2 m barrier, so it still walks right up to one
+	place(b, Vector3(8, 0, 2), Vector3(8, 3, -30))
+	b.input.move = Vector2(0, 1)
+	await secs(1.2)
+	b.input.move = Vector2.ZERO
+	await secs(0.3)
+	check(absf(b.position.z - (-2.4 + 1.3)) < 0.12, "standing, it still walks right up to a low barrier (%.2f m from it)" % (b.position.z + 2.4))
+
+	# bumps are heard: what it sounds like depends on what was hit and how hard
+	main.time_left = 80.0
+	var heard := func(what: String) -> int: return main.sound.played.get(what, 0)
+	main.sound.listeners = [b]
+	for bump: Array in [["sprinting into a container", Vector3(-22, 0, -8), Vector3(1, 0, 0), true, "bash_metal"], ["crouched, into a container", Vector3(-22, 0, -8), Vector3(1, 0, 0), false, "tap_metal"],
+			["sprinting into a barrier", Vector3(8, 0, 4), Vector3(0, 0, -1), true, "bash_stone"], ["sprinting into the wall", Vector3(28, 0, -8), Vector3(1, 0, 0), true, "bash_plate"]]:
+		place(b, bump[1], bump[1] + bump[2] * 30.0 + Vector3(0, 3, 0))
+		if not bump[3]:
+			await duck(b)
+		main.sound.played.clear()
+		b.input.move = Vector2(0, 1)
+		b.input.sprint = bump[3]
+		await secs(1.5)
+		b.input.move = Vector2.ZERO
+		b.input.sprint = false
+		var others := 0
+		for k: String in main.sound.played:
+			if (k.begins_with("bash_") or k.begins_with("tap_")) and k != bump[4]:
+				others += main.sound.played[k]
+		check(heard.call(bump[4]) == 1 and others == 0, "%s is heard once, as %s (%d, %d others)" % [bump[0], bump[4], heard.call(bump[4]), others])
+		await secs(0.3)
+	# sliding along a container scrapes; walking in the open makes neither sound
+	place(b, Vector3(-17.5, 0, -4), Vector3(-17.5, 3, -30))
+	main.sound.played.clear()
+	b.input.move = Vector2(0.5, 1)
+	await secs(0.8)
+	b.input.move = Vector2.ZERO
+	check(heard.call("scrape_metal") >= 2 and heard.call("scrape_metal") <= 5, "sliding along a container scrapes (%d times in 0.8 s)" % heard.call("scrape_metal"))
+	place(a, Vector3(-30, 0, 30), Vector3(-30, 3, 0))      # out of its way
+	place(b, Vector3(30, 0, 30), Vector3(30, 3, 0))
+	main.sound.played.clear()
+	b.input.move = Vector2(0, 1)
+	await secs(1.0)
+	b.input.move = Vector2.ZERO
+	var bumps := 0
+	for k: String in main.sound.played:
+		if k.begins_with("bash_") or k.begins_with("tap_") or k.begins_with("scrape_"):
+			bumps += main.sound.played[k]
+	check(bumps == 0, "in the open there is nothing to bump (%d sounds)" % bumps)
+	main.sound.listeners = main.mechs.duplicate()
+	place(b, Vector3(30, 0, 30), Vector3(30, 3, 0))
+
+
+## The stick that walks a mech east (towards the tall containers' west side).
+func side_of(m: Mech) -> Vector3:
+	return Basis(Vector3.UP, deg_to_rad(m.yaw)).inverse() * Vector3.RIGHT
 
 
 func _run() -> void:
@@ -697,7 +1023,7 @@ func _run() -> void:
 	# a side-step dodges a shot, even with aim assist
 	place(a, Vector3(30, 0, 8), b.global_position + Mech.CHEST)
 	await secs(0.1)
-	b.input.move = Vector2(1, 0)
+	b.input.move = Vector2(-1, 0)          # into the open: a container is close by on its other side
 	a.input.fire = true
 	await secs(0.05)
 	a.input.fire = false
