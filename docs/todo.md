@@ -14,6 +14,9 @@ Delete a line when it is done, and record any decision in [design-decisions.md](
 - The licence: the repository is public without one.
 
 ## To judge at the next playtest
+- Graphics memory: with little free (other programs held 19 of 24 GB on the parent's PC) the game can drop to 17 frames a
+  second after a change of screen. The home screen's picture was shrunk for it; the match itself (1.2 GB at 4K) was not.
+  The parent also saw a flash of colours as a match starts; not found yet, perhaps the same thing.
 - The home screen (unplayed): is it easy to find things with a controller, and with a finger? How long the tablet takes to show it.
 - Team mode (unplayed): too easy or too hard with 1, 2 and 3 opponents; whether 3 seconds, 40% health and no limit on
   restarts feel right; whether the ring is easy to follow; the restart sound; whether shoving each other is fun or annoying;

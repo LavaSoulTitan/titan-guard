@@ -39,6 +39,16 @@ func _ready() -> void:
 	camera.look_at_from_position(EYE, LOOK)
 	camera.make_current()
 	resized.connect(draw_again)
+	resized.connect(_fit)
+	_fit()
+
+
+## On a big screen the 3D is drawn no taller than 1080 and stretched. Measured on the parent's PC (4K, 2026-12-31): at
+## full size with 4x smoothing this picture takes 1.1 GB of graphics memory, as much as a match. Swapping one for the
+## other with little memory free dropped the game from 600 frames a second to 17. At half size it is 0.4 GB and never did.
+func _fit() -> void:
+	if not Tablet.on:           # never a scale below 1 with MSAA on the tablet, and it has none here
+		_view.scaling_3d_scale = clampf(1080.0 / maxf(size.y, 1.0), 0.5, 1.0)
 
 
 ## wear: [kind, [left side, right side], paint] for each player. Only a mech that changed is made again.
