@@ -9,6 +9,7 @@ static var invert_y := [true, true]     # per player: pushing the stick up looks
 static var look_speed := [1.0, 1.0]     # per player: look sensitivity, Tuning.LOOK_MIN to LOOK_MAX
 static var aim_help := [1, 1]           # per player: a row of Tuning.AIM_HELPS
 static var mech := [0, 0]               # per player: a row of Mech.KINDS
+static var left := [0, 0]               # per player: a row of Mech.LEFTS, what is on the mech's left side
 static var volume := 0                  # a row of VOLUMES
 static var opponents := 1               # computer mechs in a 1 player match (1 to 3)
 static var skill := 0                   # a row of Tuning.SKILLS
@@ -21,6 +22,7 @@ static func read() -> void:
 	look_speed = [1.0, 1.0]
 	aim_help = [1, 1]
 	mech = [0, 0]
+	left = [0, 0]
 	volume = 0
 	opponents = 1
 	skill = 0
@@ -37,6 +39,7 @@ static func read() -> void:
 	for i in 2:
 		invert_y[i] = bool(f.get_value("aim", "invert_y_p%d" % (i + 1), true))
 		mech[i] = clampi(int(f.get_value("mechs", "p%d" % (i + 1), 0)), 0, Mech.KINDS.size() - 1)
+		left[i] = clampi(int(f.get_value("mechs", "left_p%d" % (i + 1), 0)), 0, Mech.LEFTS.size() - 1)
 		aim_help[i] = clampi(int(f.get_value("aim", "assist_p%d" % (i + 1), 1)), 0, Tuning.AIM_HELPS.size() - 1)
 		look_speed[i] = clampf(float(f.get_value("aim", "look_speed_p%d" % (i + 1), 1.0)), Tuning.LOOK_MIN, Tuning.LOOK_MAX)
 
@@ -48,6 +51,7 @@ static func write() -> void:
 		f.set_value("aim", "look_speed_p%d" % (i + 1), look_speed[i])
 		f.set_value("aim", "assist_p%d" % (i + 1), aim_help[i])
 		f.set_value("mechs", "p%d" % (i + 1), mech[i])
+		f.set_value("mechs", "left_p%d" % (i + 1), left[i])
 	f.set_value("sound", "volume", volume)
 	f.set_value("computer", "opponents", opponents)
 	f.set_value("computer", "skill", skill)

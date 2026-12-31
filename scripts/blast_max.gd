@@ -315,17 +315,22 @@ func burst(at: Vector3, on_floor: bool) -> void:
 		p.drift = Vector3(0.5, 0.25, 0.2)
 		p.s0 = randf_range(3.0, 5.0)
 		_colour(p, _lin(Color(0.5, 0.48, 0.45), 0.3), _lin(Color(0.5, 0.48, 0.45), 0.2), 4.5, Color(0, 0, 0, 0), Color(0, 0, 0, 0), Vector4(1.0, 1.0, 1.2, randf_range(0.2, 0.45)))
-	for i in 40:
-		var s: Dictionary = _flying[_next_spark]
-		_next_spark = (_next_spark + 1) % SPARKS
-		s.at = at + Vector3(0, 0.6, 0)
-		s.vel = _way(0.0, 0.8) * randf_range(14.0, 40.0)
-		s.t = 0.0
-		s.life = randf_range(0.2, 0.6)
+	sparks(at + Vector3(0, 0.6, 0), Vector3.ZERO, 40)
 	# burning bits thrown high, each drawing a line of smoke behind it; they bounce and lie on the deck like other wreckage
 	for i in 8:
 		var bit := blasts.burning_bit(at + Vector3(0, 0.8, 0), _way(0.45, 1.0) * randf_range(13.0, 24.0))
 		_burning.append({"bit": bit, "left": BIT_SMOKES, "last": bit.node.position})
+
+
+## A burst of sparks. way: they lean that way (a hammer blow), or fly out all round (zero).
+func sparks(at: Vector3, way: Vector3, count: int) -> void:
+	for i in count:
+		var s: Dictionary = _flying[_next_spark]
+		_next_spark = (_next_spark + 1) % SPARKS
+		s.at = at
+		s.vel = (_way(0.0, 0.8) + way * 1.2).normalized() * randf_range(14.0, 40.0)
+		s.t = 0.0
+		s.life = randf_range(0.2, 0.6)
 
 
 ## The dust of a crate bursting apart.

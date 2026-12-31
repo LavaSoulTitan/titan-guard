@@ -9,7 +9,7 @@ Each script opens with a comment saying what it does; this file covers what span
 | main.gd | menu, split screen, rounds, pause, clock, who has which controller |
 | mech.gd | the rules of one mech: moving, boost, crouch, aiming, aim assist, ammo, health. `KINDS` lists the mechs to pick |
 | mech_model.gd, tanker_model.gd | what a mech looks like and how it moves. TankerModel extends MechModel |
-| shots.gd, dust.gd | pooled bullets, rockets, sparks and dust. shots.gd decides who a blast hurts and shoves |
+| shots.gd, dust.gd | pooled bullets, rockets, sparks and dust. shots.gd decides who a blast or a hammer blow hurts and shoves |
 | blast.gd | what a blast and a broken crate look like; `Blasts.LEVELS` is the EFFECTS setting |
 | blast_max.gd | EFFECTS MAX (PC only): rocket trails and blasts as soft smoke and fire, drawn by its own shaders |
 | brain.gd | plays one mech for the computer |

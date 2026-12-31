@@ -48,6 +48,8 @@ var _legs_print: Array = []
 var _hull_bits: Array = []         # [piece, its corners] for measure
 var _leg_bits: Array = []
 var barrel := Mech.BARREL          # from there to the end of the barrel
+var left := 0                      # what is on the left side, a row of Mech.LEFTS; set it before setup
+var hammer: Node3D                 # the head of the hammer fist, on the end of the left forearm
 var pod: Node3D                    # the rocket pod, on a mount that takes the place of the left arm
 var pod_at := Vector3(-1.85, 5.2, 0.7)   # where the pod turns, from the mech's feet; rockets start from here
 var _noses: Array = []             # the rockets you can see in the pod
@@ -166,7 +168,10 @@ func setup(colour: Color) -> void:
 			if looks.has(look):
 				m.set_surface_override_material(i, looks[look])
 	_build_gun(looks.Dark, looks.Orange)
-	_build_pod(looks.Dark, looks.Orange)
+	if left == Mech.HAMMER:
+		_build_hammer(looks.Dark, looks.Orange, 1.17)
+	else:
+		_build_pod(looks.Dark, looks.Orange)
 	_note_pieces(body)
 	if Tablet.on:
 		_light = Tablet.lighten(self, _paint)
@@ -222,6 +227,7 @@ func pose(delta: float, m: Dictionary) -> void:
 		var swing := (1.0 if i == 0 else -1.0) * sin(m.phase) * lerpf(ARM_SWING, RUN_ARMS, m.run) * _walk * ground
 		_arm[i].rotation.x = 0.2 + swing + 0.3 * _air * _rise - 0.6 * _air * (1.0 - _rise) + 0.35 * m.crouch - 0.9 * fall
 		_forearm[i].rotation.x = -1.2 + 0.4 * swing + 0.4 * _air + 0.8 * fall
+	_hold(fall)
 	if fall == 0.0:
 		var way := Basis(Vector3.UP, m.hull)
 		gun_at = way.inverse() * (hull.global_transform * gun.position - get_parent().global_position)
@@ -308,6 +314,56 @@ func show_rockets(left: int) -> void:
 	for i in _noses.size():
 		if is_instance_valid(_noses[i]):
 			_noses[i].visible = i < left
+
+
+# ---------- the hammer fist on the left arm ----------
+
+const ARM_UP := Vector2(-2.4, -0.9)        # the upper arm and the forearm, radians: the hammer raised over the head
+const ARM_DOWN := Vector2(-1.0, -0.25)     # and at the end of the blow, straight out in front
+
+## The left forearm becomes the handle: a piston rod runs on from the wrist to a heavy head with a steel face at each end.
+## `wrist`: how far down the forearm the hand was, metres.
+func _build_hammer(dark: Material, trim: Material, wrist: float, big := 1.0) -> void:
+	var steel := _worn(Color("8b919c"))
+	steel.metallic = 0.6
+	var arm: Node3D = _forearm[0]
+	_tube(arm, 0.27 * big, 0.34, Vector3(0, -wrist + 0.1, 0), dark, false)
+	_tube(arm, 0.17 * big, 1.0, Vector3(0, -wrist - 0.4, 0), steel, false)
+	for i in 3:
+		_tube(arm, 0.22 * big, 0.08, Vector3(0, -wrist - 0.22 - i * 0.18, 0), dark, false)
+	hammer = Node3D.new()
+	hammer.name = "Hammer"
+	hammer.position = Vector3(0, -wrist - 1.0, 0) / SIZE
+	arm.add_child(hammer)
+	_box(hammer, Vector3(0.95, 0.85, 1.25) * big, Vector3.ZERO, dark)
+	for z in [-1.0, 1.0]:
+		_box(hammer, Vector3(1.12, 1.02, 0.34) * big, Vector3(0, 0, z * 0.72 * big), steel)
+		_box(hammer, Vector3(1.0, 0.9, 0.1) * big, Vector3(0, 0, z * 0.53 * big), trim)
+
+
+## Move the hammer arm for a swing that started `t` seconds ago (less than 0: no swing). Call it after pose.
+## The hammer is carried cocked, its head above the waist, so that it clears the legs whichever way they turn.
+var hold := Vector2(0.5, -2.4)             # the upper arm and the forearm, radians
+
+func _hold(fall: float) -> void:
+	if hammer:
+		_arm[0].rotation.x = lerpf(hold.x, _arm[0].rotation.x, fall)
+		_forearm[0].rotation.x = lerpf(hold.y, _forearm[0].rotation.x, fall)
+
+
+func swing_arm(t: float) -> void:
+	if t < 0.0 or not hammer:
+		return
+	var rest := Vector2(_arm[0].rotation.x, _forearm[0].rotation.x)
+	var to: Vector2
+	if t < Tuning.HAMMER_WINDUP:
+		to = rest.lerp(ARM_UP, 1.0 - pow(1.0 - t / Tuning.HAMMER_WINDUP, 2.0))
+	elif t < Tuning.HAMMER_WINDUP + Tuning.HAMMER_STRIKE:
+		to = ARM_UP.lerp(ARM_DOWN, pow((t - Tuning.HAMMER_WINDUP) / Tuning.HAMMER_STRIKE, 2.0))
+	else:
+		to = ARM_DOWN.lerp(rest, smoothstep(0.15, 1.0, (t - Tuning.HAMMER_WINDUP - Tuning.HAMMER_STRIKE) / Tuning.HAMMER_REST))
+	_arm[0].rotation.x = to.x
+	_forearm[0].rotation.x = to.y
 
 
 # ---------- the rocket pod in place of the left arm ----------

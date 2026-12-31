@@ -81,13 +81,16 @@ func start(what: Mode) -> void:
 	blasts = Blasts.new()
 	_world.add_child(blasts)
 	shots.arena = arena
+	if _touch:
+		_touch.left_word = "HAMMER" if Settings.left[0] == Mech.HAMMER else "ROCKET"
 	blasts.shots = shots
 	shots.exploded.connect(blasts.burst)
 	shots.smoked.connect(blasts.trail)
+	shots.thumped.connect(blasts.thump)
 	arena.broke.connect(blasts.wreck)
 	arena.broke.connect(func(at: Vector3, _size: Vector3, _push: Vector3): sound.play_at("crate_break", at))
 	if solo:
-		_add_mech("PLAYER 1", 0, COLOURS[0], _paint(0), Settings.mech[0])
+		_add_mech("PLAYER 1", 0, COLOURS[0], _paint(0), Settings.mech[0], Settings.left[0])
 		for i in (3 if mode == Mode.PRACTICE else Settings.opponents):
 			if mode == Mode.PRACTICE:
 				_add_mech("TARGET %d" % (i + 1), 1, Color("e07a6a"), Color("9c3b30")).input.scripted = true
@@ -97,7 +100,7 @@ func start(what: Mode) -> void:
 		mechs[0].foes = mechs.slice(1)
 	else:
 		for i in 2:
-			_add_mech("PLAYER %d" % (i + 1), i, COLOURS[i], _paint(i), Settings.mech[i])
+			_add_mech("PLAYER %d" % (i + 1), i, COLOURS[i], _paint(i), Settings.mech[i], Settings.left[i])
 		mechs[0].foes = [mechs[1]]
 		mechs[1].foes = [mechs[0]]
 	shots.mechs = mechs
@@ -126,9 +129,10 @@ func _paint(i: int) -> Color:
 	return Mech.KINDS[Settings.mech[i]].paint[1 if twin else 0]
 
 
-func _add_mech(title: String, pid: int, colour: Color, paint: Color, kind := 0) -> Mech:
+func _add_mech(title: String, pid: int, colour: Color, paint: Color, kind := 0, left := 0) -> Mech:
 	var m := Mech.new()
 	m.kind = kind
+	m.left = left
 	m.name = title
 	m.pid = pid
 	m.team = pid
@@ -415,10 +419,13 @@ func show_menu() -> void:
 	message = ""
 	_show_touch()
 	var alone := Tablet.on and pads.size() < 2      # on the tablet's own screen there is one player
-	var who := [[_mech_text.bind(0, true), _next_mech.bind(0)]] if alone else [[_mech_text.bind(0), _next_mech.bind(0), _mech_text.bind(1), _next_mech.bind(1)]]
+	# each player's mech, and what it carries on its left side (until there is a garage)
+	var who := [[_mech_text.bind(0, true), _next_mech.bind(0), _left_text.bind(0, true), _next_left.bind(0)]] if alone else [
+		[_mech_text.bind(0), _next_mech.bind(0), _mech_text.bind(1), _next_mech.bind(1)],
+		[_left_text.bind(0), _next_left.bind(0), _left_text.bind(1), _next_left.bind(1)]]
 	var two := [] if alone else [["2 PLAYERS", start.bind(Mode.VERSUS)]]
 	_show_buttons("TITAN GUARD", who + two + [["1 PLAYER", start.bind(Mode.COMPUTER)],
-		[_opponents_text, _next_opponents], [_skill_text, _next_skill],
+		[_opponents_text, _next_opponents, _skill_text, _next_skill],      # side by side, or the menu gets taller than the screen
 		["PRACTICE", start.bind(Mode.PRACTICE)], ["QUIT", get_tree().quit]], true)
 
 
@@ -586,8 +593,17 @@ func _next_mech(i: int) -> void:
 	Settings.write()
 
 
+func _left_text(i: int, alone := false) -> String:
+	return ("LEFT: " if alone else "P%d LEFT: " % (i + 1)) + Mech.LEFTS[Settings.left[i]]
+
+
+func _next_left(i: int) -> void:
+	Settings.left[i] = (Settings.left[i] + 1) % Mech.LEFTS.size()
+	Settings.write()
+
+
 func _opponents_text() -> String:
-	return "1 PLAYER AGAINST: %d MECH%s" % [Settings.opponents, "" if Settings.opponents == 1 else "S"]
+	return "AGAINST: %d MECH%s" % [Settings.opponents, "" if Settings.opponents == 1 else "S"]
 
 
 func _next_opponents() -> void:
@@ -596,7 +612,7 @@ func _next_opponents() -> void:
 
 
 func _skill_text() -> String:
-	return "COMPUTER SKILL: " + Tuning.SKILLS[Settings.skill].name
+	return "SKILL: " + Tuning.SKILLS[Settings.skill].name
 
 
 func _next_skill() -> void:

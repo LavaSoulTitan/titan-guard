@@ -114,6 +114,18 @@ const SHOVE_GRIP := 0.25       # part of its usual grip in that time
 const CRATE_HEALTH := 60.0     # a crate breaks after this much: eight blaster shots
 const BLAST_CRATES := 4.0      # a blast does this many times its damage to a crate: one rocket anywhere near smashes it
 # A blast thumps each player's camera, harder the nearer it is. One dip that fades, never a rattle.
+# The hammer fist, which can take the rocket pod's place on the left side. All guesses until played.
+const HAMMER_WINDUP := 0.35    # seconds the arm goes up before the swing: time to see it coming and dodge
+const HAMMER_STRIKE := 0.12    # seconds from there to the blow
+const HAMMER_REST := 0.45      # seconds after the blow before another swing can start
+const HAMMER_LUNGE := 16.0     # metres a second the swing throws the mech forward (about 4 m), or a hammer never reaches anyone
+const HAMMER_REACH := 4.6      # metres ahead of the mech's middle that the blow reaches
+const HAMMER_WIDE := 1.6       # and to each side of where the mech points
+const HAMMER_DAMAGE := 45.0
+const HAMMER_SHOVE := 14.0     # how fast a mech it hits is thrown back, metres a second
+const HAMMER_LIFT := 3.0       # and up
+const HAMMER_CRATES := 2.0     # it does this many times its damage to a crate: one blow smashes it
+
 const CAM_KICK := 0.55         # metres the camera drops at a blast right beside the mech
 const CAM_KICK_FOV := 3.0      # degrees the picture widens with it
 const CAM_KICK_TIME := 0.45    # seconds until it has faded

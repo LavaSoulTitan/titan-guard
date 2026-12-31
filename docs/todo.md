@@ -3,8 +3,9 @@
 Delete a line when it is done, and record any decision in [design-decisions.md](design-decisions.md).
 
 ## To decide (the parent and the designer)
-- Modular mechs ([the plan](design-decisions.md#modular-mechs-the-parents-picks-2026-12-31-step-1-is-built-and-played-once)):
-  the numbers for lift, speed, health and armour, and how upgrades are earned. Next to build: step 2, the hammer arm.
+- Modular mechs ([the plan](design-decisions.md#modular-mechs-the-parents-picks-2026-12-31-steps-1-and-2-are-built)):
+  the numbers for lift, speed, health and armour, and how upgrades are earned. Next to build: step 3, the garage.
+- The hammer: should the computer's mechs carry one? How is the booster power-up earned or switched on?
 - Still free for melee and changing weapon: the right stick click and the D-pad. Y is kept for the special.
 - Should the computer use Tanker?
 - Should an empty gun reload by itself?
@@ -22,6 +23,8 @@ Delete a line when it is done, and record any decision in [design-decisions.md](
 - Rockets: are both weapons at once too strong, and is the computer fair with them on each skill level?
 - The camera's dip, the three new sounds (rocket, explosion, crate), and sprint on a click of the left stick.
 - Crates: eight shots or one rocket. There are only four: more?
+- The hammer fist (unplayed): the wind-up (0.35 s), the lunge (about 4 m), its reach, 45 damage and the shove; whether a
+  dodge beats it in a real fight; the two new sounds; how the arm looks at rest on each mech.
 - EFFECTS MAX on the PC (the parent likes how it looks): the speed in split screen with several mechs firing, and whether
   the first rocket of a match stutters.
 - Tablet: speed with blasts on EFFECTS LOW and FULL (unmeasured), and where ROCKET sits.
@@ -38,7 +41,9 @@ Delete a line when it is done, and record any decision in [design-decisions.md](
 - Only crates break. Barrels, barriers and containers don't yet.
 - Video settings are EFFECTS, and PICTURE on the tablet. Not built: shadows, smoothing and resolution for the PC, and a
   choice for how hard a blast thumps the camera.
-- The computer fires rockets but never dodges one on purpose. The left arm is hidden, not replaced by a part you can pick.
+- The computer fires rockets but never dodges one on purpose, and never carries or dodges a hammer.
+- A swinging hammer is looks only: for a moment it can pass through cover or a mech. At rest it is kept out like any part.
+- On the tablet's own screen the left button's word follows player 1's choice.
 
 ## Housekeeping
 - `main` has no branch protection on GitHub, and merge commits are allowed although the rule is squash only.

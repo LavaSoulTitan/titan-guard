@@ -7,6 +7,7 @@ extends Node3D
 
 signal made_sound(what: String, at: Vector3, strength: float)
 signal exploded(at: Vector3, on_floor: bool)
+signal thumped(at: Vector3, way: Vector3)   # a hammer landed on something
 signal smoked(at: Vector3)                  # a rocket left a puff of smoke behind
 
 const COUNT := 80
@@ -219,6 +220,47 @@ func _explode(at: Vector3, dir: Vector3, by: Mech, direct: Object) -> void:
 	if hurt:
 		made_sound.emit("hit", at, 1.0)      # the ring that tells you that you hit
 	exploded.emit(at, at.y < 2.5)
+
+
+## A hammer blow from `by`, going `way`: it hurts and throws back the mechs in front of it, and smashes crates. Cover in
+## between stops it. True if it landed on anything.
+func hammer(by: Mech, way: Vector3) -> bool:
+	var side := way.cross(Vector3.UP)
+	var at := Vector3.ZERO
+	var landed := false
+	var hurt := false
+	for m: Mech in mechs:
+		if not is_instance_valid(m) or m == by or not m.alive:
+			continue
+		var to := m.global_position - by.global_position
+		var wide: float = Mech.KINDS[m.kind].radius
+		if absf(to.y) > 4.0 or to.dot(way) < 0.0 or to.dot(way) > Tuning.HAMMER_REACH + wide or absf(to.dot(side)) > Tuning.HAMMER_WIDE + wide or not _open(by.chest(), m.chest()):
+			continue
+		if m.team != by.team and m.can_act:
+			m.take_hit(Tuning.HAMMER_DAMAGE * by.power, by)
+			hurt = true
+		m.shove(way * Tuning.HAMMER_SHOVE + Vector3(0, Tuning.HAMMER_LIFT, 0))
+		m.jolt(1.0)
+		at = m.chest() - way * wide
+		landed = true
+	if arena:
+		for c in arena.crates():
+			var half: Vector3 = c[2] / 2.0
+			var near: Vector3 = (by.global_position + way * Tuning.HAMMER_REACH * 0.5 + Vector3(0, 1.5, 0)).clamp(c[1] - half, c[1] + half)
+			var to := near - by.global_position
+			if to.dot(way) < 0.0 or to.dot(way) > Tuning.HAMMER_REACH or absf(to.dot(side)) > Tuning.HAMMER_WIDE or absf(to.y) > 4.0:
+				continue
+			arena.hurt(c[0], Tuning.HAMMER_DAMAGE * Tuning.HAMMER_CRATES * by.power, way)
+			if not landed:
+				at = near
+			landed = true
+	if landed:
+		by.jolt(0.45)
+		made_sound.emit("hammer_hit", at, 1.0)
+		thumped.emit(at, way)
+	if hurt:
+		made_sound.emit("hit", at, 1.0)      # the ring that tells you that you hit
+	return landed
 
 
 ## Nothing solid between a blast and a spot.

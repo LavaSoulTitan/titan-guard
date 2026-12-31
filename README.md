@@ -18,7 +18,7 @@ More mechs, weapons and arenas come later.
 | Move | Left stick | W A S D |
 | Aim | Right stick | Mouse |
 | Blaster (right side) | RT | Left button |
-| Rocket (left side) | LT | Right button |
+| Rocket or hammer (left side) | LT | Right button |
 | Reload | X | R |
 | Jump | A | Space |
 | Sprint | Click the left stick; it lasts until you let the stick go | Hold Shift |
@@ -63,7 +63,7 @@ With one controller, player 2 has it and player 1 uses the keyboard and mouse.
 ## Fire tablet
 `tools\build_android.ps1` makes the tablet app. It is played with touch:
 - **Left thumb:** move. The stick appears where the thumb lands; push well past its ring to sprint.
-- **Right thumb:** drag anywhere to aim. FIRE, ROCKET, RELOAD, JUMP, CROUCH and the two DODGE arrows are buttons, and you can drag from them too.
+- **Right thumb:** drag anywhere to aim. FIRE, ROCKET (or HAMMER), RELOAD, JUMP, CROUCH and the two DODGE arrows are buttons, and you can drag from them too.
 - The pause button is next to the clock. **PICTURE** on the menu or pause screen chooses FAST, MEDIUM or SHARP.
   **EFFECTS** starts on LOW there.
 
@@ -81,16 +81,21 @@ slowly and speeds up, so it can be dodged. Where it lands it does up to 30 damag
 none beyond 6.5 metres or behind cover, and it shoves every mech near it, yours too. Crates break after eight blaster shots or
 one rocket nearby, and are back next round.
 
+**LEFT** on the menu puts a hammer on the left arm in place of the rocket pod, for each player. LT raises it, then the
+swing throws your mech about 4 metres forward and the blow lands straight ahead of it, on what is in front of the mech itself (not the
+crosshair) within about 7 metres: 45 damage, a hard shove, and one blow smashes a crate. You can see it coming, so a dodge gets clear. Hold LT to
+keep swinging.
+
 **EFFECTS** on the menu and pause screen chooses how much fire, smoke and wreckage a blast throws out: LOW, FULL or
 MAX. MAX is for a PC with a strong graphics card: rockets leave thin lines of smoke, and blasts are a flash, a ring of dust and
 drifting smoke. The tablet has LOW and FULL.
 
 ## 1 player
 **1 PLAYER** is a match against the computer, with the same rules. Two buttons under it choose:
-- **1 PLAYER AGAINST: 1, 2 or 3 MECHS.** More of them have less health each (200, 110 or 70)
+- **AGAINST: 1, 2 or 3 MECHS.** More of them have less health each (200, 110 or 70)
   and weaker shots.
   You win the round by knocking them all out.
-- **COMPUTER SKILL: EASY, NORMAL or HARD.** Better ones aim ahead of you, react faster and hide
+- **SKILL: EASY, NORMAL or HARD.** Better ones aim ahead of you, react faster and hide
   behind cover when hurt. On EASY and NORMAL only one of them fires at a time.
 
 Each opponent is dealt a different tactic at random every round (rush in, snipe from

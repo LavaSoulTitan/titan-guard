@@ -165,10 +165,16 @@ func _draw_hud() -> void:
 	# rockets, to the left of the ammo: the left trigger's side on the left
 	var filling := mech.rocket_reload > 0.0
 	_hud.draw_rect(Rect2(w - 516, 984, 240, 72), Color(0.05, 0.07, 0.12, 0.75))
-	_hud.draw_string(font, Vector2(w - 500, 1014), "RELOADING" if filling else "ROCKETS", HORIZONTAL_ALIGNMENT_LEFT, 208, 22)
-	if not filling:
-		_hud.draw_string(font, Vector2(w - 400, 1014), "%d / %d" % [mech.rockets, Tuning.ROCKET_PACK], HORIZONTAL_ALIGNMENT_RIGHT, 108, 22, Color.WHITE if mech.rockets > 0 else Color("ff5a4a"))
-	_bar(Rect2(w - 500, 1026, 208, 14), 1.0 - mech.rocket_reload / Tuning.ROCKET_RELOAD if filling else float(mech.rockets) / Tuning.ROCKET_PACK, Color("7f8b99") if filling else Color("e0603a"))
+	if mech.left == Mech.HAMMER:
+		# the bar empties as it swings and is full when it can swing again
+		var whole := Tuning.HAMMER_WINDUP + Tuning.HAMMER_STRIKE + Tuning.HAMMER_REST
+		_hud.draw_string(font, Vector2(w - 500, 1014), "HAMMER", HORIZONTAL_ALIGNMENT_LEFT, 208, 22)
+		_bar(Rect2(w - 500, 1026, 208, 14), 1.0 if mech.swing < 0.0 else mech.swing / whole, Color("e0603a") if mech.swing < 0.0 else Color("7f8b99"))
+	else:
+		_hud.draw_string(font, Vector2(w - 500, 1014), "RELOADING" if filling else "ROCKETS", HORIZONTAL_ALIGNMENT_LEFT, 208, 22)
+		if not filling:
+			_hud.draw_string(font, Vector2(w - 400, 1014), "%d / %d" % [mech.rockets, Tuning.ROCKET_PACK], HORIZONTAL_ALIGNMENT_RIGHT, 108, 22, Color.WHITE if mech.rockets > 0 else Color("ff5a4a"))
+		_bar(Rect2(w - 500, 1026, 208, 14), 1.0 - mech.rocket_reload / Tuning.ROCKET_RELOAD if filling else float(mech.rockets) / Tuning.ROCKET_PACK, Color("7f8b99") if filling else Color("e0603a"))
 	_hud.draw_set_transform(Vector2.ZERO, 0.0, Vector2(k, k))
 	# a soft edge when hit; it fades slowly, so a burst of hits glows instead of flashing
 	if mech.hit_flash > 0.0:

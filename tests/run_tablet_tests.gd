@@ -53,13 +53,14 @@ func _run() -> void:
 	await process_frame
 	touch = main._touch
 	check(not touch.visible, "no touch controls on the menu")
-	check(main._buttons.get_child(0).text == "MECH: RUSTBACK", "one button to pick the mech, as there is one player")
-	check(main._buttons.get_child(0).custom_minimum_size.y >= 66.0, "big enough for a finger")
+	var pick: Node = main._buttons.get_child(0)
+	check(pick.get_child(0).text == "MECH: RUSTBACK" and pick.get_child(1).text == "LEFT: ROCKETS", "one button to pick the mech and one for its left side, as there is one player")
+	check(pick.get_child(0).custom_minimum_size.y >= 66.0, "big enough for a finger")
 	check(main._buttons.get_child(1).text == "1 PLAYER", "no 2 PLAYERS without two controllers")
 	main.pads = [0, 1]
 	main.show_menu()
-	check(main._buttons.get_child(1).text == "2 PLAYERS", "two controllers bring it back")
-	check(main._buttons.get_child(0).get_child_count() == 2, "with a mech button for each player")
+	check(main._buttons.get_child(2).text == "2 PLAYERS", "two controllers bring it back")
+	check(main._buttons.get_child(0).get_child_count() == 2 and main._buttons.get_child(1).get_child(1).text == "P2 LEFT: ROCKETS", "with a mech button and a left side button for each player")
 	await process_frame
 	var tall: float = main._menu_box.get_child(0).get_combined_minimum_size().y
 	check(tall <= 1080.0, "the longest menu fits on the screen (%d of 1080)" % tall)
@@ -244,8 +245,27 @@ func _run() -> void:
 	tank.input.move = Vector2.ZERO
 	check(tank.position.distance_to(at) > 2.0 and wheel.rotation.x != turned and wheel.get_child_count() == 0 and wheel is MeshInstance3D, "its wheels still turn as it drives")
 	check(model._blob.get_parent() == model, "it has a shadow under it")
+	# the hammer on the tablet
 	main.show_menu()
 	Settings.mech = [0, 0]
+	main._next_left(0)
+	main.start(main.Mode.PRACTICE)
+	await secs(3.3)
+	var ham: Mech = main.mechs[0]
+	var foe: Mech = main.mechs[1]
+	check(touch.left_word == "HAMMER" and ham.model.hammer != null and ham.model.pod == null, "with the hammer picked, the left side's button says HAMMER")
+	foe.reset(Vector3(30, 0, 2), Vector3(30, 0, 30))
+	ham.reset(Vector3(30, 0, 8.5), Vector3(30, 3, -200))
+	ham.can_act = true
+	await secs(0.2)
+	finger(1, button("ROCKET"), true)
+	await secs(0.1)
+	finger(1, button("ROCKET"), false)
+	await secs(0.8)
+	check(foe.health < foe.max_health and main.sound.played.get("hammer_hit", 0) > 0 and main.blasts.bits_out() > 0, "pressing it swings the hammer, and the blow lands with a clang and sparks")
+	main.show_menu()
+	Settings.mech = [0, 0]
+	Settings.left = [0, 0]
 	DirAccess.remove_absolute(Settings.path)
 	print("%d passed, %d failed" % [passed, failed])
 	quit(1 if failed else 0)

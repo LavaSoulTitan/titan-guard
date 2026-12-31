@@ -172,6 +172,20 @@ func trail(at: Vector3) -> void:
 		_puff(at, Vector3(randf_range(-0.3, 0.3), 0.5, randf_range(-0.3, 0.3)), 0.7, 0.7)
 
 
+## A hammer landed here, going `way`: sparks and bits fly on past it, and dust jumps off whatever it hit.
+func thump(at: Vector3, way: Vector3) -> void:
+	var lv := _level()
+	for i in lv.bits / 2 + 2:
+		var out := (way * 1.4 + Vector3(randf_range(-1, 1), randf_range(0.0, 1.2), randf_range(-1, 1))).normalized()
+		_bit(at, out * randf_range(7.0, 18.0), randf_range(0.1, 0.22), randf_range(0.4, 0.9), _looks.burn if real_now() else _looks.hot)
+	if real_now():
+		real.cloud(at, Vector3.ONE * 1.6)
+		real.sparks(at, way, 30)
+		return
+	for i in maxi(lv.smoke / 3, 2):
+		_puff(at + Vector3(randf_range(-0.6, 0.6), randf_range(-0.4, 0.6), randf_range(-0.6, 0.6)), way * randf_range(1.0, 3.0) + Vector3(0, randf_range(0.5, 1.5), 0), randf_range(0.9, 1.6), randf_range(0.6, 1.1))
+
+
 ## A crate bursts into pieces, thrown the way the last hit was going.
 func wreck(middle: Vector3, size: Vector3, push: Vector3) -> void:
 	var lv := _level()

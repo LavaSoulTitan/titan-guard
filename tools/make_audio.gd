@@ -105,6 +105,22 @@ func _initialize() -> void:
 		metal(b, 0.14, 0.5, 430, 0.3, 10.0)
 		metal(b, 0.31, 0.4, 610, 0.2, 13.0)
 		rubble(b, 0.25, 12, 0.2))
+	# the hammer going up and coming over: hydraulics straining, then a rush of air
+	make("hammer_swing", 0.7, func(b: Buf):
+		band(b, 0.0, 0.34, 300, 1.5, 0.9, 5.0)
+		tone(b, 0.0, 0.3, 70, 120, 0.5, 6.0)
+		metal(b, 0.0, 0.2, 180, 0.25, 18.0, 5, 1.0)
+		noise(b, 0.3, 0.38, 1200, 5200, 1.3, 9.0, 400.0)
+		tone(b, 0.32, 0.25, 150, 60, 0.6, 12.0))
+	# and landing: tons of steel on steel. A crack, a boom in the chest, a plate that rings on, bits falling
+	make("hammer_hit", 1.4, func(b: Buf):
+		noise(b, 0.0, 0.04, 10000, 3000, 1.1, 65.0)
+		tone(b, 0.0, 0.9, 78, 30, 1.6, 5.0)
+		tone(b, 0.0, 0.25, 210, 70, 1.1, 12.0)
+		metal(b, 0.0, 1.2, 118, 1.0, 4.5, 9)
+		metal(b, 0.01, 0.6, 330, 0.35, 9.0)
+		band(b, 0.0, 0.3, 500, 1.4, 1.8, 11.0)
+		rubble(b, 0.2, 8, 0.16))
 	# A mech bumping into things. Three things to bump into: "metal" is a container (a big hollow steel box: it booms
 	# and rings on), "plate" is the wall and the steel crates (thick, solid: a short hard clank), "stone" is a
 	# barrier (a dull thud and grit, no ring). And three ways: a bash at speed, a tap, and a scrape along it.
