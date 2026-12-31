@@ -31,8 +31,8 @@ Delete a line when it is done, and record any decision in [design-decisions.md](
 - The computer's mechs never crouch.
 - HARD does about a fifth more damage since reloading replaced overheating; EASY and NORMAL are unchanged (simulated fights).
 - Only the Rustback and Tanker exist in 3D.
-- The rocket pod reaches past the round body, so it pokes into tall cover beside it. Pull request 20 slides the gun back
-  out of cover; the pod should use the same once that is merged.
+- The rocket pod reaches past the round body, so it pokes into tall cover beside it. Pull request 20 keeps every piece
+  of a mech out of cover: once both are merged, check that the pod is one of them, and that a broken crate no longer counts.
 - Only crates break. Barrels, barriers and containers don't yet.
 - Video settings are EFFECTS, and PICTURE on the tablet. Not built: shadows, smoothing and resolution for the PC, and a
   choice for how hard a blast thumps the camera.
