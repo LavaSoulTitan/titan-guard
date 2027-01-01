@@ -53,22 +53,6 @@ func _run() -> void:
 	await process_frame
 	touch = main._touch
 	check(not touch.visible, "no touch controls on the menu")
-	var pick: Node = main._buttons.get_child(0)
-	check(pick.get_child(0).text == "MECH: RUSTBACK" and pick.get_child(1).text == "LEFT: ROCKETS", "one button to pick the mech and one for its left side, as there is one player")
-	check(pick.get_child(0).custom_minimum_size.y >= 66.0, "big enough for a finger")
-	check(main._buttons.get_child(1).text == "1 PLAYER", "no 2 player buttons without two controllers")
-	main.pads = [0, 1]
-	main.show_menu()
-	check(main._buttons.get_child(2).get_child(0).text == "2P VERSUS" and main._buttons.get_child(2).get_child(1).text == "2P TEAM", "two controllers bring both kinds of 2 player match")
-	check(main._buttons.get_child(0).get_child_count() == 2 and main._buttons.get_child(1).get_child(1).text == "P2 LEFT: ROCKETS", "with a mech button and a left side button for each player")
-	await process_frame
-	var tall: float = main._menu_box.get_child(0).get_combined_minimum_size().y
-	check(tall <= 1080.0, "the longest menu fits on the screen (%d of 1080)" % tall)
-	main.pads = []
-	main.show_menu()
-	await process_frame
-	tall = main._menu_box.get_child(0).get_combined_minimum_size().y
-	check(tall <= 1080.0, "and so does the menu for touch (%d of 1080)" % tall)
 	main.start(main.Mode.PRACTICE)
 	await secs(3.3)
 	check(main.state == main.State.FIGHT and touch.visible, "touch controls while playing")
@@ -103,12 +87,14 @@ func _run() -> void:
 	slide(1, button("FIRE"), Vector2(60, 0))
 	await secs(0.1)
 	var full := wrapf(yaw - a.yaw, -180.0, 180.0)
-	main._set_look(0, 0.5)
+	Settings.look_speed[0] = 0.5
+	main.use_settings()
 	yaw = a.yaw
 	slide(1, button("FIRE"), Vector2(60, 0))
 	await secs(0.1)
 	check(full > 3.0 and absf(wrapf(yaw - a.yaw, -180.0, 180.0) - full * 0.5) < full * 0.2, "LOOK SENSITIVITY at 50% halves how far a drag turns")
-	main._set_look(0, 1.0)
+	Settings.look_speed[0] = 1.0
+	main.use_settings()
 	finger(1, button("FIRE"), false)
 	finger(0, stick, false)
 	await secs(0.5)
@@ -125,9 +111,9 @@ func _run() -> void:
 	Settings.write()
 	Settings.read()
 	var capped := Settings.effects
-	main._next_effects()
+	Settings.effects = (Settings.effects + 1) % Blasts.choices()
 	var after := Settings.effects
-	main._next_effects()
+	Settings.effects = (Settings.effects + 1) % Blasts.choices()
 	check(main.blasts.real == null and capped == 1 and after == 0 and Settings.effects == 1 and not main.blasts.real_now(), "EFFECTS: MAX is never made or offered on the tablet, even if the settings file asks for it")
 	Settings.effects = 0
 	Settings.write()
@@ -170,7 +156,8 @@ func _run() -> void:
 	finger(3, p, true)
 	finger(3, p, false)
 	check(main.paused, "the pause button pauses")
-	main._next_picture()
+	Settings.picture = (Settings.picture + 1) % Tablet.PICTURES.size()
+	main.use_settings()
 	check(is_equal_approx(main.views[0]._view.scaling_3d_scale, Tablet.PICTURES[2].scale), "PICTURE changes the view at once")
 	main.resume()
 	for i in Tablet.PICTURES.size():
@@ -220,14 +207,11 @@ func _run() -> void:
 		w.look(24.0, 5.0)
 	check(w.asked > was + 3 and w.asked <= was + 7, "always slow: it tries less and less often (%d in 5 minutes)" % (w.asked - was - 2))
 	w.set_process(true)
-	main.pads = [0, 1]
-	main.start(main.Mode.VERSUS)
-	check(not main.views[0].whole and main.views[0]._view is SubViewport and main.views[1]._view != main.views[0]._view and main._back.visible, "two players still have a picture each")
 	main.show_menu()
 
 	# Tanker on the tablet: its own pieces, joined like the Rustback's, and its wheels and tracks still move
 	main.pads = []
-	main._next_mech(0)
+	Settings.mech[0] = Mech.TANKER
 	main.start(main.Mode.PRACTICE)
 	main.mechs[0].input.scripted = true
 	await secs(3.3)
@@ -248,7 +232,7 @@ func _run() -> void:
 	# the hammer on the tablet
 	main.show_menu()
 	Settings.mech = [0, 0]
-	main._next_left(0)
+	Settings.left[0] = Mech.HAMMER
 	main.start(main.Mode.PRACTICE)
 	await secs(3.3)
 	var ham: Mech = main.mechs[0]

@@ -10,12 +10,13 @@ Things nobody has judged yet are in [todo.md](todo.md). Numbers are in scripts/t
 | Two players side by side; one player with the camera further back, whole mech in view | The parent's picks from concept pictures. Not chosen: top and bottom, a close camera. |
 | Online play "perhaps in the future" only | It is a child's game. Don't design for it; ask the parent first. |
 | Fire tablet as well (2026-12-30) | The parent asked. Touch controls are required. |
+| A tablet or phone is only ever for one player (2027-01-01) | The parent's decision, to keep the options simple: no versus or team there, even with two controllers. The PC keeps both. |
 | Best of 3, 90-second rounds, 200 health each; more health wins on time-out | Carried over from Mech Brawler, where equal health makes any match-up fair. |
 | The name is Titan Guard (2026-12-30) | The parent and the designer are happy with it. |
 | Every mech has the same speed, jump, health and blaster for now | Claude's choice, so that a match is fair. To be replaced: see "Direction". |
 | Weapon damage is not copied from Mech Brawler | It was tuned against robots: a knock-out took from one shot to 29 seconds. |
 
-## Modular mechs (the parent's picks, 2026-12-31; steps 1 and 2 are built)
+## Modular mechs (the parent's picks, 2026-12-31; steps 1 to 3 are built)
 The parent wants melee weapons, special abilities, several weapons on a mech, mechs that differ, and upgrades.
 - **Three places to fit things: left side, right side and back** (picture B; not chosen: arms plus shoulder mounts, or every
   part swaps). A side takes an arm, which punches or holds a melee weapon, or a weapon mount in its place. The back pack
@@ -26,14 +27,23 @@ The parent wants melee weapons, special abilities, several weapons on a mech, me
 - **EVEN MATCH will be on by default:** a fight is fair whatever has been unlocked, and the skill is in choosing the mech and
   what it carries.
 - **Mechs will differ** in lift (how much they can carry), speed, health and armour, with upgrades. No numbers are agreed.
-- **The garage** lists the three places beside the mech (picture E, over labels round the mech), so it fits half a split screen.
+- **The garage** (the parent, 2027-01-01, after seeing picture E's stacked list built): each player's mech stands big in the
+  middle of its bay with a small selector beside each place it changes: the mech's name above, the two sides at its hips,
+  the back under its feet. The mech turns round while the back is chosen. Nothing may hide the part being chosen.
+  Behind the mechs (the parent's pick of two pictures): a worn hangar on PC, with steel tread plate turntables; the plain
+  studio of the concept on the tablet. All mechs are seen from the same angle. Still to come: the bars (with step 4).
+- **Any weapon on either side** (the parent's pick of three, 2026-12-31): left and right each carry a blaster, a rocket
+  pod, a hammer or a fist, and two the same are allowed. Not chosen: no doubles, and the blaster fixed on the right.
+  Built, not played. Claude's choices, all guesses: the fist is a quick, short, light jab with nothing to load; two
+  hammers or fists take turns, so two lunges never add up; a blaster's arm stays on, a pod takes the arm's place; BACK
+  shows EMPTY until step 5; the computer's mechs keep rockets and blaster; the fist borrows the hammer's sounds, quieter.
 - **It has to pack a punch.** The designer loves big impacts, explosions, weapon effects and things that break, and some of
   Mech Brawler's effects ([list and pictures](mech-brawler-pvp-reference.md#guns)). The rule against rapid flashing holds: a
   blast swells and fades, and the camera dips once and never shakes.
 - **An EFFECTS setting**, because the parent wants the PC to look its best and the tablet to stay fast, as commercial games do
   with video settings. The PC starts on MAX and the tablet on LOW. MAX is never made or offered on the tablet.
 - **Build order, one playable step each:** 1 rocket pod on the left side, blasts, crates that break (built). 2 a hammer arm (built).
-  3 the garage, with blaster, rockets, fist and hammer. 4 lift, speed, health and armour. 5 back packs and specials.
+  3 the garage, with blaster, rockets, fist and hammer (built). 4 lift, speed, health and armour. 5 back packs and specials.
   6 upgrades and saving.
 - Played by the parent (2026-12-31): "the feel of rockets and the shove is good". On the PC they want a more realistic
   rocket trail and explosions, with a MAX effects level that makes full use of a top graphics card.
@@ -46,7 +56,7 @@ The parent wants melee weapons, special abilities, several weapons on a mech, me
 - Claude's choices in step 1, guesses where the line above doesn't cover them: a rocket starts slowly and speeds up, so it can be dodged, and never curves, even
   on MAX. Four in a pod, and the reload button fills both weapons. Damage falls off with distance and cover stops a blast. A
   mech's own blast shoves it but doesn't hurt it. A crate takes eight blaster shots or one rocket nearby, and is back next
-  round. Until the garage exists, every mech has the blaster on the right, and LEFT on the menu chooses the pod or the hammer.
+  round.
 - **The hammer is the hammer fist** (picture A of three; the parent, 2026-12-31): the forearm is the handle. The booster
   hammer (C: rocket motors on the head) will be a power-up for it, and the long hammer (B: a hand grips a tall shaft) a
   legendary hammer. Built, not played.
@@ -103,6 +113,8 @@ The parent (2026-12-31) wants a two player team against the computer, and challe
 - Three at once were too hard on every level, so in a group each has less health and weaker shots.
 
 ## Look and sound
+- The whole game feels tough, gritty and battle hardened (the parent, 2027-01-01): worn metal, rust, stains and hard
+  light on PC, with realistic textures and lighting. The tablet keeps things simple, and speed comes first there.
 - First arena: STEEL DECK, a cargo platform at sea, picked from four looks (the others: Volcanic, Crystal, Frost).
   Settled: runs smoothly, floor and cover read well, the mech feels solid.
 - Floors read as flat ground: no raised cracks or painted shadows, and never blur a texture to smooth it.
@@ -113,6 +125,14 @@ The parent (2026-12-31) wants a two player team against the computer, and challe
   Footsteps are deep, never tinny. A hit keeps its clear ring, because that tells you that you hit; a duller one was
   tried and undone.
 - Any borrowed recording must be CC0, because the repository is public.
+
+## Home screen
+- **The mechs stand on the deck beside a list of ways to play** (picture A; the parent, 2026-12-31). Not chosen: a picture card
+  for each way (B), and the players face to face with FIGHT! in the middle (C). A new way to play is one more line.
+- Everything else has a screen of its own: garage, settings, and the controls. Pause has the same settings.
+- Claude's choices: AGAINST and SKILL show under both TEAM and 1 PLAYER and are one shared choice. The garage only holds
+  the choices there were, until the real one replaces it. On the tablet the picture behind is drawn once, not all the time.
+- The menu's font is Chakra Petch, whose licence (fonts/OFL.txt) allows it in a game.
 
 ## Mechs
 - **Rustback**: the first mech. It keeps its arms until modular arms are designed.
