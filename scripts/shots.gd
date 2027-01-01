@@ -113,7 +113,7 @@ func _curve(s: Dictionary, delta: float) -> void:
 		var pass_by := at + dir * ahead
 		var body := f.global_position
 		body.y = clampf(pass_by.y, body.y + 0.5, body.y + f._shape.height - 0.5)
-		var miss: float = pass_by.distance_to(body) - Mech.KINDS[f.kind].radius
+		var miss: float = pass_by.distance_to(body) - f.wide()
 		if miss <= -0.2 or miss > s.catch:
 			continue               # it hits anyway, or it is too far off
 		var see := _ray(at, body, s.by)
@@ -198,7 +198,7 @@ func _explode(at: Vector3, dir: Vector3, by: Mech, direct: Object) -> void:
 			continue
 		var feet := m.global_position
 		var near := Vector3(feet.x, clampf(at.y, feet.y + 0.4, feet.y + m._shape.height - 0.4), feet.z)
-		var gap := maxf(at.distance_to(near) - Mech.KINDS[m.kind].radius, 0.0)
+		var gap := maxf(at.distance_to(near) - m.wide(), 0.0)
 		m.jolt(clampf(1.0 - at.distance_to(m.chest()) / Tuning.CAM_KICK_FAR, 0.0, 1.0))
 		var part := clampf((Tuning.BLAST_REACH - gap) / (Tuning.BLAST_REACH - Tuning.BLAST_FULL), 0.0, 1.0)
 		if part <= 0.0 or not (m == direct or _open(from, near) or _open(from, m.chest())):
@@ -233,7 +233,7 @@ func hammer(by: Mech, way: Vector3, m: Dictionary = Tuning.melee(Mech.HAMMER)) -
 		if not is_instance_valid(f) or f == by or not f.alive:
 			continue
 		var to := f.global_position - by.global_position
-		var wide: float = Mech.KINDS[f.kind].radius
+		var wide: float = f.wide()
 		if absf(to.y) > 4.0 or to.dot(way) < 0.0 or to.dot(way) > m.reach + wide or absf(to.dot(side)) > m.wide + wide or not _open(by.chest(), f.chest()):
 			continue
 		if f.team != by.team and f.can_act:

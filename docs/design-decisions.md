@@ -74,8 +74,22 @@ The parent wants melee weapons, special abilities, several weapons on a mech, me
 
 ## Team mode, challenges and unlocks
 The parent (2026-12-31) wants a two player team against the computer, and challenges for XP and items, alone or together.
-- **Order:** team mode, then the garage, with the home screen being tidied alongside. The rest of the proposal (rivals that carry
-  the weapon you win, XP, levels) is still being read: nothing else is agreed.
+- **Order:** team mode, then the garage, with the home screen being tidied alongside, then challenges.
+- **A challenge is a fight through a big arena to a boss**, and the prize is the item that boss carries (the parent, 2027-01-01).
+  The arenas are larger and varied, in the style of classic arena shooters, with weaker opponents on the way.
+- **The first challenge is THREE DECKS** (picture A of three; the parent, 2027-01-01), with the opponents and boss of Mech Brawler's
+  first level: Scrapper, Gunner, Bruiser and WRECKER-01. Its pictures are flat, so each was modelled again in 3D from them.
+- **WRECKER-01 carries the booster hammer** (the parent's pick, 2027-01-01; not picked: a charge pack for the back, a missile rack).
+  It is on show; winning and keeping it comes with the save.
+- **Not every mech gets the same upgrades** (the parent, 2027-01-01). Some are common, strength and weight limit them all, and some
+  only suit one style of mech: fast and light, defensive, the healer, and out-and-out tanks; some for range, some for melee.
+- THREE DECKS is built flat and not played. Claude's choices, all guesses: clearing a deck repairs half a player's health and gets a
+  teammate up; everyone down starts again at the last gate, without limit or clock; two players meet one more Scrapper a wave
+  and a tougher boss; opponents glow slowly before they attack and stop turning with the player, so a dodge beats every blow.
+- **The framework comes first, with the mechs and weapons there are now.** Get it feeling right, then add more mechs, items and
+  the playable Riftborn.
+- **XP and levels as proposed**, and every mech has its own levels: every fight pays XP, win or lose; five levels, each giving one
+  upgrade of about 5% to place; no coins or shop. The numbers are guesses.
 - **No random drops**, at least for now: what a win gives is known before the fight. In Mech Brawler the designer was
   frustrated that the best weapons never came up.
 - **Team mode is built, not played.** Proposed first and not objected to: a player who is knocked out can be restarted by the

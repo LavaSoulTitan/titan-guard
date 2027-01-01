@@ -2,7 +2,7 @@ extends Node
 ## Runs everything: the matches, the split screen, the rounds and who has which controller. The screens with buttons are in menu.gd.
 
 enum State { MENU, COUNTDOWN, FIGHT, ROUND_END, MATCH_END }
-enum Mode { VERSUS, COMPUTER, PRACTICE, TEAM }      # 2 players; 1 player against the computer; targets; 2 players against the computer
+enum Mode { VERSUS, COMPUTER, PRACTICE, TEAM, CHALLENGE }      # 2 players; 1 player against the computer; targets; 2 players against the computer; 1 or 2 fight to a boss
 
 const COLOURS := [Color("ffc83d"), Color("5fb4ff")]
 const COMPUTER_COLOUR := Color("e86a5a")
@@ -29,6 +29,7 @@ var shots: Shots
 var dust: Dust
 var blasts: Blasts
 var sound: Sound
+var challenge: Challenge       # what runs the fight in a challenge, or null
 var people := 2                # how many are playing: the first ones in `mechs`
 var mechs: Array = []          # player 1, then player 2 and the computer's mechs or the practice targets
 var brains: Array = []         # one for each of the computer's mechs
@@ -66,13 +67,13 @@ func start(what: Mode) -> void:
 	menu.close()                  # first, so that its deck is gone before the match makes one
 	_clear()
 	mode = what
-	solo = mode in [Mode.COMPUTER, Mode.PRACTICE]
+	solo = mode in [Mode.COMPUTER, Mode.PRACTICE] or (mode == Mode.CHALLENGE and (Tablet.on or Settings.challengers == 1))
 	people = 1 if solo else 2
 	wins = [0, 0]
 	_world = Node.new()
 	_world.process_mode = Node.PROCESS_MODE_PAUSABLE
 	add_child(_world)
-	arena = Arena.new()
+	arena = ThreeDecks.new() if mode == Mode.CHALLENGE else Arena.new()
 	_world.add_child(arena)
 	shots = Shots.new()
 	_world.add_child(shots)
@@ -101,6 +102,12 @@ func start(what: Mode) -> void:
 	elif mode == Mode.PRACTICE:
 		for i in 3:
 			_add_mech("TARGET %d" % (i + 1), 1, Color("e07a6a"), Color("9c3b30")).input.scripted = true
+	elif mode == Mode.CHALLENGE:
+		challenge = Challenge.new()
+		challenge.main = self
+		challenge.arena = arena
+		_world.add_child(challenge)
+		challenge.make_foes()
 	else:
 		for i in Settings.opponents:
 			_add_rival(i)
@@ -134,8 +141,9 @@ func paint_of(i: int, alone := solo) -> Color:
 	return Mech.KINDS[Settings.mech[i]].paint[1 if twin else 0]
 
 
-func _add_mech(title: String, pid: int, colour: Color, paint: Color, kind := 0, sides := [Mech.ROCKETS, Mech.BLASTER]) -> Mech:
+func _add_mech(title: String, pid: int, colour: Color, paint: Color, kind := 0, sides := [Mech.ROCKETS, Mech.BLASTER], foe := "") -> Mech:
 	var m := Mech.new()
+	m.foe = foe
 	m.kind = kind
 	m.sides = sides.duplicate()
 	m.name = title
@@ -181,6 +189,8 @@ func _start_round() -> void:
 		mechs[0].reset(Arena.SPAWNS[0], Mech.CHEST)
 		for i in 3:
 			_reset_target(i + 1)
+	elif mode == Mode.CHALLENGE:
+		challenge.begin(0)
 	elif mode != Mode.VERSUS:
 		for i in people:
 			mechs[i].reset(Arena.SPAWNS[0] + Vector3((i - (people - 1) / 2.0) * TEAM_GAP, 0, 0), Arena.SPAWNS[1] + mechs[people].chest_up())
@@ -234,7 +244,14 @@ func _process(delta: float) -> void:
 			_turn_left -= delta
 			if mode != Mode.VERSUS and _turn_left <= 0.0:
 				_turn_left = Tuning.AI_TURN_TIME
-				Brain.share_turns(brains, Tuning.SKILLS[Settings.skill].shooters * people)
+				Brain.share_turns(brains, (Tuning.FOE_TURNS if challenge else Tuning.SKILLS[Settings.skill].shooters) * people)
+			if challenge:
+				challenge.run(delta)
+				for v in views:
+					v.goal = challenge.goal() if challenge else null
+				if challenge and challenge.message != "":      # it may have just ended
+					message = challenge.message
+				return
 			time_left = maxf(time_left - delta, 0.0)
 			if time_left <= 0.0:
 				# the side with the larger part of its health left wins
@@ -287,6 +304,10 @@ func _on_knocked_out(m: Mech, _by: Mech) -> void:
 	if mode == Mode.PRACTICE:
 		m.set_meta("back_in", Tuning.TARGET_RESPAWN)
 		return
+	if challenge:
+		challenge.down(m)
+		_turn_left = 0.0
+		return
 	var side := 1 if mode == Mode.VERSUS else people
 	var out := func(x): return not x.alive
 	if mechs.slice(0, side).all(out):
@@ -298,11 +319,20 @@ func _on_knocked_out(m: Mech, _by: Mech) -> void:
 
 
 func _end_match() -> void:
+	_finish("%s THE MATCH!" % _winner_text(0 if wins[0] > wins[1] else 1))
+
+
+func challenge_won() -> void:
+	_finish("THREE DECKS CLEARED!")
+
+
+func _finish(words: String) -> void:
+	_let_act(false)
 	state = State.MATCH_END
 	message = ""
 	_show_touch()
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	menu.match_end("%s THE MATCH!" % _winner_text(0 if wins[0] > wins[1] else 1))
+	menu.match_end(words)
 
 
 ## Practice targets: one stands still, two walk from side to side. They never shoot.
@@ -451,6 +481,7 @@ func _clear() -> void:
 	_back.visible = true
 	mechs.clear()
 	brains.clear()
+	challenge = null
 	if _world:
 		_world.free()
 		_world = null
@@ -527,7 +558,9 @@ func _draw_overlay() -> void:
 	var mid := _overlay.size.x / k / 2.0
 	_overlay.draw_set_transform(Vector2.ZERO, 0.0, Vector2(k, k))
 	var font := ThemeDB.fallback_font
-	if mode != Mode.PRACTICE:
+	if challenge:
+		_draw_challenge(font, mid)
+	elif mode != Mode.PRACTICE:
 		var colours := [TEAM_COLOUR if mode == Mode.TEAM else COLOURS[0], COLOURS[1] if mode == Mode.VERSUS else COMPUTER_COLOUR]
 		_overlay.draw_rect(Rect2(mid - 150, 20, 300, 66), Color(0.05, 0.07, 0.12, 0.88))
 		var t := int(ceilf(time_left))
@@ -539,8 +572,28 @@ func _draw_overlay() -> void:
 				if wins[p] > i:
 					_overlay.draw_circle(at, 11, colours[p])
 	if Tablet.on:      # so we can tell how well the tablet copes
-		_overlay.draw_string(font, Vector2(mid - 260, 62), "%d FPS" % Engine.get_frames_per_second(), HORIZONTAL_ALIGNMENT_RIGHT, 100, 22, Color(1, 1, 1, 0.7))
+		_overlay.draw_string(font, Vector2(mid - (280 if challenge else 260), 62), "%d FPS" % Engine.get_frames_per_second(), HORIZONTAL_ALIGNMENT_RIGHT, 100, 22, Color(1, 1, 1, 0.7))
 	if message != "":
 		var c := Color.WHITE
 		_overlay.draw_string_outline(font, Vector2(0, 400), message, HORIZONTAL_ALIGNMENT_CENTER, mid * 2, 84, 18, Color(0, 0, 0, 0.8))
 		_overlay.draw_string(font, Vector2(0, 400), message, HORIZONTAL_ALIGNMENT_CENTER, mid * 2, 84, c)
+
+
+## In a challenge: which deck and how many are left, or the boss's health right across the top.
+func _draw_challenge(font: Font, mid: float) -> void:
+	var boss := challenge.boss
+	var bar := 300.0 if Tablet.on else 720.0 if boss else 320.0      # the tablet's pause button is beside it
+	var x := mid - bar / 2.0
+	_overlay.draw_rect(Rect2(x - 20, 20, bar + 40, 66), Color(0.05, 0.07, 0.12, 0.88))
+	if boss:
+		_overlay.draw_string(font, Vector2(x, 50), boss.name, HORIZONTAL_ALIGNMENT_LEFT, bar, 24)
+		_overlay.draw_rect(Rect2(x, 58, bar, 16), Color(1, 1, 1, 0.18))
+		_overlay.draw_rect(Rect2(x, 58, bar * boss.health / boss.max_health, 16), COMPUTER_COLOUR)
+		_overlay.draw_rect(Rect2(mid - 1, 56, 2, 20), Color(1, 1, 1, 0.6))       # half: it gets angry here
+		return
+	var say := "%s    %d LEFT" % [Challenge.TITLES[challenge.deck], challenge.left()]
+	if challenge.phase == Challenge.Phase.GATE:
+		say = "GATE OPEN"
+	elif challenge.phase == Challenge.Phase.WON or challenge.left() == 0:
+		say = Challenge.TITLES[challenge.deck]
+	_overlay.draw_string(font, Vector2(x - 20, 65), say, HORIZONTAL_ALIGNMENT_CENTER, bar + 40, 30)

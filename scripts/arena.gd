@@ -21,6 +21,9 @@ const WALL_HIGH := 3.5
 const STUFF := {"containers": "metal", "barrier": "stone", "crate": "plate"}     # what a bump against it sounds like; the wall is plate
 const STEP_UP := 0.3                   # feet this close to the top of a piece of cover are over it, not beside it
 
+var half := HALF                       # of this arena; another arena (ThreeDecks) has its own
+var ring := Vector3(0, 0, 9)           # the circle painted on the floor: where (x, z) and how big
+var ways_round := true                 # opponents may be sent round its left or its right side (see path)
 var cover: Array = []                  # [middle of its base, size, what it is made of] of every piece of cover
 var grid := AStarGrid2D.new()          # where a mech can walk, for the computer opponents
 var _lanes := {}                       # -1 and 1: the same grid, but one side of the arena costs more to cross
@@ -29,7 +32,8 @@ var hide_spots: Array = []             # places next to cover tall enough to hid
 var posts: Array = []                  # open places all over the deck that an opponent can fight from
 
 var _crates := {}     # body -> {health, at (middle of its base), size} for every crate, broken or not
-var _gone: Array = [] # the crates that are broken now
+var _gates := {}      # body -> {at, size}: the same for gates, which something else opens and shuts (see ThreeDecks)
+var _gone: Array = [] # the crates that are broken now, and the gates that are open
 var _there: Variant = null   # what standing() gives, until a crate changes
 var _shadows: Node    # the tablet's flat shadows, made again when a crate goes or comes back
 
@@ -65,26 +69,49 @@ const PIECES := [
 func _ready() -> void:
 	_floor()
 	Deck.light(self)
-	Deck.surroundings(self)
-	for s in [-1.0, 1.0]:
-		for i in 6:
-			_wall(Vector3(-30.0 + i * 12.0, 0, s * (HALF.y + 0.5)), Vector3(12, WALL_HIGH, 1))
-		for i in 7:
-			_wall(Vector3(s * (HALF.x + 0.5), 0, -36.0 + i * 12.0), Vector3(1, WALL_HIGH, 12))
-		_fence(Vector3(0, 0, s * (HALF.y + 0.5)), Vector3(HALF.x * 2.0 + 2.0, 30, 1))
-		_fence(Vector3(s * (HALF.x + 0.5), 0, 0), Vector3(1, 30, HALF.y * 2.0 + 2.0))
-	for c in PIECES:
-		for twin in 2:
-			var at: Vector3 = c[1] if twin == 0 else Vector3(-c[1].x, 0, -c[1].z)
-			var colours: Array = c[3 + twin].map(func(x): return Color(x))
-			var body := _block(at, c[2], Deck.cover(c[0], c[2], colours))
-			cover.append([at, c[2], STUFF[c[0]]])
-			if c[0] == "crate":
-				_crates[body] = {"health": Tuning.CRATE_HEALTH, "at": at, "size": c[2]}
+	Deck.surroundings(self, half)
+	_edge()
+	_furnish()
+	if Tablet.on:
+		_joined = Tablet.join_arena(self, _solid)
+	_moving_parts()
 	if Tablet.on:
 		_shadows = Tablet.flat_shadows(self)
-		_joined = Tablet.join_arena(self, _solid)
 	_make_grid()
+
+
+## The wall round the deck, in pieces about 12 m long, and the fence above it.
+func _edge() -> void:
+	var n := Vector2i((half * 2.0 / 12.0).round())
+	var long := half * 2.0 / Vector2(n)
+	for s in [-1.0, 1.0]:
+		for i in n.x:
+			_wall(Vector3(-half.x + (i + 0.5) * long.x, 0, s * (half.y + 0.5)), Vector3(long.x, WALL_HIGH, 1))
+		for i in n.y:
+			_wall(Vector3(s * (half.x + 0.5), 0, -half.y + (i + 0.5) * long.y), Vector3(1, WALL_HIGH, long.y))
+		_fence(Vector3(0, 0, s * (half.y + 0.5)), Vector3(half.x * 2.0 + 2.0, 30, 1))
+		_fence(Vector3(s * (half.x + 0.5), 0, 0), Vector3(1, 30, half.y * 2.0 + 2.0))
+
+
+## Put the cover on the deck.
+func _furnish() -> void:
+	for c in PIECES:
+		for twin in 2:
+			_piece(c[0], c[1] if twin == 0 else Vector3(-c[1].x, 0, -c[1].z), c[2], c[3 + twin])
+
+
+## One piece of cover.
+func _piece(kind: String, at: Vector3, size: Vector3, colours: Array) -> StaticBody3D:
+	var body := _block(at, size, Deck.cover(kind, size, colours.map(func(x): return Color(x))))
+	cover.append([at, size, STUFF[kind]])
+	if kind == "crate":
+		_crates[body] = {"health": Tuning.CRATE_HEALTH, "at": at, "size": size}
+	return body
+
+
+## Anything that moves, which the tablet must not join to the rest.
+func _moving_parts() -> void:
+	pass
 
 
 # ---------- keeping the parts of a mech out of the cover ----------
@@ -100,8 +127,8 @@ func push_out(mid: Vector2, half: Vector2, turn: float, feet: float, step := STE
 	var reach := Vector2(absf(u.x) * half.x + absf(v.x) * half.y, absf(u.y) * half.x + absf(v.y) * half.y)
 	var push := Vector2.ZERO
 	if feet < WALL_HIGH - step:
-		push.x = minf(HALF.x - reach.x - mid.x, 0.0) + maxf(-HALF.x + reach.x - mid.x, 0.0)
-		push.y = minf(HALF.y - reach.y - mid.y, 0.0) + maxf(-HALF.y + reach.y - mid.y, 0.0)
+		push.x = minf(self.half.x - reach.x - mid.x, 0.0) + maxf(-self.half.x + reach.x - mid.x, 0.0)
+		push.y = minf(self.half.y - reach.y - mid.y, 0.0) + maxf(-self.half.y + reach.y - mid.y, 0.0)
 	for c in among:
 		if feet >= c[1].y - step:
 			continue
@@ -127,7 +154,7 @@ func push_out(mid: Vector2, half: Vector2, turn: float, feet: float, step := STE
 ## (a crate, or the wall round the deck).
 func stuff_at(spot: Vector3) -> String:
 	var what := "plate"
-	var near := minf(HALF.x - absf(spot.x), HALF.y - absf(spot.z))
+	var near := minf(half.x - absf(spot.x), half.y - absf(spot.z))
 	for c in standing():
 		var gap := Vector2(absf(spot.x - c[0].x) - c[1].x / 2.0, absf(spot.z - c[0].z) - c[1].z / 2.0)
 		var far := maxf(gap.x, gap.y) if gap.x < 0.0 or gap.y < 0.0 else gap.length()
@@ -144,7 +171,7 @@ func near(spot: Vector3, reach: float) -> Variant:
 	for c in standing():
 		if absf(spot.x - c[0].x) < c[1].x / 2.0 + reach and absf(spot.z - c[0].z) < c[1].z / 2.0 + reach:
 			close.append(c)
-	if close.is_empty() and absf(spot.x) < HALF.x - reach and absf(spot.z) < HALF.y - reach:
+	if close.is_empty() and absf(spot.x) < half.x - reach and absf(spot.z) < half.y - reach:
 		return null
 	return close
 
@@ -183,9 +210,9 @@ const CELL := 2.0          # the floor is cut into squares this big
 const KEEP_OFF := 1.7      # how far a mech's middle stays from cover (it is 1.3 m wide each way)
 
 func _make_grid() -> void:
-	grid.region = Rect2i(0, 0, int(HALF.x * 2.0 / CELL), int(HALF.y * 2.0 / CELL))
+	grid.region = Rect2i(0, 0, int(half.x * 2.0 / CELL), int(half.y * 2.0 / CELL))
 	grid.cell_size = Vector2(CELL, CELL)
-	grid.offset = Vector2(-HALF.x, -HALF.y) + Vector2(CELL, CELL) / 2.0
+	grid.offset = Vector2(-half.x, -half.y) + Vector2(CELL, CELL) / 2.0
 	grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
 	grid.update()
 	var tall := {}
@@ -204,7 +231,7 @@ func _make_grid() -> void:
 				posts.append(Vector3(p.x, 0, p.y))
 	# Two more copies for opponents told to come round the left or the right side of the arena,
 	# so a group doesn't all take the same shortest way to the player.
-	for lane in [-1, 1]:
+	for lane in ([-1, 1] if ways_round else []):
 		var g := AStarGrid2D.new()
 		g.region = grid.region
 		g.cell_size = grid.cell_size
@@ -242,13 +269,17 @@ func _shut(id: Vector2i) -> bool:
 	return standing().any(func(c): return _beside(p, c))
 
 
-# ---------- crates that break ----------
+# ---------- crates that break, gates that open ----------
+
+func _entry(body: Object) -> Dictionary:
+	return _crates[body] if body in _crates else _gates[body]
+
 
 ## Every piece of cover that is still there, as the rows of `cover`. Worked out again only when a crate goes or comes
 ## back, because mechs ask many times a second.
 func standing() -> Array:
 	if _there == null:
-		var lost := _gone.map(func(b): return _crates[b].at)
+		var lost := _gone.map(func(b): return _entry(b).at)
 		_there = cover.filter(func(c): return not c[0] in lost)
 	return _there
 
@@ -269,23 +300,23 @@ func hurt(body: Object, damage: float, push: Vector3) -> void:
 	_crates[body].health -= damage
 	if _crates[body].health <= 0.0:
 		_gone.append(body)
-		_set_crate(body, false)
+		_set_piece(body, false)
 		broke.emit(body.position, _crates[body].size, push)
 
 
 ## A new round: every crate is back.
 func restore() -> void:
-	var back := _gone.duplicate()
-	_gone.clear()
+	var back := _gone.filter(func(b): return b in _crates)
+	_gone = _gone.filter(func(b): return b in _gates)
 	for b in _crates:
 		_crates[b].health = Tuning.CRATE_HEALTH
 	for b in back:
-		_set_crate(b, true)
+		_set_piece(b, true)
 
 
-## Take a crate out of the game or put it back: what stops shots and mechs, its picture, its shadow on the tablet
+## Take a crate or a gate out of the game or put it back: what stops shots and mechs, its picture, its shadow on the tablet
 ## and the squares the computer's mechs may walk on.
-func _set_crate(body: StaticBody3D, there: bool) -> void:
+func _set_piece(body: StaticBody3D, there: bool) -> void:
 	body.collision_layer = WORLD_LAYER if there else 0
 	_there = null
 	_solid[body].visible = there
@@ -297,13 +328,13 @@ func _set_crate(body: StaticBody3D, there: bool) -> void:
 	if _shadows:
 		_shadows.free()
 		_shadows = Tablet.flat_shadows(self)
-	var c := [_crates[body].at, _crates[body].size]
+	var c := [_entry(body).at, _entry(body).size]
 	for x in grid.region.size.x:
 		for z in grid.region.size.y:
 			var id := Vector2i(x, z)
 			if _beside(grid.get_point_position(id), c):
 				var shut := _shut(id)
-				for g: AStarGrid2D in [grid, _lanes[-1], _lanes[1]]:
+				for g: AStarGrid2D in [grid] + _lanes.values():
 					g.set_point_solid(id, shut)
 
 
@@ -400,10 +431,10 @@ func _body(middle: Vector3, size: Vector3, layer: int) -> StaticBody3D:
 
 ## The deck: 3 m of steel, flat on top. Past its edge is only the sea.
 func _floor() -> void:
-	var size := Vector3(HALF.x * 2.0 + 3.0, 3, HALF.y * 2.0 + 3.0)
+	var size := Vector3(half.x * 2.0 + 3.0, 3, half.y * 2.0 + 3.0)
 	var picture := MeshInstance3D.new()
 	picture.mesh = BoxMesh.new()
 	picture.mesh.size = size
-	picture.material_override = Deck.floor_paint()
+	picture.material_override = Deck.floor_paint(half, ring)
 	picture.name = "Floor"
 	_body(Vector3(0, -1.5, 0), size, WORLD_LAYER).add_child(picture)

@@ -5,8 +5,10 @@ Delete a line when it is done, and record any decision in [design-decisions.md](
 ## To decide (the parent and the designer)
 - Modular mechs ([the plan](design-decisions.md#modular-mechs-the-parents-picks-2026-12-31-steps-1-to-3-are-built)):
   the numbers for lift, speed, health and armour, and how upgrades are earned. Next to build: step 4.
-- The hammer: should the computer's mechs carry one? How is the booster power-up earned or switched on?
-- Challenges, XP, mech levels and weapon power-ups: the parent is reading the proposal.
+- The hammer: should the computer's mechs in a match carry one?
+- Challenges, next: winning the booster hammer and a save that is hard to wipe; then the walkway and the raised landing pad (the
+  computer finds its way on a flat grid, so ramps are new work); then XP and mech levels. Which upgrades suit which style of mech?
+- Does the designer like how the Scrapper, Gunner, Bruiser and WRECKER-01 look in 3D?
 - Still free for melee and changing weapon: the right stick click and the D-pad. Y is kept for the special.
 - Should the computer use Tanker?
 - Should an empty gun reload by itself?
@@ -20,6 +22,9 @@ Delete a line when it is done, and record any decision in [design-decisions.md](
 - The garage's hangar (unplayed, PC): does it look gritty and real enough, are the mechs well lit, and does it stay smooth?
   Its haze and mirror puddles are not measured on the PC. The studio on the tablet is not measured either.
 - The home screen (unplayed): is it easy to find things with a controller, and with a finger? How long the tablet takes to show it.
+- THREE DECKS (unplayed): too easy, too hard, too short? Computer-played mechs, which aim better than people, clear it in about 95
+  seconds. Is the glow before an attack easy to see, is WRECKER-01 exciting, and is it clear where to go? The speed on the
+  tablet, and in split screen on the PC, is not measured.
 - Team mode (unplayed): too easy or too hard with 1, 2 and 3 opponents; whether 3 seconds, 40% health and no limit on
   restarts feel right; whether the ring is easy to follow; the restart sound; whether shoving each other is fun or annoying;
   and the speed with five mechs in two views.
@@ -49,7 +54,7 @@ Delete a line when it is done, and record any decision in [design-decisions.md](
 - The computer's mechs never crouch.
 - Tablet: the cost of keeping parts out of cover and out of other mechs is unmeasured there.
 - HARD does about a fifth more damage since reloading replaced overheating; EASY and NORMAL are unchanged (simulated fights).
-- Only the Rustback and Tanker exist in 3D.
+- Of the mechs to play, only the Rustback and Tanker exist in 3D.
 - Only crates break. Barrels, barriers and containers don't yet.
 - Video settings are EFFECTS, and PICTURE on the tablet. Not built: shadows, smoothing and resolution for the PC, and a
   choice for how hard a blast thumps the camera.

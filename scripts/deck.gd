@@ -68,10 +68,11 @@ void fragment() {
 
 
 ## Flat steel plates with rivets, a painted ring and a striped edge. No bumps and no painted shadows.
-static func floor_paint() -> ShaderMaterial:
+static func floor_paint(half := Arena.HALF, ring := Vector3(0, 0, 9)) -> ShaderMaterial:
 	var m := _shader(Tablet.FLOOR if Tablet.on else """shader_type spatial;
 uniform sampler2D noise : repeat_enable, filter_linear_mipmap_anisotropic;
 uniform vec2 half_size;
+uniform vec3 ring;
 varying vec3 w;
 void vertex() { w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
 float hash(vec2 q) { return fract(sin(dot(q, vec2(12.98, 78.23))) * 43758.5); }
@@ -87,14 +88,14 @@ void fragment() {
 		+ 0.15 * smoothstep(0.3, 0.8, fine) + 0.12 * smoothstep(0.62, 0.7, fine));
 	vec3 a = mix(vec3(0.060, 0.085, 0.104), vec3(0.088, 0.119, 0.140), hash(floor(c))) * mix(0.62, 1.2, t);
 	a = mix(a, vec3(0.12, 0.06, 0.03), smoothstep(0.62, 0.85, texture(noise, w.xz * 0.011).r) * 0.45);
-	float r = length(w.xz);
+	float r = length(w.xz - ring.xy);
 	float e = max(abs(w.x) - half_size.x, abs(w.z) - half_size.y) + 5.0;
 	vec3 yellow = vec3(0.75, 0.42, 0.026) * mix(0.5, 1.1, t);
-	a = mix(a, yellow, max(line(r - 9.0, 0.18), line(e, 0.16)) * 0.85);
+	a = mix(a, yellow, max(line(r - ring.z, 0.18), line(e, 0.16)) * 0.85);
 	float s = (w.x + w.z) * 0.28;
 	float stripe = smoothstep(0.0, fwidth(s) * 1.3 + 0.01, abs(fract(s) - 0.5) - 0.25);
 	a = mix(a, mix(vec3(0.02), yellow, stripe), step(0.6, e) * step(e, 2.4) * 0.8);
-	a = mix(a, vec3(0.6) * t, line(w.z, 0.12) * step(9.0, r) * step(e, 0.0) * 0.6);
+	a = mix(a, vec3(0.6) * t, line(w.z, 0.12) * step(ring.z, r) * step(e, 0.0) * 0.6);
 	vec2 m = (0.5 - f) * 6.0;
 	vec2 v = abs(fract(w.xz / 0.6) - 0.5) * 0.6;
 	float rivet = m.x < m.y ? length(vec2(m.x - 0.26, v.y)) : length(vec2(m.y - 0.26, v.x));
@@ -105,7 +106,8 @@ void fragment() {
 	METALLIC = 0.35;
 	ROUGHNESS = mix(0.66, 0.42, t);
 }""")
-	m.set_shader_parameter("half_size", Arena.HALF)
+	m.set_shader_parameter("half_size", half)
+	m.set_shader_parameter("ring", ring)
 	return m
 
 
@@ -122,6 +124,14 @@ static func cover(kind: String, size: Vector3, colours: Array) -> ArrayMesh:
 			_barrier(m, size)
 		"crate":
 			_crate(m, size)
+		"gate":
+			_gate(m, size)
+		"beam":
+			m.box(size - Vector3(0.3, 0.5, 0), Vector3.ZERO, DARK)
+			for y in [-1.0, 1.0]:
+				m.box(Vector3(size.x, 0.35, size.z), Vector3(0, y * (size.y - 0.35) / 2.0, 0), STEEL)
+			for k in int(size.z / 1.6):
+				m.box(Vector3(size.x - 0.05, size.y - 0.5, 0.2), Vector3(0, 0, -size.z / 2.0 + 0.9 + k * 1.6), STEEL)
 	return m.done(paint())
 
 
@@ -168,6 +178,21 @@ static func _crate(m: MeshMaker, size: Vector3) -> void:
 			m.box(Vector3(0.2, 0.2, size.z), Vector3(a * q.x, b * q.y, 0), e)
 
 
+## A heavy door across the way through: steel plates with ribs and a striped band, thin along X.
+static func _gate(m: MeshMaker, size: Vector3) -> void:
+	m.box(size - Vector3(0.3, 0, 0), Vector3.ZERO, DARK)
+	for s in [-1.0, 1.0]:
+		var x: float = s * (size.x / 2.0 - 0.1)
+		for k in 6:
+			var z := -size.z / 2.0 + (k + 0.5) * size.z / 6.0
+			for y in [-size.y * 0.3, size.y * 0.3]:
+				m.box(Vector3(0.14, size.y * 0.34, size.z / 6.0 - 0.3), Vector3(x, y, z), STEEL)
+			m.box(Vector3(0.2, size.y, 0.18), Vector3(x, 0, z + size.z / 12.0 - 0.09), DARK)
+		m.box(Vector3(0.12, 1.3, size.z), Vector3(x, 0, 0), YELLOW)
+		for k in int(size.z / 1.5):
+			m.box(Vector3(0.16, 1.45, 0.5), Vector3(x, 0, -size.z / 2.0 + 0.75 + k * 1.5), DARK, Vector3(s * 35, 0, 0))
+
+
 ## A piece of the wall round the edge, with a rail on top that shots pass through.
 ## The side facing the deck is +Z or -Z of a long box, or +X or -X of a deep one.
 static func wall(size: Vector3) -> ArrayMesh:
@@ -191,17 +216,18 @@ static func wall(size: Vector3) -> ArrayMesh:
 
 # ---------- everything outside the deck ----------
 
-static func surroundings(to: Node3D) -> void:
+static func surroundings(to: Node3D, half := Arena.HALF) -> void:
 	var far := MeshMaker.new()
 	# the platform the deck stands on
-	for x in [-26.0, 0.0, 26.0]:
-		for z in [-32.0, 0.0, 32.0]:
-			far.tube(3.0, 14, Vector3(x, SEA + 5, z), STEEL, Vector3.ZERO, 16)
+	var legs := maxi(roundi(half.x / 13.0), 3)
+	for i in legs:
+		for z in [-half.y + 10.0, 0.0, half.y - 10.0]:
+			far.tube(3.0, 14, Vector3(lerpf(-half.x + 10.0, half.x - 10.0, i / (legs - 1.0)), SEA + 5, z), STEEL, Vector3.ZERO, 16)
 	for s in [-1.0, 1.0]:
 		_crane(far, Vector3(-24 * s, SEA, -78 * s), s < 0, Color("d8742c"))
 		_crane(far, Vector3(22 * s, SEA, -82 * s), s < 0, Color("2f7ea8"))
 	for p in [Vector3(80, 0, -50), Vector3(-86, 0, 40), Vector3(-92, 0, -78), Vector3(84, 0, 84)]:
-		_platform(far, p)
+		_platform(far, p * Vector3(maxf(half.x / 60.0, 1.0), 1, 1.0 if half.x < 60.0 else 2.0))
 	for s in [[Vector3(-20, SEA, -330), 80.0], [Vector3(190, SEA, -260), 60.0], [Vector3(-260, SEA, 200), 50.0], [Vector3(130, SEA, 330), 95.0]]:
 		_ship(far, s[0], s[1])
 	var n := MeshInstance3D.new()

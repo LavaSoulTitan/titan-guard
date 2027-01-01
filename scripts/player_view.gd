@@ -6,6 +6,7 @@ var mech: Mech
 var arena: Arena
 var camera := Camera3D.new()
 var whole := false             # draw straight to the screen; only for one player on the tablet
+var goal: Variant = null      # a place to go to, marked on this player's screen (challenges), or null
 var _own := SubViewport.new()
 var _view: Viewport = _own     # what this player's picture is drawn in now
 var _hud := Control.new()
@@ -104,16 +105,20 @@ func _draw_hud() -> void:
 
 	# the other mech's name and health, only while it can be seen
 	for f: Mech in mech.foes:
-		var top := f.global_position + Vector3(0, 6.0, 0)
+		var top := f.global_position + Vector3(0, f.tall() + 1.0, 0)
+		if f.foe == FoeModel.WRECKER:      # its health is across the top of the screen
+			continue
 		if not f.alive or camera.is_position_behind(top) or not _sees(f):
 			continue
 		var p := camera.unproject_position(top) / k
 		_hud.draw_rect(Rect2(p.x - 80, p.y - 32, 160, 32), Color(0.05, 0.07, 0.12, 0.7))
-		_hud.draw_string(font, p + Vector2(-74, -13), f.name, HORIZONTAL_ALIGNMENT_CENTER, 148, 16)
+		_hud.draw_string(font, p + Vector2(-74, -13), f.name if f.foe == "" else f.foe, HORIZONTAL_ALIGNMENT_CENTER, 148, 16)
 		_bar(Rect2(p.x - 74, p.y - 9, 148, 5), f.health / f.max_health, f.colour)
 
 	for f: Mech in mech.mates:
 		_draw_mate(f, k, w, font)
+	if goal != null and mech.alive:
+		_draw_goal(k, w, font)
 
 	# crosshair: red on a mech; the hit mark shows a shot landed
 	var c := Color("ff5a4a") if mech.on_target else Color.WHITE
@@ -196,6 +201,19 @@ func _draw_mate(f: Mech, k: float, w: float, font: Font) -> void:
 	var far := mech.global_position.distance_to(f.global_position)
 	_words(font, p + Vector2(0, 8), "%d m" % roundi(far), 20, Color.WHITE)
 	_words(font, p + Vector2(0, 68), "RESTARTING" if far < Tuning.REBOOT_REACH else "GO TO %s" % f.name, 22, orange)
+
+
+## An arrow over the place to go to, at the edge of the picture if it is out of sight.
+func _draw_goal(k: float, w: float, font: Font) -> void:
+	var c := Color("6df08a")
+	var p := camera.unproject_position(goal) / k
+	if camera.is_position_behind(goal):
+		var side: Vector3 = camera.global_transform.basis.inverse() * (goal - camera.global_position)
+		p = Vector2(0.0 if side.x < 0.0 else w, 600.0)
+	p = p.clamp(Vector2(130, 200), Vector2(w - 130, 760))
+	for pass_ in 2:
+		_hud.draw_polyline([p + Vector2(-24, -22), p + Vector2(0, 4), p + Vector2(24, -22)], Color(0, 0, 0, 0.6) if pass_ == 0 else c, 16.0 if pass_ == 0 else 9.0, true)
+	_words(font, p + Vector2(0, 38), "%d m" % roundi(mech.global_position.distance_to(goal)), 24, c)
 
 
 func _ring(at: Vector2, r: float, part: float, c: Color) -> void:

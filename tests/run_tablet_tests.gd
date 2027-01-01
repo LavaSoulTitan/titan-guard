@@ -247,6 +247,27 @@ func _run() -> void:
 	finger(1, button("ROCKET"), false)
 	await secs(0.8)
 	check(foe.health < foe.max_health and main.sound.played.get("hammer_hit", 0) > 0 and main.blasts.bits_out() > 0, "pressing it swings the hammer, and the blow lands with a clang and sparks")
+	# a challenge on the tablet: one player, and an arena with more pieces than the first two numbers of the shader can hold
+	Settings.mech = [0, 0]
+	Settings.left = [0, 0]
+	Settings.challengers = 2
+	main.start(main.Mode.CHALLENGE)
+	check(main.people == 1 and main.solo and main.views[0].whole, "a challenge is for one player, whatever the settings file asks for")
+	var decks: ThreeDecks = main.arena
+	var keys: Array = decks._solid.keys()
+	check(keys.size() - 2 > 60 and keys.size() - 2 <= 90, "the shader can hide every piece (%d)" % (keys.size() - 2))
+	decks.set_ghosts(0, [keys[62]])
+	check(decks._joined[0].material_override.get_shader_parameter("hidden_more") == 1 << 2, "also the last ones")
+	check(decks.gates.all(func(g): return decks._solid[g].mesh != null), "the gates are drawn on their own, so they can move")
+	main.challenge._coming = [[FoeModel.WRECKER, 0.0]]
+	main.challenge.wave = 0
+	main.challenge.phase = Challenge.Phase.FIGHT
+	main._let_act(true)
+	main.state = main.State.FIGHT
+	await secs(1.5)
+	var boss: Mech = main.challenge.boss
+	var bits: Array = boss.model.find_children("*", "MeshInstance3D", true, false).filter(func(m): return m.mesh != null)
+	check(boss.is_on_floor() and bits.size() < 24, "the boss is few things to draw (%d)" % bits.size())
 	main.show_menu()
 	Settings.mech = [0, 0]
 	Settings.left = [0, 0]

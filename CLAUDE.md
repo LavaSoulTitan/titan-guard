@@ -34,6 +34,7 @@ godot --headless --path . --fixed-fps 60 --quit-after 60000 -s tests/run_tests.g
 godot --headless --path . --fixed-fps 60 --quit-after 60000 -s tests/run_team_tests.gd
 godot --headless --path . --fixed-fps 60 --quit-after 60000 -s tests/run_menu_tests.gd
 godot --headless --path . --fixed-fps 60 --quit-after 60000 -s tests/run_tablet_tests.gd
+godot --headless --path . --fixed-fps 60 --quit-after 60000 -s tests/run_challenge_tests.gd
 ```
 
 ## Keeping these notes short

@@ -139,11 +139,22 @@ const FIST_CRATES := 1.0       # four jabs break a crate
 
 ## The numbers for a hammer (Mech.HAMMER) or a fist, by name.
 static func melee(part: int) -> Dictionary:
+	if FOE_BLOWS.has(part):
+		return FOE_BLOWS[part]
 	if part == 1:
 		return {"windup": HAMMER_WINDUP, "strike": HAMMER_STRIKE, "rest": HAMMER_REST, "lunge": HAMMER_LUNGE, "reach": HAMMER_REACH,
 			"wide": HAMMER_WIDE, "damage": HAMMER_DAMAGE, "shove": HAMMER_SHOVE, "lift": HAMMER_LIFT, "crates": HAMMER_CRATES, "loud": 1.0}
 	return {"windup": FIST_WINDUP, "strike": FIST_STRIKE, "rest": FIST_REST, "lunge": FIST_LUNGE, "reach": FIST_REACH,
 		"wide": FIST_WIDE, "damage": FIST_DAMAGE, "shove": FIST_SHOVE, "lift": FIST_LIFT, "crates": FIST_CRATES, "loud": 0.45}
+
+# The blows of a challenge's opponents (Mech.CLAW, SLAM and BOOSTER). A long windup, so each can be seen and dodged.
+const FOE_BLOWS := {
+	10: {"windup": 0.5, "strike": 0.16, "rest": 0.5, "lunge": 9.0, "reach": 3.1, "wide": 1.1, "damage": 12.0, "shove": 4.0, "lift": 1.0, "crates": 1.0, "loud": 0.4},
+	11: {"windup": 0.8, "strike": 0.2, "rest": 0.7, "lunge": 11.0, "reach": 3.9, "wide": 1.5, "damage": 26.0, "shove": 12.0, "lift": 3.0, "crates": 3.0, "loud": 0.9},
+	12: {"windup": 1.0, "strike": 0.2, "rest": 0.9, "lunge": 14.0, "reach": 7.0, "wide": 2.2, "damage": 38.0, "shove": 18.0, "lift": 4.0, "crates": 9.0, "loud": 1.0},
+}
+## WRECKER-01's other use of its booster hammer: it lights the motors and rams across the deck, in a straight line.
+const BOSS_RAM := {"windup": 1.2, "strike": 0.75, "rest": 1.3, "lunge": 30.0, "reach": 7.0, "wide": 2.4, "damage": 34.0, "shove": 20.0, "lift": 5.0, "crates": 9.0, "loud": 1.0, "ram": true}
 
 const CAM_KICK := 0.55         # metres the camera drops at a blast right beside the mech
 const CAM_KICK_FOV := 3.0      # degrees the picture widens with it
@@ -215,3 +226,22 @@ const AI_TURN_TIME := 3.0      # seconds before another opponent gets the turn t
 const AI_HIDE_HURT := 0.3      # it hides after losing this part of its health
 const AI_ROCKET_NEAR := 9.0  # it fires no rockets at a player closer than this
 const AI_HIDE_TIME := 2.5      # seconds it stays behind cover
+
+# Challenges: opponents to fight through to a boss (challenge.gd, foe_brain.gd). Every one of these is a guess.
+#   health, pace (part of a player's walking speed), power (how hard its shots, rockets and blows hit)     team: health with two players
+#   near: metres at which it strikes     rest: seconds between attacks (shortest, longest)     charge: seconds it glows before it fires
+#   turn, miss, lead, speed, dodge, top_up: as in SKILLS     ram: furthest the boss rams from     volley: seconds of rockets
+const FOES := {
+	"SCRAPPER": {"health": 32.0, "pace": 0.95, "power": 1.0, "near": 5.4, "rest": [1.0, 2.0], "turn": 1.0, "miss": 0.0, "lead": 0.0, "speed": 1.0, "dodge": 0.0, "top_up": 0.0},
+	"GUNNER": {"health": 40.0, "pace": 0.6, "power": 1.5, "near": 0.0, "rest": [1.6, 2.6], "charge": 1.0, "turn": 0.5, "miss": 1.4, "lead": 0.3, "speed": 1.0, "dodge": 0.0, "top_up": 0.5},
+	"BRUISER": {"health": 120.0, "pace": 0.6, "power": 1.0, "near": 6.2, "rest": [1.2, 2.2], "turn": 0.7, "miss": 0.0, "lead": 0.0, "speed": 1.0, "dodge": 0.0, "top_up": 0.0},
+	"WRECKER-01": {"health": 700.0, "team": 1.6, "pace": 0.6, "power": 0.8, "near": 10.5, "rest": [1.6, 2.6], "charge": 1.0, "volley": 2.4, "ram": 30.0, "turn": 0.7, "miss": 1.5, "lead": 0.3, "speed": 1.0, "dodge": 0.0, "top_up": 0.0},
+}
+const BOSS_ANGER := {"rest": 0.6, "pace": 1.3, "windup": 0.85}    # below half its health: shorter rests, faster, less warning
+const FOE_POST := {"name": "gun", "range": 26.0, "post": true, "behind": 0.0, "step": 0.5, "swap": [1.5, 3.0]}    # how a Gunner picks its place, as in TACTICS
+const FOE_TURNS := 2           # how many attack at the same time, for each player; the others circle
+const FOE_WAIT_AT := 11.0      # metres from the player while they do
+const FOE_DROP := 32.0         # metres up in the air where they start to fall
+const FOE_WAVE_GAP := 1.5      # seconds between two waves
+const FOE_LIES := 2.5          # seconds a beaten one stays on the deck
+const DECK_REPAIR := 0.5       # part of full health each player gets back when a deck is cleared
