@@ -6,7 +6,8 @@ Each script opens with a comment saying what it does; this file covers what span
 | Script | Job |
 |---|---|
 | tuning.gd | every feel number |
-| main.gd | menu, split screen, rounds, pause, clock, who has which controller |
+| main.gd | matches, split screen, rounds, pause, clock, who has which controller |
+| menu.gd, menu_stage.gd | every screen with buttons (home, garage, settings, controls, pause, end of a match); the mechs on the deck behind them |
 | mech.gd | the rules of one mech: moving, boost, crouch, aiming, aim assist, ammo, health. `KINDS` lists the mechs to pick |
 | mech_model.gd, tanker_model.gd | what a mech looks like and how it moves. TankerModel extends MechModel |
 | shots.gd, dust.gd | pooled bullets, rockets, sparks and dust. shots.gd decides who a blast or a hammer blow hurts and shoves |
@@ -21,7 +22,9 @@ Each script opens with a comment saying what it does; this file covers what span
 
 ## Aiming and shots
 - `Mech.camera_transform()` is the one source of truth for the camera, so the crosshair and the shots always agree.
-- `MechModel.gun_at` is where the gun really is after leaning, bobbing and crouching. mech.gd uses it so that shots start at the
+- A mech's two sides are `sides` (rows of `Mech.PARTS`, left then right), with `loads`, `reloads` and `swings` for each.
+  `ammo`, `rockets`, `swing`, `model.gun`, `pod` and `hammer` are the first side that has one, for the Brain and old tests.
+- `MechModel.spots` is where each side's blaster or pod really is after leaning, bobbing and crouching. mech.gd uses it so that shots start at the
   barrel you see. It is the only thing in a model that affects the rules.
 - `MechModel.pod_at` is the same for the rocket pod. `Shots.launch` looks from the mech to the pod to its front, so a pod
   poked into cover blows up there and never fires through it.
@@ -82,7 +85,7 @@ only). In team mode `Mech._restart` gets a mech that is down going again, and `B
 - **Checks that fail by chance:** run them several times side by side and compare the printed numbers, which must be identical.
   Then ask whether the behaviour itself is wrong: that time the opponents really did still bunch up.
 - Headless Godot gives no MultiMesh data back, so tests read tread positions from `TankerModel.link_at()`.
-- The menu must fit in 1080 high, and the tablet's is nearly full. Tests check it; put two players' choices side by side
-  (`main._pair`).
+- Every menu screen must fit in 1080 high, above the strip along the bottom. tests/run_menu_tests.gd checks each one.
+- The menu's deck is an arena in a world of its own. Drop it before a match makes another (`Menu.close`), or there are two at once.
 - Window stretch is off on purpose: 3D is drawn at the screen's own size and the display scales itself.
 - Keep project.godot in the Godot editor's own format, or opening the project shows it as changed.

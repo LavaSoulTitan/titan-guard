@@ -114,7 +114,7 @@ const SHOVE_GRIP := 0.25       # part of its usual grip in that time
 const CRATE_HEALTH := 60.0     # a crate breaks after this much: eight blaster shots
 const BLAST_CRATES := 4.0      # a blast does this many times its damage to a crate: one rocket anywhere near smashes it
 # A blast thumps each player's camera, harder the nearer it is. One dip that fades, never a rattle.
-# The hammer fist, which can take the rocket pod's place on the left side. All guesses until played.
+# The hammer fist, which either side can carry. All guesses until played.
 const HAMMER_WINDUP := 0.35    # seconds the arm goes up before the swing: time to see it coming and dodge
 const HAMMER_STRIKE := 0.12    # seconds from there to the blow
 const HAMMER_REST := 0.45      # seconds after the blow before another swing can start
@@ -125,6 +125,25 @@ const HAMMER_DAMAGE := 45.0
 const HAMMER_SHOVE := 14.0     # how fast a mech it hits is thrown back, metres a second
 const HAMMER_LIFT := 3.0       # and up
 const HAMMER_CRATES := 2.0     # it does this many times its damage to a crate: one blow smashes it
+# The plain fist: a quick jab that needs no loading. Light, short, and it barely moves the mech. All guesses.
+const FIST_WINDUP := 0.14
+const FIST_STRIKE := 0.08
+const FIST_REST := 0.22
+const FIST_LUNGE := 10.0       # about 1.5 m
+const FIST_REACH := 2.4       # short: the arm itself is
+const FIST_WIDE := 1.3
+const FIST_DAMAGE := 18.0
+const FIST_SHOVE := 5.0
+const FIST_LIFT := 1.0
+const FIST_CRATES := 1.0       # four jabs break a crate
+
+## The numbers for a hammer (Mech.HAMMER) or a fist, by name.
+static func melee(part: int) -> Dictionary:
+	if part == 1:
+		return {"windup": HAMMER_WINDUP, "strike": HAMMER_STRIKE, "rest": HAMMER_REST, "lunge": HAMMER_LUNGE, "reach": HAMMER_REACH,
+			"wide": HAMMER_WIDE, "damage": HAMMER_DAMAGE, "shove": HAMMER_SHOVE, "lift": HAMMER_LIFT, "crates": HAMMER_CRATES, "loud": 1.0}
+	return {"windup": FIST_WINDUP, "strike": FIST_STRIKE, "rest": FIST_REST, "lunge": FIST_LUNGE, "reach": FIST_REACH,
+		"wide": FIST_WIDE, "damage": FIST_DAMAGE, "shove": FIST_SHOVE, "lift": FIST_LIFT, "crates": FIST_CRATES, "loud": 0.45}
 
 const CAM_KICK := 0.55         # metres the camera drops at a blast right beside the mech
 const CAM_KICK_FOV := 3.0      # degrees the picture widens with it

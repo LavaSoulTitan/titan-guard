@@ -52,10 +52,6 @@ func _run() -> void:
 	root.add_child(main)
 	await process_frame
 	Brain.rng.seed = 3
-	var two: Node = main._buttons.get_child(2)
-	check(two.get_child(0).text == "2P VERSUS" and two.get_child(1).text == "2P TEAM", "the menu has both kinds of 2 player match, side by side")
-	check(two.get_child(0).has_focus(), "the first one is highlighted")
-
 	await begin(3)
 	var a: Mech = main.mechs[0]
 	var b: Mech = main.mechs[1]

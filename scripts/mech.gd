@@ -3,8 +3,8 @@ extends CharacterBody3D
 ## One mech, about 5 m tall: how it walks, jumps, aims, shoots and gets hurt. Forward is -Z.
 ## What it looks like is in mech_model.gd (and tanker_model.gd for Tanker, which drives on tracks).
 ## The hull turns to where the player looks and the legs turn to where they walk.
-## The blaster sits on the right shoulder and a rocket pod takes the place of the left arm. Shots leave from the barrel
-## and rockets from the pod. Each trigger works its own side.
+## Each side carries one part (a blaster, a rocket pod, a hammer or a fist), and each trigger works its own side.
+## Shots leave from the barrel and rockets from the pod.
 
 signal was_hit(mech: Mech, by: Mech, damage: float)
 signal stomped(at: Vector3, strength: float)     # took off or landed
@@ -25,16 +25,21 @@ const KINDS := [
 	{"name": "TANKER", "radius": 1.7, "chest": 3.5, "paint": [Color("b8541d"), Color("2a7f86")]},
 ]
 const TANKER := 1
-## What can go on a mech's left side, worked by the left trigger; `left` is a row.
-const LEFTS := ["ROCKETS", "HAMMER"]
+## What a side of a mech can carry; `sides` holds a row for the left and one for the right.
+const PARTS := ["ROCKETS", "HAMMER", "FIST", "BLASTER"]
+const ROCKETS := 0
 const HAMMER := 1
+const FIST := 2
+const BLASTER := 3
+const LEFTS := PARTS
+const WORDS := ["ROCKET", "HAMMER", "PUNCH", "FIRE"]     # what the touch button for each says
 const LEGS_TOP := 3.5              # legs and tracks are no taller than this, for another mech's parts above them
 const FAR_REACH := 3.6             # no part of any mech is further than this from its middle
 const RELOAD_TIP := 0.7                          # radians
 
 var pid := 0
 var kind := 0                      # a row of KINDS; set it before the mech goes into the game
-var left := 0                      # a row of LEFTS; set it before the mech goes into the game
+var sides := [ROCKETS, BLASTER]    # what the left and the right side carry; set it before the mech goes into the game
 var team := 0                      # shots from the same team do nothing
 var colour := Color.WHITE          # its shots and its health bar
 var paint := Color.WHITE           # its body
@@ -52,14 +57,42 @@ var can_act := false               # false during the countdown
 var yaw := 0.0                     # degrees
 var pitch := Tuning.PITCH_START
 
-var ammo := Tuning.MAGAZINE        # shots left before it must reload
-var reload_left := 0.0             # seconds until the reload is done; 0 = not reloading
-var rockets := Tuning.ROCKET_PACK  # rockets left in the pod
-var rocket_reload := 0.0           # seconds until the pod is full again; 0 = not reloading
-var swing := -1.0                  # seconds into a swing of the hammer; -1 = not swinging
-var _swing_way := Vector3.FORWARD   # the way that swing goes: towards what the crosshair was on as it began to fall
-var _lunged := false
-var _struck := false
+# For each side, left then right:
+var loads := [Tuning.ROCKET_PACK, Tuning.MAGAZINE]   # shots or rockets left before it must reload
+var reloads := [0.0, 0.0]          # seconds until its reload is done; 0 = not reloading
+var swings := [-1.0, -1.0]         # seconds into a swing of its hammer or fist; -1 = not swinging
+var _swing_way := Vector3.FORWARD  # the way the last swing goes: straight ahead of the mech as it began to fall
+var _lunges := [false, false]
+var _strucks := [false, false]
+var _gaps := [0.0, 0.0]            # seconds until it can fire again
+var _clicks := [false, false]      # empty, it has clicked since the trigger was pulled
+var _tips := [0.0, 0.0]            # how far it is tipped up for a reload (0 to 1)
+# The first side that carries each kind of part, for code that only cares about one (the computer's mechs, the display, the tests).
+var left: int:
+	get: return sides[0]
+	set(v): sides[0] = v
+var right: int:
+	get: return sides[1]
+	set(v): sides[1] = v
+var ammo: int:
+	get: return loads[sides.find(BLASTER)] if sides.has(BLASTER) else 0
+	set(v):
+		if sides.has(BLASTER): loads[sides.find(BLASTER)] = v
+var reload_left: float:
+	get: return reloads[sides.find(BLASTER)] if sides.has(BLASTER) else 0.0
+	set(v):
+		if sides.has(BLASTER): reloads[sides.find(BLASTER)] = v
+var rockets: int:
+	get: return loads[sides.find(ROCKETS)] if sides.has(ROCKETS) else 0
+	set(v):
+		if sides.has(ROCKETS): loads[sides.find(ROCKETS)] = v
+var rocket_reload: float:
+	get: return reloads[sides.find(ROCKETS)] if sides.has(ROCKETS) else 0.0
+	set(v):
+		if sides.has(ROCKETS): reloads[sides.find(ROCKETS)] = v
+var swing: float:
+	get: return swings[_melee_side()]
+	set(v): swings[_melee_side()] = v
 var kick := 0.0                    # a blast just thumped it: its player's camera dips (1 = right beside it), fading out
 var boost := 100.0                 # energy for sprinting and dodging
 var tired := false                 # it ran empty: no sprinting until it has filled a bit
@@ -75,13 +108,7 @@ var _shape_at := CollisionShape3D.new()
 var _parts: Array[StaticBody3D] = []   # more of it that shots hit, outside that shape (see MechModel.solids)
 var _mine: Array[RID] = []             # everything of its own, which its own shots pass
 var _run := 0.0                    # 0 walking, 1 sprinting: how the legs move
-var _gap := 0.0
-var _clicked := false              # the empty gun has clicked since the trigger was pulled
-var _rocket_gap := 0.0
-var _pod_clicked := false          # and so has the empty pod
-var _pod_tip := 0.0                # how far the pod is tipped up for a reload (0 to 1)
 var _slide := 0.0                  # seconds its feet still grip less after a shove
-var _tip := 0.0                    # how far the barrel is tipped up for a reload (0 to 1)
 
 var aim_point := Vector3.ZERO      # where the shots are going
 var on_target := false             # the crosshair is on another mech
@@ -124,7 +151,7 @@ func _ready() -> void:
 	_shape_at.position.y = TALL / 2.0
 	add_child(_shape_at)
 	model = TankerModel.new() if kind == TANKER else MechModel.new()
-	model.left = left
+	model.sides = sides.duplicate()
 	model.setup(paint)
 	add_child(model)
 	_mine = [get_rid()]
@@ -151,16 +178,13 @@ func reset(at: Vector3, look_at_point: Vector3) -> void:
 	health = max_health
 	alive = true
 	reboot = 0.0
-	ammo = Tuning.MAGAZINE
-	reload_left = 0.0
-	_clicked = false
-	_tip = 0.0
-	rockets = Tuning.ROCKET_PACK
-	rocket_reload = 0.0
-	swing = -1.0
-	_rocket_gap = 0.0
-	_pod_clicked = false
-	_pod_tip = 0.0
+	for i in 2:
+		loads[i] = full(i)
+		reloads[i] = 0.0
+		swings[i] = -1.0
+		_gaps[i] = 0.0
+		_clicks[i] = false
+		_tips[i] = 0.0
 	_slide = 0.0
 	kick = 0.0
 	boost = 100.0
@@ -174,7 +198,6 @@ func reset(at: Vector3, look_at_point: Vector3) -> void:
 	_dodge_wait = 0.0
 	_brake = 0.0
 	_run = 0.0
-	_gap = 0.0
 	hit_flash = 0.0
 	hit_mark = 0.0
 	_fall = 0.0
@@ -289,11 +312,11 @@ func _physics_process(delta: float) -> void:
 	_cam_y = lerpf(_cam_y, global_position.y, 1.0 - exp(-delta / Tuning.CAM_LAG))
 	_aim()
 	_reload(delta, free)
-	_shoot(delta, free)
-	if left == HAMMER:
-		_hammer(delta, free)
-	else:
-		_launch(delta, free)
+	for i in 2:
+		match sides[i]:
+			BLASTER: _shoot(i, delta, free)
+			ROCKETS: _launch(i, delta, free)
+			_: _hammer(i, delta, free)
 
 
 ## Sprinting and dodging share one store of energy, which fills again after a short rest.
@@ -382,8 +405,46 @@ func _jump(delta: float, free: bool) -> void:
 
 # ---------- aiming and shooting ----------
 
+## How much a side holds when it is full: shots, rockets, or nothing for a hammer or a fist.
+func full(i: int) -> int:
+	return Tuning.MAGAZINE if sides[i] == BLASTER else (Tuning.ROCKET_PACK if sides[i] == ROCKETS else 0)
+
+
+## A side's trigger: the left one for the left side.
+func pulled(i: int) -> bool:
+	return input.fire2 if i == 0 else input.fire
+
+
+## The side whose hammer or fist the tests and the display mean: the first hammer, or else the first fist.
+func _melee_side() -> int:
+	return sides.find(HAMMER) if sides.has(HAMMER) else maxi(sides.find(FIST), 0)
+
+
+## Where a side's blaster or pod turns, and where its shots leave it.
+func pivot(i: int) -> Vector3:
+	return global_position + Basis(Vector3.UP, deg_to_rad(yaw)) * model.spots[i]
+
+
+func muzzle_of(i: int) -> Vector3:
+	return pivot(i) + (aim_point - pivot(i)).normalized() * model.reach[i]
+
+
+## The blaster's, or the pod's on a mech with no blaster, or about where the eyes are on one with neither.
 func gun_pivot() -> Vector3:
-	return global_position + Basis(Vector3.UP, deg_to_rad(yaw)) * model.gun_at
+	var i := sides.find(BLASTER) if sides.has(BLASTER) else sides.find(ROCKETS)
+	return pivot(i) if i >= 0 else global_position + Basis(Vector3.UP, deg_to_rad(yaw)) * (model.gun_place * Vector3(0, 1, 1))
+
+
+func muzzle() -> Vector3:
+	return gun_pivot() + (aim_point - gun_pivot()).normalized() * model.barrel
+
+
+func pod_pivot() -> Vector3:
+	return pivot(maxi(sides.find(ROCKETS), 0))
+
+
+func pod_muzzle() -> Vector3:
+	return muzzle_of(maxi(sides.find(ROCKETS), 0))
 
 
 # ---------- cover moves what sticks out of the round body ----------
@@ -565,20 +626,6 @@ func _scrape(delta: float) -> void:
 	_against = Vector3.ZERO
 
 
-
-func muzzle() -> Vector3:
-	return gun_pivot() + (aim_point - gun_pivot()).normalized() * model.barrel
-
-
-## Where the rocket pod turns, and where its rockets leave it.
-func pod_pivot() -> Vector3:
-	return global_position + Basis(Vector3.UP, deg_to_rad(yaw)) * model.pod_at
-
-
-func pod_muzzle() -> Vector3:
-	return pod_pivot() + (aim_point - pod_pivot()).normalized() * MechModel.POD_BARREL
-
-
 ## Find what the crosshair is on, then point the gun at that spot.
 func _aim() -> void:
 	var c := camera_transform()
@@ -647,107 +694,104 @@ func _pull(turn: Vector2, delta: float) -> Vector2:
 	return way.limit_length(input.assist().pull * _near * delta)
 
 
-## The reload button fills whatever isn't full: the blaster, the rocket pod or both. Each takes its own time, and
-## can't fire until it is done.
+## The reload button fills whatever isn't full, on both sides. Each takes its own time, and can't fire until it is done.
 func _reload(delta: float, free: bool) -> void:
 	if not free:
 		return
-	if reload_left > 0.0:
-		reload_left -= delta
-		if reload_left <= 0.0:
-			reload_left = 0.0
-			ammo = Tuning.MAGAZINE
-			input.rumble(0.3, 0.2, 0.08)
-			made_sound.emit("loaded", muzzle(), 1.0)
-	elif input.reload and ammo < Tuning.MAGAZINE:
-		reload_left = Tuning.RELOAD_TIME
-		made_sound.emit("reload", muzzle(), 1.0)
-	if rocket_reload > 0.0:
-		rocket_reload -= delta
-		if rocket_reload <= 0.0:
-			rocket_reload = 0.0
-			rockets = Tuning.ROCKET_PACK
-			input.rumble(0.3, 0.2, 0.08)
-			made_sound.emit("loaded", pod_muzzle(), 1.0)
-	elif input.reload and rockets < Tuning.ROCKET_PACK and left != HAMMER:
-		rocket_reload = Tuning.ROCKET_RELOAD
-		if reload_left != Tuning.RELOAD_TIME:      # one sound when both start together
-			made_sound.emit("reload", pod_muzzle(), 1.0)
+	var heard := false
+	for i in 2:
+		if full(i) == 0:
+			continue
+		if reloads[i] > 0.0:
+			reloads[i] -= delta
+			if reloads[i] <= 0.0:
+				reloads[i] = 0.0
+				loads[i] = full(i)
+				input.rumble(0.3, 0.2, 0.08)
+				made_sound.emit("loaded", muzzle_of(i), 1.0)
+		elif input.reload and loads[i] < full(i):
+			reloads[i] = Tuning.RELOAD_TIME if sides[i] == BLASTER else Tuning.ROCKET_RELOAD
+			if not heard:      # one sound when both start together
+				made_sound.emit("reload", muzzle_of(i), 1.0)
+			heard = true
 
 
-## The right side: the blaster.
-func _shoot(delta: float, free: bool) -> void:
-	_gap -= delta
-	if not input.fire:
-		_clicked = false
-	if not free or reload_left > 0.0 or not input.fire or _gap > 0.0:
+## Empty: one dull click for each pull of the trigger. It only reloads when the player says so.
+func _ready_to_fire(i: int, delta: float, free: bool) -> bool:
+	_gaps[i] -= delta
+	if not pulled(i):
+		_clicks[i] = false
+	if not free or reloads[i] > 0.0 or not pulled(i) or _gaps[i] > 0.0:
+		return false
+	if loads[i] <= 0:
+		if not _clicks[i]:
+			_clicks[i] = true
+			made_sound.emit("empty", muzzle_of(i), 1.0)
+		return false
+	loads[i] -= 1
+	return true
+
+
+## A blaster.
+func _shoot(i: int, delta: float, free: bool) -> void:
+	if not _ready_to_fire(i, delta, free):
 		return
-	if ammo <= 0:
-		# empty: one dull click for each pull of the trigger. It only reloads when the player says so.
-		if not _clicked:
-			_clicked = true
-			made_sound.emit("empty", muzzle(), 1.0)
-		return
-	_gap = Tuning.SHOT_GAP
-	ammo -= 1
+	_gaps[i] = Tuning.SHOT_GAP
 	# if the barrel pokes into cover, the shot starts (and stops) at that cover
-	made_sound.emit("shot", muzzle(), 1.0)
-	shots.fire(self, gun_pivot(), muzzle(), aim_point)
+	made_sound.emit("shot", muzzle_of(i), 1.0)
+	shots.fire(self, pivot(i), muzzle_of(i), aim_point)
 
 
-## The left side: the rocket pod.
-func _launch(delta: float, free: bool) -> void:
-	_rocket_gap -= delta
-	if not input.fire2:
-		_pod_clicked = false
-	if not free or rocket_reload > 0.0 or not input.fire2 or _rocket_gap > 0.0:
+## A rocket pod.
+func _launch(i: int, delta: float, free: bool) -> void:
+	if not _ready_to_fire(i, delta, free):
 		return
-	if rockets <= 0:
-		if not _pod_clicked:
-			_pod_clicked = true
-			made_sound.emit("empty", pod_muzzle(), 1.0)
-		return
-	_rocket_gap = Tuning.ROCKET_GAP
-	rockets -= 1
+	_gaps[i] = Tuning.ROCKET_GAP
 	input.rumble(0.5, 0.3, 0.15)
-	made_sound.emit("rocket", pod_muzzle(), 1.0)
-	shots.launch(self, pod_pivot(), pod_muzzle(), aim_point)
+	made_sound.emit("rocket", muzzle_of(i), 1.0)
+	shots.launch(self, pivot(i), muzzle_of(i), aim_point)
 
 
-## The left side: the hammer fist. The arm goes up (time to see it and dodge), then the swing throws the mech forward
-## and the blow lands on whatever is in front of it. Holding the trigger swings again. shots.gd decides what it hits.
-func _hammer(delta: float, free: bool) -> void:
+## A hammer or a fist. The arm goes back (time to see it and dodge), then the swing throws the mech forward and the blow
+## lands on whatever is in front of it. Holding the trigger swings again. With one on each side they take turns, so two
+## lunges never add up. shots.gd decides what it hits.
+func _hammer(i: int, delta: float, free: bool) -> void:
 	if not free:
-		swing = -1.0
+		swings[i] = -1.0
 		return
-	if swing < 0.0:
-		if input.fire2:
-			swing = 0.0
-			_lunged = false
-			_struck = false
-			made_sound.emit("hammer_swing", chest(), 1.0)
+	var m := Tuning.melee(sides[i])
+	if swings[i] < 0.0:
+		var other: float = swings[1 - i]
+		var busy: bool = other >= 0.0 and other < Tuning.melee(sides[1 - i]).windup + Tuning.melee(sides[1 - i]).strike
+		if pulled(i) and not busy:
+			swings[i] = 0.0
+			_lunges[i] = false
+			_strucks[i] = false
+			made_sound.emit("hammer_swing", chest(), m.loud)
 		return
-	swing += delta
-	if swing >= Tuning.HAMMER_WINDUP and not _lunged:
-		_lunged = true
+	swings[i] += delta
+	if swings[i] >= m.windup and not _lunges[i]:
+		_lunges[i] = true
 		# by sight: straight ahead of the mech, the way its body faces. The crosshair is for guns; the camera looks past
 		# the mech's shoulder, so close up the crosshair's target is well off to one side of where the hammer looks to land
 		_swing_way = Basis(Vector3.UP, deg_to_rad(yaw)) * Vector3.FORWARD
-		velocity += _swing_way * Tuning.HAMMER_LUNGE
-		_slide = Tuning.HAMMER_STRIKE      # its feet let it go for the length of the swing
-	if swing >= Tuning.HAMMER_WINDUP + Tuning.HAMMER_STRIKE and not _struck:
-		_struck = true
-		if shots.hammer(self, _swing_way):
-			input.rumble(0.8, 0.8, 0.2)
-	if swing >= Tuning.HAMMER_WINDUP + Tuning.HAMMER_STRIKE + Tuning.HAMMER_REST:
-		swing = -1.0
+		velocity += _swing_way * m.lunge
+		_slide = m.strike      # its feet let it go for the length of the swing
+	if swings[i] >= m.windup + m.strike and not _strucks[i]:
+		_strucks[i] = true
+		if shots.hammer(self, _swing_way, m):
+			input.rumble(0.8 * m.loud, 0.8 * m.loud, 0.2)
+	if swings[i] >= m.windup + m.strike + m.rest:
+		swings[i] = -1.0
 
 
-## The swinging hammer's head is in cover or in another mech.
-func _hammer_met(hull: float) -> bool:
+## A side's swinging hammer head (or fist) is in cover or in another mech. With no side given: the first that swings.
+func _hammer_met(hull: float, i := -1) -> bool:
+	if i < 0:
+		i = _melee_side()
 	var turn := Basis(Vector3.UP, hull)
 	var among: Variant = arena.near(global_position, FAR_REACH) if arena else null
-	for f: Array in model.hammer_print(hull):
+	for f: Array in model.strike_print(i, hull):
 		var mid3 := global_position + turn * Vector3(f[0].x, 0, f[0].y)
 		var mid := Vector2(mid3.x, mid3.z)
 		var under: float = global_position.y + f[2]
@@ -762,27 +806,28 @@ func _hammer_met(hull: float) -> bool:
 	return false
 
 
-## The hammer is solid: the arm stops where the head met something, and the blow lands there and then. If it lands on
-## nothing that a blow can hurt (a container, a wall), it rings off it.
-func _stop_hammer(hull: float) -> void:
+## A hammer and a fist are solid: the arm stops where it met something, and the blow lands there and then. If it lands
+## on nothing that a blow can hurt (a container, a wall), it rings off it.
+func _stop_hammer(i: int, hull: float) -> void:
+	var m := Tuning.melee(sides[i])
 	var lo := 0.0
-	var hi := model.swing_stop
-	for i in 6:
-		model.swing_stop = (lo + hi) / 2.0
-		model.swing_arm(swing)
-		if _hammer_met(hull):
-			hi = model.swing_stop
+	var hi: float = model.stops[i]
+	for k in 6:
+		model.stops[i] = (lo + hi) / 2.0
+		model.swing_arm(i, swings[i])
+		if _hammer_met(hull, i):
+			hi = model.stops[i]
 		else:
-			lo = model.swing_stop
-	model.swing_stop = lo
-	model.swing_arm(swing)
-	if _lunged and not _struck:
-		_struck = true
-		swing = maxf(swing, Tuning.HAMMER_WINDUP + Tuning.HAMMER_STRIKE)
+			lo = model.stops[i]
+	model.stops[i] = lo
+	model.swing_arm(i, swings[i])
+	if _lunges[i] and not _strucks[i]:
+		_strucks[i] = true
+		swings[i] = maxf(swings[i], m.windup + m.strike)
 		velocity -= _swing_way * maxf(velocity.dot(_swing_way), 0.0)
-		if not shots.hammer(self, _swing_way):
-			shots.clang(self, model.hammer.global_position, _swing_way)
-		input.rumble(0.8, 0.8, 0.2)
+		if not shots.hammer(self, _swing_way, m):
+			shots.clang(self, model.strike_at(i), _swing_way, m.loud)
+		input.rumble(0.8 * m.loud, 0.8 * m.loud, 0.2)
 
 
 ## The first thing between two spots (cover or another mech), or nothing.
@@ -891,20 +936,21 @@ func _pose(delta: float) -> void:
 		"room": _leg_room(),
 	})
 	if alive:
-		model.point_gun(aim_point)
-		# the barrel tips up while it reloads, so the other player can see it too
-		_tip = move_toward(_tip, 1.0 if reload_left > 0.25 else 0.0, delta * 4.0)
-		model.gun.rotation.x -= RELOAD_TIP * smoothstep(0.0, 1.0, _tip)
-		if model.pod:
-			model.find_pod(hull)
-			model.point_pod(aim_point)
-			_pod_tip = move_toward(_pod_tip, 1.0 if rocket_reload > 0.25 else 0.0, delta * 4.0)
-			model.pod.rotation.x -= RELOAD_TIP * smoothstep(0.0, 1.0, _pod_tip)
-			model.show_rockets(rockets)
+		for i in 2:
+			if model.mounts[i]:
+				model.point(i, aim_point)
+				# it tips up while it reloads, so the other player can see it too
+				_tips[i] = move_toward(_tips[i], 1.0 if reloads[i] > 0.25 else 0.0, delta * 4.0)
+				model.mounts[i].rotation.x -= RELOAD_TIP * smoothstep(0.0, 1.0, _tips[i])
+				if sides[i] == ROCKETS:
+					model.show_rockets(i, loads[i])
 	model.measure(hull, _legs)
 	if alive:
-		model.swing_arm(swing)      # after measuring: cover doesn't shove the mech back for a swing, it stops the hammer
-		if swing >= Tuning.HAMMER_WINDUP and _hammer_met(hull):
-			_stop_hammer(hull)
+		for i in 2:
+			if sides[i] == HAMMER or sides[i] == FIST:
+				# after measuring: cover doesn't shove the mech back for a swing, it stops the hammer
+				model.swing_arm(i, swings[i])
+				if swings[i] >= Tuning.melee(sides[i]).windup and _hammer_met(hull, i):
+					_stop_hammer(i, hull)
 	for i in _parts.size():
 		_parts[i].global_transform = model.solid_at(i)

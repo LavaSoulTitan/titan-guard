@@ -437,13 +437,6 @@ func max_effects(a: Mech, b: Mech) -> void:
 	var real: BlastMax = main.blasts.real
 	var top := Blasts.LEVELS.size() - 1
 	check(Blasts.LEVELS[top].name == "MAX" and Settings.effects == top and real != null and main.blasts.real_now(), "a PC starts on EFFECTS: MAX")
-	Settings.effects = 0
-	var seen := []
-	for i in 3:
-		main._next_effects()
-		seen.append(Blasts.LEVELS[Settings.effects].name)
-	check(seen == ["FULL", "MAX", "LOW"], "the EFFECTS button goes round LOW, FULL and MAX")
-	Settings.effects = top
 	main.arena.restore()
 	place(b, Vector3(30, 0, 2), Vector3(30, 0, 30))
 	place(a, Vector3(30, 0, 32), b.global_position + Mech.CHEST)
@@ -503,11 +496,8 @@ func max_effects(a: Mech, b: Mech) -> void:
 ## The hammer fist, which a player can pick for the left side in place of the rocket pod.
 func hammer() -> void:
 	main.pads = [0, 1]
-	main.show_menu()
-	check(main._left_text(0) == "P1 LEFT: ROCKETS" and main._left_text(1) == "P2 LEFT: ROCKETS", "the menu says what each player's mech has on its left side")
-	main._next_left(0)
-	Settings.read()
-	check(Settings.left == [1, 0] and main._left_text(0) == "P1 LEFT: HAMMER", "a player can change it to the hammer, and it is remembered")
+	Settings.left = [Mech.HAMMER, 0]
+	Settings.write()
 	await begin(main.Mode.VERSUS)
 	var a: Mech = main.mechs[0]
 	var b: Mech = main.mechs[1]
@@ -617,7 +607,7 @@ func hammer() -> void:
 	a.input.fire2 = false
 	await secs(1.0)
 	check(main.arena.crates().size() == crates - 1 and main.sound.played.get("crate_break", 0) > 0, "one blow smashes a crate")
-	check(a.rockets == Tuning.ROCKET_PACK and a.rocket_reload == 0.0, "the reload button has nothing to fill on the left")
+	check(a.loads[0] == 0 and a.reloads[0] == 0.0, "the reload button has nothing to fill on the left")
 	# Tanker carries one too, and the computer keeps its rockets
 	main.show_menu()
 	Settings.mech[0] = Mech.TANKER
@@ -644,6 +634,170 @@ func hammer() -> void:
 	main.show_menu()
 
 
+## Any part on either side: what the garage's LEFT SIDE and RIGHT SIDE lines give a mech.
+func both_sides() -> void:
+	# every pair, on both mechs, is built with the right pieces and none left over
+	var wrong := []
+	for kind in Mech.KINDS.size():
+		for l in Mech.PARTS.size():
+			for r in Mech.PARTS.size():
+				var stand := Node3D.new()
+				root.add_child(stand)
+				var m: MechModel = TankerModel.new() if kind == Mech.TANKER else MechModel.new()
+				m.sides = [l, r]
+				m.setup(Color.WHITE)
+				stand.add_child(m)
+				m.reset()
+				m.pose(0.0, MenuStage.STILL)
+				m.measure(0.0, 0.0)
+				for i in 2:
+					var part: int = [l, r][i]
+					var aims: bool = part == Mech.BLASTER or part == Mech.ROCKETS
+					var ok: bool = (m.mounts[i] != null) == aims and (m.heads[i] != null) == (part == Mech.HAMMER) and m._arm[i].visible == (part != Mech.ROCKETS)
+					# what aims sits on its own side of the mech (x is to the right)
+					if aims and signf(m.spots[i].x) != (-1.0 if i == 0 else 1.0):
+						ok = false
+					if not ok:
+						wrong.append("%s %s/%s side %d" % [Mech.KINDS[kind].name, Mech.PARTS[l], Mech.PARTS[r], i])
+				stand.free()
+	check(wrong.is_empty(), "all 16 pairs of parts fit both mechs, each on its own side %s" % [wrong])
+	main.pads = [0, 1]
+	var hits := func() -> int: return main.sound.played.get("hammer_hit", 0)
+	# two blasters: each trigger fires the one on its side
+	Settings.left = [Mech.BLASTER, Mech.ROCKETS]
+	Settings.right = [Mech.BLASTER, Mech.ROCKETS]
+	Settings.write()
+	Settings.left = [0, 0]
+	Settings.right = [3, 3]
+	Settings.read()
+	check(Settings.left == [Mech.BLASTER, Mech.ROCKETS] and Settings.right == [Mech.BLASTER, Mech.ROCKETS], "what each side carries is remembered")
+	await begin(main.Mode.VERSUS)
+	var a: Mech = main.mechs[0]
+	var b: Mech = main.mechs[1]
+	place(b, Vector3(30, 0, 2), Vector3(30, 0, 30))
+	place(a, Vector3(30, 0, 30), b.global_position + Mech.CHEST)
+	await secs(0.2)
+	check(a.loads == [Tuning.MAGAZINE, Tuning.MAGAZINE] and b.loads == [Tuning.ROCKET_PACK, Tuning.ROCKET_PACK], "two blasters hold a magazine each, two pods four rockets each")
+	check(a.pivot(0).x < a.pivot(1).x - 1.0, "the second blaster is on the left shoulder (%.1f m from the other)" % (a.pivot(1).x - a.pivot(0).x))
+	a.input.fire2 = true
+	await secs(0.5)
+	a.input.fire2 = false
+	check(a.loads[0] < Tuning.MAGAZINE and a.loads[1] == Tuning.MAGAZINE and b.health < b.max_health, "the left trigger fires the left blaster only, and it hits")
+	var was: float = b.health
+	a.input.fire = true
+	a.input.fire2 = true
+	await secs(1.0)
+	a.input.fire = false
+	a.input.fire2 = false
+	await secs(0.6)
+	check(was - b.health >= Tuning.SHOT_DAMAGE * 8, "both triggers together fire both (%.0f damage in a second)" % (was - b.health))
+	a.input.reload = true
+	await secs(0.1)
+	a.input.reload = false
+	check(a.reloads[0] > 0.0 and a.reloads[1] > 0.0, "the reload button fills both")
+	# two pods: the right trigger launches from the right
+	place(a, Vector3(30, 0, 30), Vector3(30, 3, -200))
+	place(b, Vector3(-30, 0, 30), Vector3(-30, 3, -200))
+	await secs(0.2)
+	b.input.fire = true
+	await secs(0.1)
+	b.input.fire = false
+	check(b.loads == [Tuning.ROCKET_PACK, Tuning.ROCKET_PACK - 1] and main.shots.rockets_flying() == 1, "the right trigger launches a rocket from the right pod")
+	check(not b.model._arm[0].visible and not b.model._arm[1].visible, "with a pod on each side it has no arms")
+	await secs(2.0)
+	# two hammers take turns; a fist is quick and light
+	main.show_menu()
+	Settings.left = [Mech.HAMMER, Mech.FIST]
+	Settings.right = [Mech.HAMMER, Mech.BLASTER]
+	await begin(main.Mode.VERSUS)
+	a = main.mechs[0]
+	b = main.mechs[1]
+	check(a.model.heads[0] != null and a.model.heads[1] != null and a.loads == [0, 0], "a hammer on each arm, and nothing to load")
+	place(b, Vector3(30, 0, 2), Vector3(30, 0, 30))
+	place(a, Vector3(30, 0, 8.5), Vector3(30, 3, -200))
+	await secs(0.2)
+	a.input.fire = true
+	a.input.fire2 = true
+	var together := 0
+	var swung := [false, false]
+	for i in 30:
+		await secs(0.02)
+		var busy := 0
+		for k in 2:
+			swung[k] = swung[k] or a.swings[k] >= 0.0
+			if a.swings[k] >= 0.0 and a.swings[k] < Tuning.HAMMER_WINDUP + Tuning.HAMMER_STRIKE:
+				busy += 1
+		together += 1 if busy == 2 else 0
+	await secs(0.5)
+	a.input.fire = false
+	a.input.fire2 = false
+	check(together == 0 and swung == [true, true], "both triggers held: the two hammers take turns, so two lunges never add up into one leap")
+	check(b.health <= Tuning.HEALTH - Tuning.HAMMER_DAMAGE, "and the first blow lands (%.0f damage)" % (Tuning.HEALTH - b.health))
+	await secs(1.0)
+	# the fist
+	place(a, Vector3(30, 0, 30), Vector3(30, 3, -200))
+	place(b, Vector3(30, 0, 6.5), Vector3(30, 3, 200))
+	await secs(0.2)
+	var before: int = hits.call()
+	b.input.fire2 = true
+	await secs(0.05)
+	b.input.fire2 = false
+	await secs(Tuning.FIST_WINDUP + Tuning.FIST_STRIKE + 0.1)
+	check(a.health == Tuning.HEALTH and hits.call() == before, "a fist is short: from 23 m away it hits nothing")
+	await secs(0.5)
+	place(b, Vector3(30, 0, 26.2), Vector3(30, 3, 200))
+	await secs(0.2)
+	b.input.fire2 = true
+	await secs(0.05)
+	b.input.fire2 = false
+	await secs(Tuning.FIST_WINDUP + Tuning.FIST_STRIKE + 0.15)
+	check(is_equal_approx(a.health, Tuning.HEALTH - Tuning.FIST_DAMAGE), "from 3.8 m its jab lands: %.0f damage, far less than a hammer" % (Tuning.HEALTH - a.health))
+	await secs(0.6)
+	# a fist is solid too
+	place(a, Vector3(30, 0, 30), Vector3(30, 3, -200))
+	place(b, Vector3(-10.3, 0, -8), Vector3(-200, 3, -8))
+	await secs(0.2)
+	var inside := 0
+	var least := 1.0
+	b.input.fire2 = true
+	await secs(0.05)
+	b.input.fire2 = false
+	for i in 30:
+		await secs(0.02)
+		if b.swings[0] >= 0.0:
+			least = minf(least, b.model.stops[0])
+			if b._hammer_met(deg_to_rad(b.yaw), 0):
+				inside += 1
+	check(inside == 0, "punched at a container, the fist never goes into it (it got %.0f%% of the way out)" % (least * 100.0))
+	# Tanker: a blaster on the left, a hammer on the right
+	main.show_menu()
+	Settings.mech[0] = Mech.TANKER
+	Settings.left = [Mech.BLASTER, 0]
+	Settings.right = [Mech.HAMMER, 3]
+	await begin(main.Mode.VERSUS)
+	a = main.mechs[0]
+	b = main.mechs[1]
+	place(b, Vector3(30, 0, 2), Vector3(30, 0, 30))
+	place(a, Vector3(30, 0, 9), Vector3(30, 3, -200))
+	await secs(0.2)
+	check(a.model.mounts[0] != null and a.model.mounts[1] == null and a.model.heads[1] != null and a.pivot(0).x < 30.0, "Tanker with its blaster moved to the left and a hammer on the right")
+	a.input.fire2 = true
+	await secs(0.3)
+	a.input.fire2 = false
+	check(a.loads[0] < Tuning.MAGAZINE, "its left trigger fires the blaster")
+	was = b.health
+	a.input.fire = true
+	await secs(0.05)
+	a.input.fire = false
+	await secs(0.9)
+	check(was - b.health >= Tuning.HAMMER_DAMAGE, "and its right trigger swings the hammer, which lands")
+	Settings.mech[0] = 0
+	Settings.left = [0, 0]
+	Settings.right = [3, 3]
+	Settings.write()
+	main.show_menu()
+
+
 ## How many degrees player 2 (on controller 5) turns in 0.3 s with the stick right over.
 func turned() -> float:
 	var from: float = main.mechs[1].yaw
@@ -654,13 +808,14 @@ func turned() -> float:
 	return absf(rad_to_deg(angle_difference(deg_to_rad(from), deg_to_rad(main.mechs[1].yaw))))
 
 
-## The look sensitivity slider, worked with the D-pad on the pause screen.
+## The look sensitivity slider, worked with the D-pad on the settings of a paused match.
 func sensitivity() -> void:
 	# turned well away from the other mech, so the aim assist doesn't slow it
 	main.mechs[1].yaw += 120.0
 	var normal: float = await turned()
 	main.pause()
-	var bars: Array = main._buttons.get_children().filter(func(x): return x is HSlider)
+	main.menu._go(Menu.Page.SETTINGS)
+	var bars: Array = main.menu.find_children("*", "HSlider", true, false)
 	check(bars.size() == 2 and bars[1].value == 1.0, "a look sensitivity slider each, starting at 100%")
 	bars[1].grab_focus()
 	for i in 5:
@@ -680,12 +835,16 @@ func sensitivity() -> void:
 	check(hand.look(0.01, 1.0).is_equal_approx(plain * 2.0), "at 200% the mouse turns twice as fast")
 	Settings.read()
 	check(is_equal_approx(Settings.look_speed[1], 0.5), "the look sensitivity is remembered")
-	main._set_look(1, Tuning.LOOK_MIN)
+	Settings.look_speed[1] = Tuning.LOOK_MIN
+	Settings.write()
+	main.use_settings()
 	Settings.read()
 	check(is_equal_approx(Settings.look_speed[1], Tuning.LOOK_MIN), "so is the slowest")
 	var slowest: float = await turned()
 	check(absf(slowest / normal - Tuning.LOOK_MIN) < 0.03, "the slowest still turns, at %d%% of the speed (%.1f degrees)" % [roundi(Tuning.LOOK_MIN * 100.0), slowest])
-	main._set_look(1, 1.0)
+	Settings.look_speed[1] = 1.0
+	Settings.write()
+	main.use_settings()
 
 
 ## Degrees from the crosshair to the middle of a mech.
@@ -837,15 +996,15 @@ func assist(a: Mech, b: Mech) -> void:
 
 	# the menu: a choice each, remembered
 	main.pause()
-	await process_frame
-	var both: Array = main._buttons.get_children().filter(func(x): return x is HBoxContainer)
-	check(both.size() == 3 and both[1].get_child(1).text == "P2 ASSIST: LIGHT", "an aim assist button each on the pause screen, starting at LIGHT")
-	both[1].get_child(1).pressed.emit()
-	check(Settings.aim_help == [1, 2] and b.input.aim_help == 2 and both[1].get_child(1).text == "P2 ASSIST: STRONG", "player 2 can have more than player 1")
+	main.menu._go(Menu.Page.SETTINGS)
+	var assist: Button = main.menu.choices["P2 ASSIST"]
+	check(assist.get_meta("value").text == "LIGHT", "an aim assist choice each in the settings of a paused match, starting at LIGHT")
+	assist.pressed.emit()
+	check(Settings.aim_help == [1, 2] and b.input.aim_help == 2 and assist.get_meta("value").text == "STRONG", "player 2 can have more than player 1")
 	Settings.read()
 	check(Settings.aim_help == [1, 2], "aim assist is remembered")
-	main._next_help(1)
-	main._next_help(1)
+	Settings.aim_help[1] = 0
+	Settings.write()
 	main.resume()
 	a.input.aim_help = 1
 	b.input.aim_help = 1
@@ -853,12 +1012,7 @@ func assist(a: Mech, b: Mech) -> void:
 
 ## Tanker, the mech on tracks: same rules as the Rustback, but it drives, and its tracks stop shots.
 func tanker() -> void:
-	check(main._mech_text(0) == "P1: RUSTBACK" and main._mech_text(1) == "P2: RUSTBACK", "the menu starts with a Rustback for each player")
-	main._next_mech(0)
-	check(main._mech_text(0) == "P1: TANKER", "a press picks Tanker")
-	Settings.mech = [0, 0]
-	Settings.read()
-	check(Settings.mech == [1, 0], "and the pick is remembered")
+	Settings.mech = [Mech.TANKER, 0]
 	main.pads = [3, 5]
 	await begin(main.Mode.VERSUS)
 	var a: Mech = main.mechs[0]
@@ -1003,7 +1157,7 @@ func tanker() -> void:
 
 	# two Tankers
 	main.show_menu()
-	main._next_mech(1)
+	Settings.mech[1] = Mech.TANKER
 	await begin(main.Mode.VERSUS)
 	check(main.mechs[0].kind == 1 and main.mechs[1].kind == 1 and main.mechs[0].paint != main.mechs[1].paint, "two Tankers get different paint")
 	# against the computer, whose mechs stay Rustbacks
@@ -1347,8 +1501,6 @@ func _run() -> void:
 	root.add_child(main)
 	await process_frame
 	check(main.state == main.State.MENU, "starts on the menu")
-	var tall: float = main._menu_box.get_child(0).get_combined_minimum_size().y
-	check(tall <= 1080.0, "the menu fits on the screen (%d of 1080)" % tall)
 
 	main.start(main.Mode.VERSUS)
 	for m in main.mechs:
@@ -1520,7 +1672,7 @@ func _run() -> void:
 	a.input.reload = false
 	await secs(Tuning.RELOAD_TIME - 0.2)
 	check(a.reload_left > 0.0 and main.sound.played.shot - fired_before == Tuning.MAGAZINE, "it can't fire while it reloads")
-	check(a._tip > 0.0, "and the barrel tips up")
+	check(a._tips[1] > 0.0, "and the barrel tips up")
 	await secs(0.3)
 	check(a.ammo > Tuning.MAGAZINE - 4 and main.sound.played.shot - fired_before > Tuning.MAGAZINE, "then it is full and fires again")
 	a.input.fire = false
@@ -1612,7 +1764,9 @@ func _run() -> void:
 	var tilt: float = main.mechs[1].pitch
 	await secs(0.1)
 	check(main.mechs[1].pitch < tilt, "inverted: stick up looks down")
-	main._flip_invert(1)
+	Settings.invert_y[1] = false
+	Settings.write()
+	main.use_settings()
 	tilt = main.mechs[1].pitch
 	await secs(0.1)
 	check(main.mechs[1].pitch > tilt, "normal: stick up looks up")
@@ -1874,8 +2028,9 @@ func _run() -> void:
 	check(main.wins == [1, 0] and main.message == "PLAYER 1 WINS THE ROUND", "knocking them all out wins the round")
 	Settings.read()
 	check(Settings.opponents == 1 and Settings.skill == 0, "tests don't change the remembered choices unless a button is pressed")
-	main._next_opponents()
-	main._next_skill()
+	Settings.opponents = Settings.opponents % 3 + 1
+	Settings.skill = (Settings.skill + 1) % Tuning.SKILLS.size()
+	Settings.write()
 	Settings.read()
 	check(Settings.opponents == 2 and Settings.skill == 1, "the number of opponents and their skill are remembered")
 
@@ -1896,17 +2051,17 @@ func _run() -> void:
 	main.sound.listeners = [main.mechs[0]]
 	main.sound.play_at("land", main.mechs[0].global_position + Vector3(500, 0, 0))
 	check(main.sound.played.is_empty(), "a sound very far away is not played")
-	Settings.volume = 2
-	main._next_volume()
+	Settings.volume = 3
+	main.use_settings()
 	check(AudioServer.is_bus_mute(0), "SOUND: OFF is silent")
-	Settings.read()
-	check(Settings.volume == 3, "the sound setting is remembered")
-	main._next_volume()
+	Settings.volume = 0
+	main.use_settings()
 	check(not AudioServer.is_bus_mute(0), "and it comes back on")
 	main.show_menu()
 	check(not paused and main.mechs.is_empty(), "back to the menu")
 	await tanker()
 	await hammer()
+	await both_sides()
 	DirAccess.remove_absolute(Settings.path)
 	print("%d of %d checks passed" % [checks - fails, checks])
 	quit(1 if fails else 0)
