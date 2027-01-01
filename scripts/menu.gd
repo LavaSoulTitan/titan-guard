@@ -133,20 +133,20 @@ func _stops_at(i: int) -> Control:
 	return stops[clampi(i, 0, stops.size() - 1)][0]
 
 
-## Two players choose for themselves, unless the tablet is played by touch or with one controller.
+## How many players choose for themselves. The tablet only ever has one (the parent, 2027-01-01).
 func _people() -> int:
-	return 1 if Tablet.on and main.pads.size() < 2 else 2
+	return 1 if Tablet.on else 2
 
 
 # ---------- the screens ----------
 
 func _home() -> void:
 	_title("TITAN", "GUARD")
-	var two := _people() == 2
-	_way("2 PLAYERS", "Against each other", main.Mode.VERSUS, two)
-	_way("TEAM", "2 players against the computer", main.Mode.TEAM, two, true)
-	_way("1 PLAYER", "Against the computer", main.Mode.COMPUTER, true, true)
-	_way("PRACTICE", "Targets that don't shoot", main.Mode.PRACTICE, true)
+	if _people() == 2:
+		_way("2 PLAYERS", "Against each other", main.Mode.VERSUS)
+		_way("TEAM", "2 players against the computer", main.Mode.TEAM, true)
+	_way("1 PLAYER", "Against the computer", main.Mode.COMPUTER, true)
+	_way("PRACTICE", "Targets that don't shoot", main.Mode.PRACTICE)
 	_buttons([["GARAGE", _go.bind(Page.GARAGE)], ["SETTINGS", _go.bind(Page.SETTINGS)], ["QUIT", get_tree().quit]])
 
 
@@ -178,7 +178,7 @@ func _settings() -> void:
 	if Tablet.on:
 		_row(both, "PICTURE", "PICTURE", Tablet.PICTURES.map(func(p): return p.name), func(): return Settings.picture, func(v): Settings.picture = v)
 	var last := [["SHOW THE CONTROLS", _go.bind(Page.CONTROLS)], ["BACK", back]]
-	if Tablet.on and _under == Page.HOME and _people() == 1:      # the speed test sits with what it measures
+	if Tablet.on and _under == Page.HOME:      # the speed test sits with what it measures
 		last.insert(1, ["SPEED TEST", main._speed_test])
 	_buttons(last)
 
@@ -324,22 +324,17 @@ func _buttons(them: Array) -> void:
 
 
 ## A way to play: a big button, with its choices under it.
-func _way(words: String, about: String, mode: int, ready_ := true, against := false) -> void:
+func _way(words: String, about: String, mode: int, against := false) -> void:
 	var b := _button(_col, words, 88, 36)
 	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	b.add_theme_font_override("font", _bold)
-	var l := _label(b, about if ready_ else "Needs 2 controllers", 24, PALE)
+	var l := _label(b, about, 24, PALE)
 	l.set_anchors_and_offsets_preset(PRESET_BOTTOM_WIDE)
 	l.offset_left = 22
 	l.offset_top = -40
 	l.offset_bottom = -9
 	for look in ["normal", "hover", "pressed", "disabled", "hover_pressed"]:
 		b.get_theme_stylebox(look).content_margin_bottom = 40       # room for the line under it
-	b.disabled = not ready_
-	if not ready_:
-		b.focus_mode = FOCUS_NONE
-		l.modulate.a = 0.6
-		return
 	b.pressed.connect(main.sound.play.bind("click"))
 	b.pressed.connect(main.start.bind(mode), CONNECT_DEFERRED)
 	stops.append([b])
@@ -484,7 +479,7 @@ func _look_slider(to: Node, i: int) -> void:
 func _hints() -> void:
 	_strip = null
 	var note: String = main.pad_note() if page in [Page.HOME, Page.SETTINGS, Page.PAUSE] else ""
-	if Tablet.on and page != Page.HOME:
+	if Tablet.on and (page != Page.HOME or main.pads.is_empty()):
 		return
 	_strip = PanelContainer.new()
 	_strip.mouse_filter = MOUSE_FILTER_IGNORE
@@ -595,7 +590,7 @@ func _layout() -> void:
 	var tall := _col.get_combined_minimum_size()
 	w = maxf(w, tall.x)
 	_col.size = Vector2(w, 0)
-	var y := 36.0 if not Tablet.on or _people() == 2 else 56.0
+	var y := 36.0 if not Tablet.on else 56.0
 	_col.position = Vector2(EDGE, y) if listed else Vector2((wide - w) / 2.0, maxf((1080.0 - HINT - tall.y) / 2.0, y))
 	if _strip:
 		_strip.position = Vector2(0, 1080.0 - HINT)

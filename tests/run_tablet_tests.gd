@@ -207,9 +207,6 @@ func _run() -> void:
 		w.look(24.0, 5.0)
 	check(w.asked > was + 3 and w.asked <= was + 7, "always slow: it tries less and less often (%d in 5 minutes)" % (w.asked - was - 2))
 	w.set_process(true)
-	main.pads = [0, 1]
-	main.start(main.Mode.VERSUS)
-	check(not main.views[0].whole and main.views[0]._view is SubViewport and main.views[1]._view != main.views[0]._view and main._back.visible, "two players still have a picture each")
 	main.show_menu()
 
 	# Tanker on the tablet: its own pieces, joined like the Rustback's, and its wheels and tracks still move

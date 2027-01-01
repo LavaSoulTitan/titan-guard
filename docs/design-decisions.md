@@ -10,6 +10,7 @@ Things nobody has judged yet are in [todo.md](todo.md). Numbers are in scripts/t
 | Two players side by side; one player with the camera further back, whole mech in view | The parent's picks from concept pictures. Not chosen: top and bottom, a close camera. |
 | Online play "perhaps in the future" only | It is a child's game. Don't design for it; ask the parent first. |
 | Fire tablet as well (2026-12-30) | The parent asked. Touch controls are required. |
+| A tablet or phone is only ever for one player (2027-01-01) | The parent's decision, to keep the options simple: no versus or team there, even with two controllers. The PC keeps both. |
 | Best of 3, 90-second rounds, 200 health each; more health wins on time-out | Carried over from Mech Brawler, where equal health makes any match-up fair. |
 | The name is Titan Guard (2026-12-30) | The parent and the designer are happy with it. |
 | Every mech has the same speed, jump, health and blaster for now | Claude's choice, so that a match is fair. To be replaced: see "Direction". |

@@ -200,9 +200,7 @@ func pc() -> void:
 func tablet() -> void:
 	await begin(true)
 	await fits("the tablet's home screen")
-	check(lit() == "1 PLAYER" and not menu.choices.has("TEAM SKILL"), "without two controllers the tablet starts on 1 PLAYER")
-	var two: Array = menu.find_children("*", "Button", true, false).filter(func(b): return b.text in ["2 PLAYERS", "TEAM"])
-	check(two.size() == 2 and two.all(func(b): return b.disabled), "and the ways for two are greyed out")
+	check(lit() == "1 PLAYER" and not "2 PLAYERS" in words() and not "TEAM" in words(), "the tablet starts on 1 PLAYER, with no ways to play for two")
 	check(menu._stage.models.size() == 1, "one mech stands behind it")
 	check(menu.stops.all(func(s): return s[0].size.y >= 66.0), "every button is big enough for a finger")
 	await frames(5)
@@ -227,12 +225,11 @@ func tablet() -> void:
 	main.show_menu()
 	main._on_pad(0, true)
 	main._on_pad(1, true)
-	await fits("the tablet's home screen for two")
-	check(menu.choices.has("TEAM SKILL") and menu._stage.models.size() == 2, "two controllers bring the ways for two, and the second mech")
+	await fits("the tablet's home screen with controllers")
+	check(not "2 PLAYERS" in words() and menu._stage.models.size() == 1 and menu._strip != null, "two controllers don't bring a second player")
 	menu._go(Menu.Page.SETTINGS)
-	await fits("the tablet's settings for two")
 	main._on_pad(1, false)
-	check(menu.page == Menu.Page.SETTINGS and menu.find_children("*", "HSlider", true, false).size() == 1, "a controller switched off: the same screen, for one")
+	check(menu.page == Menu.Page.SETTINGS and menu.find_children("*", "HSlider", true, false).size() == 1, "a controller switched off: still the same screen")
 	main.free()
 
 

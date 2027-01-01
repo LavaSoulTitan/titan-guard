@@ -39,7 +39,7 @@ Delete a line when it is done, and record any decision in [design-decisions.md](
 - Cover shoving mechs whose parts touch it: leaning on cover, turning beside it, Tanker crouching beside it. Does it feel right?
 - Two mechs bumping: do they slip past each other easily enough, and is being nudged when you turn or crouch against a mech fair?
 - The nine bump sounds (bash, tap, scrape on containers, steel and stone): right for each, and not too many?
-- Tablet: button positions, reaching RELOAD, any blink at match start. Speed is unmeasured with 2 or 3 opponents and with two players.
+- Tablet: button positions, reaching RELOAD, any blink at match start. Speed is unmeasured with 2 or 3 opponents.
 
 ## Known gaps
 - The computer's mechs never crouch.
