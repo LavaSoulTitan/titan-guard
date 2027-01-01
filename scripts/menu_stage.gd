@@ -11,9 +11,10 @@ const WIDE := 76.7             # degrees from side to side, whatever the shape o
 const TWO := [[Vector3(2.4, 0, 7.5), 205.0], [Vector3(8.2, 0, 6.0), 160.0]]
 const ONE := [[Vector3(4.6, 0, 8.5), 205.0]]
 ## The garage looks straight at them, one in the middle of each half of the screen and in its upper part.
-const GARAGE_EYE := Vector3(26.5, 3.4, 27.5)
-const GARAGE_LOOK := Vector3(26.5, -0.9, 12.0)
+const GARAGE_EYE := Vector3(26.5, 5.0, 25.2)
+const GARAGE_LOOK := Vector3(26.5, 2.1, 12.0)
 const GARAGE_TURN := 22.0      # how far each mech is turned away from facing the camera, degrees
+const GARAGE_BACK := 150.0     # and how much further while its back is being chosen
 ## A mech standing still; see MechModel.pose.
 const STILL := {"speed": 0.0, "turning": 0.0, "on_floor": true, "up": 0.0, "fall": 0.0, "phase": 0.0, "run": 0.0, "duck": 0.0,
 	"crouch": 0.12, "back": false, "legs": 0.0, "hull": 0.0, "above": 0.0, "glow": 0.0}
@@ -25,6 +26,7 @@ var _view := SubViewport.new()
 var _worn: Array = []          # what each mech was made from
 var _draws := DRAWS
 var _garage := false
+var _backs := [false, false]   # which mechs are showing their backs
 var _arena := Arena.new()
 var _bay: GarageBay
 
@@ -90,13 +92,27 @@ func show_mechs(wear: Array) -> void:
 
 func _stand(stand: Node3D, i: int, of: int) -> void:
 	if _garage:                # in the middle of its half of the screen, and turned the same way as seen from the camera
-		stand.position = Vector3(GARAGE_EYE.x + (i * 2.0 - 1.0) * _across(), 0, GARAGE_LOOK.z)
-		var to_eye := GARAGE_EYE - stand.position
-		stand.rotation.y = PI + atan2(to_eye.x, to_eye.z) + deg_to_rad(GARAGE_TURN)
+		stand.position = Vector3(GARAGE_EYE.x + ((i * 2.0 - 1.0) * _across() if of == 2 else 0.0), 0, GARAGE_LOOK.z)
+		stand.rotation.y = _facing(stand, i)
 		return
 	var spot: Array = (ONE if of == 1 else TWO)[i]
 	stand.position = spot[0]
 	stand.rotation.y = deg_to_rad(spot[1])
+
+
+## The way a mech in the garage faces: turned the same for each as the camera sees it, or showing its back.
+func _facing(stand: Node3D, i: int) -> float:
+	var to_eye := GARAGE_EYE - stand.position
+	return PI + atan2(to_eye.x, to_eye.z) + deg_to_rad(GARAGE_TURN + (GARAGE_BACK if _backs[i] else 0.0))
+
+
+func show_back(i: int, on: bool) -> void:
+	_backs[i] = on
+
+
+## Where on the screen a point this high above a mech's feet is.
+func on_screen(i: int, high: float) -> Vector2:
+	return camera.unproject_position(models[i].position + Vector3(0, high, 0))
 
 
 ## How far to the side of the garage's camera the middle of a half of the screen is, where the mechs stand.
@@ -111,6 +127,7 @@ func set_garage(on: bool) -> void:
 	if on == _garage:
 		return
 	_garage = on
+	_backs = [false, false]
 	camera.look_at_from_position(GARAGE_EYE if on else EYE, GARAGE_LOOK if on else LOOK)
 	if on and not _bay:
 		_bay = GarageBay.new(GarageBay.STUDIO if Tablet.on else GarageBay.HANGAR, _across())
@@ -139,6 +156,12 @@ func _notification(what: int) -> void:
 		draw_again()             # Android may have thrown the picture away
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	if _garage:                    # a mech turns round smoothly to show its back, and back again
+		for i in models.size():
+			var to := _facing(models[i], i)
+			if absf(angle_difference(models[i].rotation.y, to)) > 0.002:
+				models[i].rotation.y = lerp_angle(models[i].rotation.y, to, 1.0 - exp(-7.0 * delta))
+				draw_again()
 	_draws -= 1
 	_view.render_target_update_mode = SubViewport.UPDATE_ALWAYS if _draws >= 0 or not Tablet.on else SubViewport.UPDATE_DISABLED

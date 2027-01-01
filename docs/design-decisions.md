@@ -27,11 +27,11 @@ The parent wants melee weapons, special abilities, several weapons on a mech, me
 - **EVEN MATCH will be on by default:** a fight is fair whatever has been unlocked, and the skill is in choosing the mech and
   what it carries.
 - **Mechs will differ** in lift (how much they can carry), speed, health and armour, with upgrades. No numbers are agreed.
-- **The garage** lists the three places beside the mech (picture E, over labels round the mech), so it fits half a split screen.
-  Built that way after the parent missed it in the first plain list (2027-01-01): each player's half has the mech big with
-  panels under it. Still to come from picture E: the bars (with step 4) and picture tiles of the parts for one player.
-  Behind the mechs (the parent's pick of two pictures): a worn hangar on PC, the plain studio of the concept on the tablet.
-  Each mech stands in the middle of its bay, and all are seen from the same angle.
+- **The garage** (the parent, 2027-01-01, after seeing picture E's stacked list built): each player's mech stands big in the
+  middle of its bay with a small selector beside each place it changes: the mech's name above, the two sides at its hips,
+  the back under its feet. The mech turns round while the back is chosen. Nothing may hide the part being chosen.
+  Behind the mechs (the parent's pick of two pictures): a worn hangar on PC, with steel tread plate turntables; the plain
+  studio of the concept on the tablet. All mechs are seen from the same angle. Still to come: the bars (with step 4).
 - **Any weapon on either side** (the parent's pick of three, 2026-12-31): left and right each carry a blaster, a rocket
   pod, a hammer or a fist, and two the same are allowed. Not chosen: no doubles, and the blaster fixed on the right.
   Built, not played. Claude's choices, all guesses: the fist is a quick, short, light jab with nothing to load; two
