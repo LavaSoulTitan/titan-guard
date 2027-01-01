@@ -13,7 +13,7 @@ const ONE := [[Vector3(4.6, 0, 8.5), 205.0]]
 ## The garage looks straight at them, one in the middle of each half of the screen and in its upper part.
 const GARAGE_EYE := Vector3(26.5, 3.4, 27.5)
 const GARAGE_LOOK := Vector3(26.5, -0.9, 12.0)
-const GARAGE := [[Vector3(21.9, 0, 12.0), 200.0], [Vector3(31.7, 0, 12.0), 200.0]]
+const GARAGE_TURN := 22.0      # how far each mech is turned away from facing the camera, degrees
 ## A mech standing still; see MechModel.pose.
 const STILL := {"speed": 0.0, "turning": 0.0, "on_floor": true, "up": 0.0, "fall": 0.0, "phase": 0.0, "run": 0.0, "duck": 0.0,
 	"crouch": 0.12, "back": false, "legs": 0.0, "hull": 0.0, "above": 0.0, "glow": 0.0}
@@ -27,7 +27,6 @@ var _draws := DRAWS
 var _garage := false
 var _arena := Arena.new()
 var _bay: GarageBay
-static var backdrop := -1       # a GarageBay kind, or -1 for the arena
 
 
 func _ready() -> void:
@@ -90,9 +89,21 @@ func show_mechs(wear: Array) -> void:
 
 
 func _stand(stand: Node3D, i: int, of: int) -> void:
-	var spot: Array = (GARAGE if _garage else ONE if of == 1 else TWO)[i]
+	if _garage:                # in the middle of its half of the screen, and turned the same way as seen from the camera
+		stand.position = Vector3(GARAGE_EYE.x + (i * 2.0 - 1.0) * _across(), 0, GARAGE_LOOK.z)
+		var to_eye := GARAGE_EYE - stand.position
+		stand.rotation.y = PI + atan2(to_eye.x, to_eye.z) + deg_to_rad(GARAGE_TURN)
+		return
+	var spot: Array = (ONE if of == 1 else TWO)[i]
 	stand.position = spot[0]
 	stand.rotation.y = deg_to_rad(spot[1])
+
+
+## How far to the side of the garage's camera the middle of a half of the screen is, where the mechs stand.
+func _across() -> float:
+	var ahead := (GARAGE_LOOK - GARAGE_EYE).normalized()
+	var deep := (Vector3(GARAGE_EYE.x, 2.5, GARAGE_LOOK.z) - GARAGE_EYE).dot(ahead)
+	return 0.5 * tan(deg_to_rad(WIDE / 2.0)) * deep
 
 
 ## The garage's view of the mechs, or the home screen's.
@@ -101,12 +112,12 @@ func set_garage(on: bool) -> void:
 		return
 	_garage = on
 	camera.look_at_from_position(GARAGE_EYE if on else EYE, GARAGE_LOOK if on else LOOK)
-	if backdrop >= 0:
-		if on and not _bay:
-			_bay = GarageBay.new(backdrop)
-			_bay.position = Vector3(GARAGE_EYE.x, 0, GARAGE[0][0].z)
-			_view.add_child(_bay)
-		_arena.visible = not on
+	if on and not _bay:
+		_bay = GarageBay.new(GarageBay.STUDIO if Tablet.on else GarageBay.HANGAR, _across())
+		_bay.position = Vector3(GARAGE_EYE.x, 0, GARAGE_LOOK.z)
+		_view.add_child(_bay)
+	_arena.visible = not on
+	if _bay:
 		_bay.visible = on
 		camera.environment = _bay.env if on else null
 	for i in models.size():
