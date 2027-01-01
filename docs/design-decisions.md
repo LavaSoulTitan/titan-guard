@@ -10,6 +10,7 @@ Things nobody has judged yet are in [todo.md](todo.md). Numbers are in scripts/t
 | Two players side by side; one player with the camera further back, whole mech in view | The parent's picks from concept pictures. Not chosen: top and bottom, a close camera. |
 | Online play "perhaps in the future" only | It is a child's game. Don't design for it; ask the parent first. |
 | Fire tablet as well (2026-12-30) | The parent asked. Touch controls are required. |
+| A tablet or phone is only ever for one player (2027-01-01) | The parent's decision, to keep the options simple: no versus or team there, even with two controllers. The PC keeps both. |
 | Best of 3, 90-second rounds, 200 health each; more health wins on time-out | Carried over from Mech Brawler, where equal health makes any match-up fair. |
 | The name is Titan Guard (2026-12-30) | The parent and the designer are happy with it. |
 | Every mech has the same speed, jump, health and blaster for now | Claude's choice, so that a match is fair. To be replaced: see "Direction". |
@@ -29,6 +30,8 @@ The parent wants melee weapons, special abilities, several weapons on a mech, me
 - **The garage** lists the three places beside the mech (picture E, over labels round the mech), so it fits half a split screen.
   Built that way after the parent missed it in the first plain list (2027-01-01): each player's half has the mech big with
   panels under it. Still to come from picture E: the bars (with step 4) and picture tiles of the parts for one player.
+  Behind the mechs (the parent's pick of two pictures): a worn hangar on PC, the plain studio of the concept on the tablet.
+  Each mech stands in the middle of its bay, and all are seen from the same angle.
 - **Any weapon on either side** (the parent's pick of three, 2026-12-31): left and right each carry a blaster, a rocket
   pod, a hammer or a fist, and two the same are allowed. Not chosen: no doubles, and the blaster fixed on the right.
   Built, not played. Claude's choices, all guesses: the fist is a quick, short, light jab with nothing to load; two
@@ -110,6 +113,8 @@ The parent (2026-12-31) wants a two player team against the computer, and challe
 - Three at once were too hard on every level, so in a group each has less health and weaker shots.
 
 ## Look and sound
+- The whole game feels tough, gritty and battle hardened (the parent, 2027-01-01): worn metal, rust, stains and hard
+  light on PC, with realistic textures and lighting. The tablet keeps things simple, and speed comes first there.
 - First arena: STEEL DECK, a cargo platform at sea, picked from four looks (the others: Volcanic, Crystal, Frost).
   Settled: runs smoothly, floor and cover read well, the mech feels solid.
 - Floors read as flat ground: no raised cracks or painted shadows, and never blur a texture to smooth it.

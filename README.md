@@ -73,7 +73,7 @@ With one controller, player 2 has it and player 1 uses the keyboard and mouse.
 - The pause button is next to the clock. **PICTURE** in the settings chooses FAST, MEDIUM or SHARP.
   **EFFECTS** starts on LOW there.
 
-A connected controller replaces the touch controls, and two controllers switch on 2 PLAYERS and TEAM.
+The tablet is for one player: 1 PLAYER and PRACTICE. A connected controller replaces the touch controls.
 
 ## Rules
 Best of 3 rounds, 90 seconds each, 200 health. Knock the other mech out, or have more

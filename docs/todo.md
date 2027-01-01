@@ -17,6 +17,8 @@ Delete a line when it is done, and record any decision in [design-decisions.md](
 - Graphics memory: with little free (other programs held 19 of 24 GB on the parent's PC) the game can drop to 17 frames a
   second after a change of screen. The home screen's picture was shrunk for it; the match itself (1.2 GB at 4K) was not.
   The parent also saw a flash of colours as a match starts; not found yet, perhaps the same thing.
+- The garage's hangar (unplayed, PC): does it look gritty and real enough, are the mechs well lit, and does it stay smooth?
+  Its haze and mirror puddles are not measured on the PC. The studio on the tablet is not measured either.
 - The home screen (unplayed): is it easy to find things with a controller, and with a finger? How long the tablet takes to show it.
 - Team mode (unplayed): too easy or too hard with 1, 2 and 3 opponents; whether 3 seconds, 40% health and no limit on
   restarts feel right; whether the ring is easy to follow; the restart sound; whether shoving each other is fun or annoying;
@@ -41,7 +43,7 @@ Delete a line when it is done, and record any decision in [design-decisions.md](
 - Cover shoving mechs whose parts touch it: leaning on cover, turning beside it, Tanker crouching beside it. Does it feel right?
 - Two mechs bumping: do they slip past each other easily enough, and is being nudged when you turn or crouch against a mech fair?
 - The nine bump sounds (bash, tap, scrape on containers, steel and stone): right for each, and not too many?
-- Tablet: button positions, reaching RELOAD, any blink at match start. Speed is unmeasured with 2 or 3 opponents and with two players.
+- Tablet: button positions, reaching RELOAD, any blink at match start. Speed is unmeasured with 2 or 3 opponents.
 
 ## Known gaps
 - The computer's mechs never crouch.

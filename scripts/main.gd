@@ -372,7 +372,7 @@ func _on_pad(device: int, connected: bool) -> void:
 				if playing:
 					pause("%s: CONTROLLER SWITCHED OFF" % m.name)
 	_show_touch()
-	menu.refresh()                # the two player buttons on the tablet need two controllers
+	menu.refresh()                # it says which controllers were found
 
 
 func _pad_in_use(device: int) -> bool:
@@ -381,7 +381,7 @@ func _pad_in_use(device: int) -> bool:
 
 func pad_note() -> String:
 	if Tablet.on:
-		return ["Switch on two Xbox controllers to play with 2 players.", "1 controller found: it plays instead of the touch controls."][pads.size()] if pads.size() < 2 else "2 controllers found."
+		return "Controller found: it plays instead of the touch controls." if pads.size() > 0 else ""
 	match pads.size():
 		0: return "No controllers found. Switch on two to play with 2 players."
 		1: return "1 controller found. With 2 players it is player 2's, and player 1 has the keyboard and mouse."

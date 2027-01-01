@@ -129,14 +129,20 @@ func pc() -> void:
 	check(bays.size() == 2 and bays[0][1].text == "RUSTBACK" and menu._tags.is_empty(), "each player has a half of the garage, with the mech's name on it")
 	var fit := true
 	var stand := true
+	var stood := []
 	for i in 2:
 		var rows: Control = bays[i][2]
 		var feet: Vector2 = menu._stage.feet(i) / menu._k()
+		stood.append(feet)
 		fit = fit and rows.position.x >= half * i and rows.position.x + rows.size.x <= half * (i + 1)
 		fit = fit and rows.position.y > bays[i][0].position.y + bays[i][0].size.y and rows.position.y + rows.size.y <= menu._col.position.y
 		stand = stand and feet.x > half * i + 200.0 and feet.x < half * (i + 1) - 200.0 and feet.y > 300.0 and feet.y < rows.position.y
 	check(fit, "each player's panels fit in their half, between the name and BACK")
 	check(stand, "each mech stands in its player's half, feet above the panels")
+	var st: MenuStage = menu._stage
+	var turns: Array = st.models.map(func(m): return wrapf(m.rotation.y - atan2(MenuStage.GARAGE_EYE.x - m.position.x, MenuStage.GARAGE_EYE.z - m.position.z), 0.0, TAU))
+	check(absf(stood[0].x - half * 0.5) < 60.0 and absf(stood[1].x - half * 1.5) < 60.0 and absf(turns[0] - turns[1]) < 0.001, "each mech is in the middle of its bay, and both are seen from the same angle")
+	check(st._bay != null and not st._arena.visible and st.camera.environment == st._bay.env and st._bay.env.volumetric_fog_enabled, "on PC they stand in the hangar, with haze in its lamps")
 	await press(JOY_BUTTON_A)
 	check(bays[0][1].text == "TANKER", "and the name follows the pick")
 	check(Settings.mech == [1, 0] and says("P1 MECH") == "TANKER" and menu._stage.models[0].get_child(0) is TankerModel, "a press picks Tanker, and it stands on the deck at once")
@@ -156,6 +162,7 @@ func pc() -> void:
 	Settings.write()
 	await press(JOY_BUTTON_B)
 	check(menu.page == Menu.Page.HOME and lit() == "GARAGE", "B goes back, to where you were")
+	check(menu._stage._arena.visible and menu._stage.camera.environment == null, "and the deck is behind the home screen again")
 
 	# the settings
 	menu._go(Menu.Page.SETTINGS)
@@ -220,9 +227,7 @@ func pc() -> void:
 func tablet() -> void:
 	await begin(true)
 	await fits("the tablet's home screen")
-	check(lit() == "1 PLAYER" and not menu.choices.has("TEAM SKILL"), "without two controllers the tablet starts on 1 PLAYER")
-	var two: Array = menu.find_children("*", "Button", true, false).filter(func(b): return b.text in ["2 PLAYERS", "TEAM"])
-	check(two.size() == 2 and two.all(func(b): return b.disabled), "and the ways for two are greyed out")
+	check(lit() == "1 PLAYER" and not "2 PLAYERS" in words() and not "TEAM" in words(), "the tablet starts on 1 PLAYER, with no ways to play for two")
 	check(menu._stage.models.size() == 1, "one mech stands behind it")
 	check(menu.stops.all(func(s): return s[0].size.y >= 66.0), "every button is big enough for a finger")
 	await frames(5)
@@ -233,6 +238,8 @@ func tablet() -> void:
 	await fits("the tablet's garage")
 	check(not menu.choices.has("P2 MECH") and menu._bays.size() == 1 and menu._bays[0][2].position.x > menu._box.size.x / 2.0
 		and menu._stage.feet(0).x < menu.size.x / 2.0, "one player picks in the garage: the mech on the left, its panels on the right")
+	var air: Environment = menu._stage._bay.env
+	check(menu._stage.camera.environment == air and not (air.volumetric_fog_enabled or air.ssao_enabled or air.glow_enabled or air.ssr_enabled), "the tablet's garage is the plain studio, with nothing that costs it speed")
 	menu._go(Menu.Page.SETTINGS)
 	await fits("the tablet's settings")
 	check(menu.choices.has("PICTURE") and "SPEED TEST" in words(), "with PICTURE and the speed test")
@@ -248,12 +255,11 @@ func tablet() -> void:
 	main.show_menu()
 	main._on_pad(0, true)
 	main._on_pad(1, true)
-	await fits("the tablet's home screen for two")
-	check(menu.choices.has("TEAM SKILL") and menu._stage.models.size() == 2, "two controllers bring the ways for two, and the second mech")
+	await fits("the tablet's home screen with controllers")
+	check(not "2 PLAYERS" in words() and menu._stage.models.size() == 1 and menu._strip != null, "two controllers don't bring a second player")
 	menu._go(Menu.Page.SETTINGS)
-	await fits("the tablet's settings for two")
 	main._on_pad(1, false)
-	check(menu.page == Menu.Page.SETTINGS and menu.find_children("*", "HSlider", true, false).size() == 1, "a controller switched off: the same screen, for one")
+	check(menu.page == Menu.Page.SETTINGS and menu.find_children("*", "HSlider", true, false).size() == 1, "a controller switched off: still the same screen")
 	main.free()
 
 

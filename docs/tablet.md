@@ -1,7 +1,7 @@
 # Fire tablet
 
-Fire HD 10 Kids Pro 2023 (KFTUWI, Android 11, Mali-G52, 1920 x 1200). Same rules and speeds as the PC. Touch plays one player;
-2 PLAYERS and TEAM need two controllers. The differences are in scripts/tablet.gd (`Tablet.on`).
+Fire HD 10 Kids Pro 2023 (KFTUWI, Android 11, Mali-G52, 1920 x 1200). Same rules and speeds as the PC. It is for
+one player only, by touch or with a controller ([why](design-decisions.md#the-game)). The differences are in scripts/tablet.gd (`Tablet.on`).
 
 Try it on a PC: `godot --path . --rendering-method gl_compatibility -- --tablet`. That shows the look, never the speed.
 
