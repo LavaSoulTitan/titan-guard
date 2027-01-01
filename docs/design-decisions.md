@@ -27,6 +27,8 @@ The parent wants melee weapons, special abilities, several weapons on a mech, me
   what it carries.
 - **Mechs will differ** in lift (how much they can carry), speed, health and armour, with upgrades. No numbers are agreed.
 - **The garage** lists the three places beside the mech (picture E, over labels round the mech), so it fits half a split screen.
+  Built that way after the parent missed it in the first plain list (2027-01-01): each player's half has the mech big with
+  panels under it. Still to come from picture E: the bars (with step 4) and picture tiles of the parts for one player.
 - **Any weapon on either side** (the parent's pick of three, 2026-12-31): left and right each carry a blaster, a rocket
   pod, a hammer or a fist, and two the same are allowed. Not chosen: no doubles, and the blaster fixed on the right.
   Built, not played. Claude's choices, all guesses: the fist is a quick, short, light jab with nothing to load; two

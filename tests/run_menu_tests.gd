@@ -124,12 +124,26 @@ func pc() -> void:
 	await press(JOY_BUTTON_A)
 	check(menu.page == Menu.Page.GARAGE and says("P1 MECH") == "RUSTBACK" and says("P2 LEFT") == "ROCKETS", "A opens the garage")
 	await fits("the garage")
+	var bays: Array = menu._bays
+	var half: float = menu._box.size.x / 2.0
+	check(bays.size() == 2 and bays[0][1].text == "RUSTBACK" and menu._tags.is_empty(), "each player has a half of the garage, with the mech's name on it")
+	var fit := true
+	var stand := true
+	for i in 2:
+		var rows: Control = bays[i][2]
+		var feet: Vector2 = menu._stage.feet(i) / menu._k()
+		fit = fit and rows.position.x >= half * i and rows.position.x + rows.size.x <= half * (i + 1)
+		fit = fit and rows.position.y > bays[i][0].position.y + bays[i][0].size.y and rows.position.y + rows.size.y <= menu._col.position.y
+		stand = stand and feet.x > half * i + 200.0 and feet.x < half * (i + 1) - 200.0 and feet.y > 300.0 and feet.y < rows.position.y
+	check(fit, "each player's panels fit in their half, between the name and BACK")
+	check(stand, "each mech stands in its player's half, feet above the panels")
 	await press(JOY_BUTTON_A)
+	check(bays[0][1].text == "TANKER", "and the name follows the pick")
 	check(Settings.mech == [1, 0] and says("P1 MECH") == "TANKER" and menu._stage.models[0].get_child(0) is TankerModel, "a press picks Tanker, and it stands on the deck at once")
 	menu.choices["P2 LEFT"].pressed.emit()
-	check(Settings.left == [0, 1] and menu._stage.models[1].get_child(0).hammer != null and menu._tags[1][2].text == "Hammer + Blaster", "player 2 gets the hammer")
+	check(Settings.left == [0, 1] and menu._stage.models[1].get_child(0).hammer != null and says("P2 LEFT") == "HAMMER", "player 2 gets the hammer")
 	menu.choices["P1 RIGHT"].pressed.emit()
-	check(Settings.right == [0, 3] and menu._stage.models[0].get_child(0).mounts[1] != null and says("P1 RIGHT") == "ROCKETS" and menu._tags[0][2].text == "Rockets + Rockets", "RIGHT SIDE changes what the right side carries: player 1 gets a second rocket pod")
+	check(Settings.right == [0, 3] and menu._stage.models[0].get_child(0).mounts[1] != null and says("P1 RIGHT") == "ROCKETS", "RIGHT SIDE changes what the right side carries: player 1 gets a second rocket pod")
 	check(says("P1 BACK") == "EMPTY", "BACK is there, with nothing to put on it yet")
 	menu.choices["P2 MECH"].pressed.emit()
 	check(menu._stage._worn[0][2] != menu._stage._worn[1][2], "the same mech for both: player 2's is another colour")
@@ -217,7 +231,8 @@ func tablet() -> void:
 	check(says("1 PLAYER SKILL") == Tuning.SKILLS[(1) % Tuning.SKILLS.size()].name, "a tap changes the skill")
 	menu._go(Menu.Page.GARAGE)
 	await fits("the tablet's garage")
-	check(not menu.choices.has("P2 MECH"), "one player picks in the garage")
+	check(not menu.choices.has("P2 MECH") and menu._bays.size() == 1 and menu._bays[0][2].position.x > menu._box.size.x / 2.0
+		and menu._stage.feet(0).x < menu.size.x / 2.0, "one player picks in the garage: the mech on the left, its panels on the right")
 	menu._go(Menu.Page.SETTINGS)
 	await fits("the tablet's settings")
 	check(menu.choices.has("PICTURE") and "SPEED TEST" in words(), "with PICTURE and the speed test")

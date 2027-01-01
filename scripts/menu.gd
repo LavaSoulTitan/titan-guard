@@ -29,6 +29,8 @@ var _left_shade := TextureRect.new()
 var _box := Control.new()      # everything with words, 1080 high
 var _col: VBoxContainer
 var _tags: Array = []
+var _bays: Array = []          # the garage: [name and player, the mech's name, its rows] for each player
+var _split: ColorRect          # the line between two players' halves of the garage
 var _strip: Control
 var _bold: Font = load("res://fonts/chakra_petch_700.woff2")
 var _stick_held := false
@@ -105,6 +107,8 @@ func _go(to: Page) -> void:
 	stops.clear()
 	choices.clear()
 	_tags.clear()
+	_bays.clear()
+	_split = null
 	_col = VBoxContainer.new()
 	_col.add_theme_constant_override("separation", 10)
 	_box.add_child(_col)
@@ -150,17 +154,43 @@ func _home() -> void:
 	_buttons([["GARAGE", _go.bind(Page.GARAGE)], ["SETTINGS", _go.bind(Page.SETTINGS)], ["QUIT", get_tree().quit]])
 
 
-## Each player picks a mech and what it carries in each of its three places. The mech on the deck wears it at once.
+## Each player picks a mech and what it carries in each of its three places (the parent's pick E): the mech stands big on
+## that player's half of the screen and wears it at once, with a panel for each place under it. _layout puts them there.
 const BACKS := ["EMPTY"]       # nothing goes on the back yet
+const SLOT := 84.0             # how high one of those panels is
 func _garage() -> void:
-	_title("GARAGE")
 	for i in _people():
-		var card := _card(_col, "PLAYER %d" % (i + 1), PLAYERS[i])
-		_choice(card, "MECH", "P%d MECH" % (i + 1), Mech.KINDS.map(func(k): return k.name), func(): return Settings.mech, i)
-		_choice(card, "LEFT SIDE", "P%d LEFT" % (i + 1), Mech.PARTS, func(): return Settings.left, i)
-		_choice(card, "RIGHT SIDE", "P%d RIGHT" % (i + 1), Mech.PARTS, func(): return Settings.right, i)
-		_choice(card, "BACK", "P%d BACK" % (i + 1), BACKS, func(): return [0, 0], i)
+		var head := PanelContainer.new()
+		head.mouse_filter = MOUSE_FILTER_IGNORE
+		head.add_theme_stylebox_override("panel", _style(CARD, Color("3d4f70"), 2, 24, 6))
+		_box.add_child(head)
+		var lines := VBoxContainer.new()
+		lines.add_theme_constant_override("separation", -12)
+		head.add_child(lines)
+		var called := _label(lines, "", 60)
+		called.add_theme_font_override("font", _bold)
+		_label(lines, "PLAYER %d" % (i + 1), 28, PLAYERS[i])
+		var rows := VBoxContainer.new()
+		rows.add_theme_constant_override("separation", 10)
+		_box.add_child(rows)
+		var p := "P%d " % (i + 1)
+		_slot(rows, "", "MECH", p + "MECH", Mech.KINDS.map(func(k): return k.name), func(): return Settings.mech, i)
+		_slot(rows, "LT", "LEFT SIDE", p + "LEFT", Mech.PARTS, func(): return Settings.left, i)
+		_slot(rows, "RT", "RIGHT SIDE", p + "RIGHT", Mech.PARTS, func(): return Settings.right, i)
+		_slot(rows, "", "BACK", p + "BACK", BACKS, func(): return [0, 0], i)
+		_bays.append([head, called, rows])
+	if _people() == 2:
+		_split = ColorRect.new()
+		_split.color = Color("0b1220")
+		_split.mouse_filter = MOUSE_FILTER_IGNORE
+		_box.add_child(_split)
+	_name_bays()
 	_buttons([["BACK", back]])
+
+
+func _name_bays() -> void:
+	for i in _bays.size():
+		_bays[i][1].text = Mech.KINDS[Settings.mech[i]].name
 
 
 func _settings() -> void:
@@ -381,6 +411,44 @@ func _row(to: Node, words: String, key: String, names: Array, read: Callable, ch
 	value.size_flags_vertical = SIZE_SHRINK_CENTER
 	value.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_label(picked, "›", 34).size_flags_vertical = SIZE_SHRINK_CENTER
+	_picker(b, key, value, names, read, change, Vector2(-330.0, -210.0))
+
+
+## A place on a mech in the garage: the button that uses it in a match, its name, and what is on it in big letters.
+func _slot(to: Node, badge: String, words: String, key: String, names: Array, list: Callable, i: int) -> void:
+	var b := _button(to, "", SLOT, 25, CARD)
+	var line := HBoxContainer.new()
+	line.mouse_filter = MOUSE_FILTER_IGNORE
+	line.add_theme_constant_override("separation", 18)
+	b.add_child(line)
+	line.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	line.offset_left = 20
+	line.offset_right = -22
+	if badge != "" and main.pads.size() > 0:
+		var chip := PanelContainer.new()
+		chip.mouse_filter = MOUSE_FILTER_IGNORE
+		chip.size_flags_vertical = SIZE_SHRINK_CENTER
+		chip.add_theme_stylebox_override("panel", _style(GOLD, GOLD, 0, 11, 1))
+		line.add_child(chip)
+		_label(chip, badge, 25, Color("141b28")).add_theme_font_override("font", _bold)
+	var both := VBoxContainer.new()
+	both.mouse_filter = MOUSE_FILTER_IGNORE
+	both.size_flags_horizontal = SIZE_EXPAND_FILL
+	both.size_flags_vertical = SIZE_SHRINK_CENTER
+	both.add_theme_constant_override("separation", -8)
+	line.add_child(both)
+	_label(both, words, 21, PALE)
+	var value := _label(both, "", 33)
+	value.add_theme_font_override("font", _bold)
+	if names.size() > 1:
+		for arrow in ["‹", "›"]:
+			_label(line, arrow, 44, PALE).size_flags_vertical = SIZE_SHRINK_CENTER
+	_picker(b, key, value, names, func(): return int(list.call()[i]), func(v: int): list.call()[i] = v, Vector2(-120.0, -58.0))
+
+
+## What makes a button a choice. A press or the right arrow gives the next one, left the one before; a tap or a click
+## between `arrow` (counted from the button's right edge) is on its left arrow and goes back one.
+func _picker(b: Button, key: String, value: Label, names: Array, read: Callable, change: Callable, arrow: Vector2) -> void:
 	var step := func(way: int):
 		change.call(wrapi(read.call() + way, 0, names.size()))
 		Settings.write()
@@ -391,10 +459,9 @@ func _row(to: Node, words: String, key: String, names: Array, read: Callable, ch
 	b.set_meta("value", value)      # the label, for the tests
 	b.get_meta("say").call()
 	b.pressed.connect(func():
-		# a tap or a click on the left arrow goes back one
 		var x: float = b.get_meta("tapped", INF) - b.size.x
 		b.set_meta("tapped", INF)
-		step.call(-1 if x > -330.0 and x < -210.0 else 1))
+		step.call(-1 if x > arrow.x and x < arrow.y else 1))
 	b.gui_input.connect(_sideways.bind(b, step))
 	choices[key] = b
 	stops.append([b])
@@ -431,6 +498,7 @@ func _changed() -> void:
 	for b in choices.values():
 		b.get_meta("say").call()
 	main.use_settings()
+	_name_bays()
 	if _stage:
 		_wear()
 		_put_tags()
@@ -538,8 +606,9 @@ func _set_stage() -> void:
 		add_child(_stage)
 		move_child(_stage, 0)
 	if _stage:
+		_stage.set_garage(page == Page.GARAGE)
 		_wear()
-		if page in [Page.HOME, Page.GARAGE]:
+		if page == Page.HOME:
 			for i in _people():
 				var tag := PanelContainer.new()
 				tag.mouse_filter = MOUSE_FILTER_IGNORE
@@ -587,10 +656,10 @@ func _layout() -> void:
 	var wide := size.x / k
 	_box.scale = Vector2(k, k)
 	_box.size = Vector2(wide, 1080)
-	var listed := page in [Page.HOME, Page.GARAGE]
+	var listed := page == Page.HOME
 	_left_shade.visible = listed
 	_left_shade.size = Vector2(1000.0 * k, size.y)
-	_shade.visible = not listed
+	_shade.visible = not listed and page != Page.GARAGE
 	_shade.color = Color(0.04, 0.06, 0.11, 0.82)
 	if not _col:
 		return
@@ -600,6 +669,20 @@ func _layout() -> void:
 	_col.size = Vector2(w, 0)
 	var y := 36.0 if not Tablet.on or _people() == 2 else 56.0
 	_col.position = Vector2(EDGE, y) if listed else Vector2((wide - w) / 2.0, maxf((1080.0 - HINT - tall.y) / 2.0, y))
+	if page == Page.GARAGE:        # BACK along the bottom, and each player's half above it
+		_col.size.x = 300.0
+		_col.position = Vector2((wide - 300.0) / 2.0, 1080.0 - HINT - tall.y - 10.0)
+		var half := wide / 2.0
+		var high := SLOT * 4.0 + 30.0
+		for i in _bays.size():
+			_bays[i][0].position = Vector2(half * i + 34.0, 28.0)
+			_bays[i][0].size = Vector2.ZERO
+			_bays[i][2].size = Vector2(half - 68.0, 0)
+			_bays[i][2].position = Vector2(half * i + 34.0, _col.position.y - 16.0 - high) if _bays.size() == 2 \
+				else Vector2(half + 34.0, (1080.0 - HINT - high) / 2.0)
+		if _split:
+			_split.size = Vector2(5, _col.position.y - 8.0)
+			_split.position = Vector2(half - 2.5, 0)
 	if _strip:
 		_strip.position = Vector2(0, 1080.0 - HINT)
 		_strip.size = Vector2(wide, HINT)

@@ -10,6 +10,10 @@ const WIDE := 76.7             # degrees from side to side, whatever the shape o
 ## Where each mech stands and the way it faces (degrees): two players, or one alone.
 const TWO := [[Vector3(2.4, 0, 7.5), 205.0], [Vector3(8.2, 0, 6.0), 160.0]]
 const ONE := [[Vector3(4.6, 0, 8.5), 205.0]]
+## The garage looks straight at them, one in the middle of each half of the screen and in its upper part.
+const GARAGE_EYE := Vector3(26.5, 3.4, 27.5)
+const GARAGE_LOOK := Vector3(26.5, -0.9, 12.0)
+const GARAGE := [[Vector3(21.9, 0, 12.0), 200.0], [Vector3(31.7, 0, 12.0), 200.0]]
 ## A mech standing still; see MechModel.pose.
 const STILL := {"speed": 0.0, "turning": 0.0, "on_floor": true, "up": 0.0, "fall": 0.0, "phase": 0.0, "run": 0.0, "duck": 0.0,
 	"crouch": 0.12, "back": false, "legs": 0.0, "hull": 0.0, "above": 0.0, "glow": 0.0}
@@ -20,6 +24,7 @@ var camera := Camera3D.new()
 var _view := SubViewport.new()
 var _worn: Array = []          # what each mech was made from
 var _draws := DRAWS
+var _garage := false
 
 
 func _ready() -> void:
@@ -69,9 +74,7 @@ func show_mechs(wear: Array) -> void:
 		var stand := Node3D.new()      # a model expects to be on something that moves it about
 		_view.add_child(stand)
 		stand.add_child(m)
-		var spot: Array = (ONE if wear.size() == 1 else TWO)[i]
-		stand.position = spot[0]
-		stand.rotation.y = deg_to_rad(spot[1])
+		_stand(stand, i, wear.size())
 		m.reset()
 		m.pose(0.0, STILL)
 		if i < models.size():
@@ -80,6 +83,23 @@ func show_mechs(wear: Array) -> void:
 			models.append(stand)
 	models.resize(wear.size())
 	_worn = wear.duplicate(true)
+	draw_again()
+
+
+func _stand(stand: Node3D, i: int, of: int) -> void:
+	var spot: Array = (GARAGE if _garage else ONE if of == 1 else TWO)[i]
+	stand.position = spot[0]
+	stand.rotation.y = deg_to_rad(spot[1])
+
+
+## The garage's view of the mechs, or the home screen's.
+func set_garage(on: bool) -> void:
+	if on == _garage:
+		return
+	_garage = on
+	camera.look_at_from_position(GARAGE_EYE if on else EYE, GARAGE_LOOK if on else LOOK)
+	for i in models.size():
+		_stand(models[i], i, models.size())
 	draw_again()
 
 
