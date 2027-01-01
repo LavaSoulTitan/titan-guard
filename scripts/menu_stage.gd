@@ -25,6 +25,9 @@ var _view := SubViewport.new()
 var _worn: Array = []          # what each mech was made from
 var _draws := DRAWS
 var _garage := false
+var _arena := Arena.new()
+var _bay: GarageBay
+static var backdrop := -1       # a GarageBay kind, or -1 for the arena
 
 
 func _ready() -> void:
@@ -35,7 +38,7 @@ func _ready() -> void:
 	_view.handle_input_locally = false
 	_view.msaa_3d = Viewport.MSAA_DISABLED if Tablet.on else Viewport.MSAA_4X
 	add_child(_view)
-	_view.add_child(Arena.new())
+	_view.add_child(_arena)
 	camera.keep_aspect = Camera3D.KEEP_WIDTH
 	camera.fov = WIDE
 	camera.far = 1500.0
@@ -98,6 +101,14 @@ func set_garage(on: bool) -> void:
 		return
 	_garage = on
 	camera.look_at_from_position(GARAGE_EYE if on else EYE, GARAGE_LOOK if on else LOOK)
+	if backdrop >= 0:
+		if on and not _bay:
+			_bay = GarageBay.new(backdrop)
+			_bay.position = Vector3(GARAGE_EYE.x, 0, GARAGE[0][0].z)
+			_view.add_child(_bay)
+		_arena.visible = not on
+		_bay.visible = on
+		camera.environment = _bay.env if on else null
 	for i in models.size():
 		_stand(models[i], i, models.size())
 	draw_again()
