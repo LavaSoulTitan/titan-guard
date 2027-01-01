@@ -6,7 +6,9 @@ Delete a line when it is done, and record any decision in [design-decisions.md](
 - Modular mechs ([the plan](design-decisions.md#modular-mechs-the-parents-picks-2026-12-31-steps-1-and-2-are-built)):
   the numbers for lift, speed, health and armour, and how upgrades are earned. Next to build: step 3, the garage.
 - The hammer: should the computer's mechs carry one? How is the booster power-up earned or switched on?
-- Challenges, XP, mech levels and weapon power-ups: the parent is reading the proposal.
+- Challenges: which big arena to build first (three pictures are with the parent). Ramps and high ground need new work: the
+  computer finds its way on a flat grid. Then XP, mech levels and the save.
+- Who are the weaker opponents and the first boss: names, colours and looks from the designer.
 - Still free for melee and changing weapon: the right stick click and the D-pad. Y is kept for the special.
 - Should the computer use Tanker?
 - Should an empty gun reload by itself?

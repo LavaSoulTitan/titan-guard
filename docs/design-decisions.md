@@ -64,8 +64,13 @@ The parent wants melee weapons, special abilities, several weapons on a mech, me
 
 ## Team mode, challenges and unlocks
 The parent (2026-12-31) wants a two player team against the computer, and challenges for XP and items, alone or together.
-- **Order:** team mode, then the garage, with the home screen being tidied alongside. The rest of the proposal (rivals that carry
-  the weapon you win, XP, levels) is still being read: nothing else is agreed.
+- **Order:** team mode, then the garage, with the home screen being tidied alongside, then challenges.
+- **A challenge is a fight through a big arena to a boss**, and the prize is the item that boss carries (the parent, 2027-01-01).
+  The arenas are larger and varied, in the style of classic arena shooters, with weaker opponents on the way.
+- **The framework comes first, with the mechs and weapons there are now.** Get it feeling right, then add more mechs, items and
+  the playable Riftborn.
+- **XP and levels as proposed**, and every mech has its own levels: every fight pays XP, win or lose; five levels, each giving one
+  upgrade of about 5% to place; no coins or shop. The numbers are guesses.
 - **No random drops**, at least for now: what a win gives is known before the fight. In Mech Brawler the designer was
   frustrated that the best weapons never came up.
 - **Team mode is built, not played.** Proposed first and not objected to: a player who is knocked out can be restarted by the
