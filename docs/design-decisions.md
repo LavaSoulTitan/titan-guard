@@ -10,6 +10,7 @@ Things nobody has judged yet are in [todo.md](todo.md). Numbers are in scripts/t
 | Two players side by side; one player with the camera further back, whole mech in view | The parent's picks from concept pictures. Not chosen: top and bottom, a close camera. |
 | Online play "perhaps in the future" only | It is a child's game. Don't design for it; ask the parent first. |
 | Fire tablet as well (2026-12-30) | The parent asked. Touch controls are required. |
+| A tablet or phone is only ever for one player (2027-01-01) | The parent's decision, to keep the options simple: no versus or team there, even with two controllers. The PC keeps both. |
 | Best of 3, 90-second rounds, 200 health each; more health wins on time-out | Carried over from Mech Brawler, where equal health makes any match-up fair. |
 | The name is Titan Guard (2026-12-30) | The parent and the designer are happy with it. |
 | Every mech has the same speed, jump, health and blaster for now | Claude's choice, so that a match is fair. To be replaced: see "Direction". |
@@ -46,7 +47,7 @@ The parent wants melee weapons, special abilities, several weapons on a mech, me
 - Claude's choices in step 1, guesses where the line above doesn't cover them: a rocket starts slowly and speeds up, so it can be dodged, and never curves, even
   on MAX. Four in a pod, and the reload button fills both weapons. Damage falls off with distance and cover stops a blast. A
   mech's own blast shoves it but doesn't hurt it. A crate takes eight blaster shots or one rocket nearby, and is back next
-  round. Until the garage exists, every mech has the blaster on the right, and LEFT on the menu chooses the pod or the hammer.
+  round. Until the garage exists, every mech has the blaster on the right, and LEFT SIDE in the menu's garage chooses the pod or the hammer.
 - **The hammer is the hammer fist** (picture A of three; the parent, 2026-12-31): the forearm is the handle. The booster
   hammer (C: rocket motors on the head) will be a power-up for it, and the long hammer (B: a hand grips a tall shaft) a
   legendary hammer. Built, not played.
@@ -113,6 +114,14 @@ The parent (2026-12-31) wants a two player team against the computer, and challe
   Footsteps are deep, never tinny. A hit keeps its clear ring, because that tells you that you hit; a duller one was
   tried and undone.
 - Any borrowed recording must be CC0, because the repository is public.
+
+## Home screen
+- **The mechs stand on the deck beside a list of ways to play** (picture A; the parent, 2026-12-31). Not chosen: a picture card
+  for each way (B), and the players face to face with FIGHT! in the middle (C). A new way to play is one more line.
+- Everything else has a screen of its own: garage, settings, and the controls. Pause has the same settings.
+- Claude's choices: AGAINST and SKILL show under both TEAM and 1 PLAYER and are one shared choice. The garage only holds
+  the choices there were, until the real one replaces it. On the tablet the picture behind is drawn once, not all the time.
+- The menu's font is Chakra Petch, whose licence (fonts/OFL.txt) allows it in a game.
 
 ## Mechs
 - **Rustback**: the first mech. It keeps its arms until modular arms are designed.

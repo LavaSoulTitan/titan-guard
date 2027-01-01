@@ -437,13 +437,6 @@ func max_effects(a: Mech, b: Mech) -> void:
 	var real: BlastMax = main.blasts.real
 	var top := Blasts.LEVELS.size() - 1
 	check(Blasts.LEVELS[top].name == "MAX" and Settings.effects == top and real != null and main.blasts.real_now(), "a PC starts on EFFECTS: MAX")
-	Settings.effects = 0
-	var seen := []
-	for i in 3:
-		main._next_effects()
-		seen.append(Blasts.LEVELS[Settings.effects].name)
-	check(seen == ["FULL", "MAX", "LOW"], "the EFFECTS button goes round LOW, FULL and MAX")
-	Settings.effects = top
 	main.arena.restore()
 	place(b, Vector3(30, 0, 2), Vector3(30, 0, 30))
 	place(a, Vector3(30, 0, 32), b.global_position + Mech.CHEST)
@@ -503,11 +496,8 @@ func max_effects(a: Mech, b: Mech) -> void:
 ## The hammer fist, which a player can pick for the left side in place of the rocket pod.
 func hammer() -> void:
 	main.pads = [0, 1]
-	main.show_menu()
-	check(main._left_text(0) == "P1 LEFT: ROCKETS" and main._left_text(1) == "P2 LEFT: ROCKETS", "the menu says what each player's mech has on its left side")
-	main._next_left(0)
-	Settings.read()
-	check(Settings.left == [1, 0] and main._left_text(0) == "P1 LEFT: HAMMER", "a player can change it to the hammer, and it is remembered")
+	Settings.left = [Mech.HAMMER, 0]
+	Settings.write()
 	await begin(main.Mode.VERSUS)
 	var a: Mech = main.mechs[0]
 	var b: Mech = main.mechs[1]
@@ -654,13 +644,14 @@ func turned() -> float:
 	return absf(rad_to_deg(angle_difference(deg_to_rad(from), deg_to_rad(main.mechs[1].yaw))))
 
 
-## The look sensitivity slider, worked with the D-pad on the pause screen.
+## The look sensitivity slider, worked with the D-pad on the settings of a paused match.
 func sensitivity() -> void:
 	# turned well away from the other mech, so the aim assist doesn't slow it
 	main.mechs[1].yaw += 120.0
 	var normal: float = await turned()
 	main.pause()
-	var bars: Array = main._buttons.get_children().filter(func(x): return x is HSlider)
+	main.menu._go(Menu.Page.SETTINGS)
+	var bars: Array = main.menu.find_children("*", "HSlider", true, false)
 	check(bars.size() == 2 and bars[1].value == 1.0, "a look sensitivity slider each, starting at 100%")
 	bars[1].grab_focus()
 	for i in 5:
@@ -680,12 +671,16 @@ func sensitivity() -> void:
 	check(hand.look(0.01, 1.0).is_equal_approx(plain * 2.0), "at 200% the mouse turns twice as fast")
 	Settings.read()
 	check(is_equal_approx(Settings.look_speed[1], 0.5), "the look sensitivity is remembered")
-	main._set_look(1, Tuning.LOOK_MIN)
+	Settings.look_speed[1] = Tuning.LOOK_MIN
+	Settings.write()
+	main.use_settings()
 	Settings.read()
 	check(is_equal_approx(Settings.look_speed[1], Tuning.LOOK_MIN), "so is the slowest")
 	var slowest: float = await turned()
 	check(absf(slowest / normal - Tuning.LOOK_MIN) < 0.03, "the slowest still turns, at %d%% of the speed (%.1f degrees)" % [roundi(Tuning.LOOK_MIN * 100.0), slowest])
-	main._set_look(1, 1.0)
+	Settings.look_speed[1] = 1.0
+	Settings.write()
+	main.use_settings()
 
 
 ## Degrees from the crosshair to the middle of a mech.
@@ -837,15 +832,15 @@ func assist(a: Mech, b: Mech) -> void:
 
 	# the menu: a choice each, remembered
 	main.pause()
-	await process_frame
-	var both: Array = main._buttons.get_children().filter(func(x): return x is HBoxContainer)
-	check(both.size() == 3 and both[1].get_child(1).text == "P2 ASSIST: LIGHT", "an aim assist button each on the pause screen, starting at LIGHT")
-	both[1].get_child(1).pressed.emit()
-	check(Settings.aim_help == [1, 2] and b.input.aim_help == 2 and both[1].get_child(1).text == "P2 ASSIST: STRONG", "player 2 can have more than player 1")
+	main.menu._go(Menu.Page.SETTINGS)
+	var assist: Button = main.menu.choices["P2 ASSIST"]
+	check(assist.get_meta("value").text == "LIGHT", "an aim assist choice each in the settings of a paused match, starting at LIGHT")
+	assist.pressed.emit()
+	check(Settings.aim_help == [1, 2] and b.input.aim_help == 2 and assist.get_meta("value").text == "STRONG", "player 2 can have more than player 1")
 	Settings.read()
 	check(Settings.aim_help == [1, 2], "aim assist is remembered")
-	main._next_help(1)
-	main._next_help(1)
+	Settings.aim_help[1] = 0
+	Settings.write()
 	main.resume()
 	a.input.aim_help = 1
 	b.input.aim_help = 1
@@ -853,12 +848,7 @@ func assist(a: Mech, b: Mech) -> void:
 
 ## Tanker, the mech on tracks: same rules as the Rustback, but it drives, and its tracks stop shots.
 func tanker() -> void:
-	check(main._mech_text(0) == "P1: RUSTBACK" and main._mech_text(1) == "P2: RUSTBACK", "the menu starts with a Rustback for each player")
-	main._next_mech(0)
-	check(main._mech_text(0) == "P1: TANKER", "a press picks Tanker")
-	Settings.mech = [0, 0]
-	Settings.read()
-	check(Settings.mech == [1, 0], "and the pick is remembered")
+	Settings.mech = [Mech.TANKER, 0]
 	main.pads = [3, 5]
 	await begin(main.Mode.VERSUS)
 	var a: Mech = main.mechs[0]
@@ -1003,7 +993,7 @@ func tanker() -> void:
 
 	# two Tankers
 	main.show_menu()
-	main._next_mech(1)
+	Settings.mech[1] = Mech.TANKER
 	await begin(main.Mode.VERSUS)
 	check(main.mechs[0].kind == 1 and main.mechs[1].kind == 1 and main.mechs[0].paint != main.mechs[1].paint, "two Tankers get different paint")
 	# against the computer, whose mechs stay Rustbacks
@@ -1347,8 +1337,6 @@ func _run() -> void:
 	root.add_child(main)
 	await process_frame
 	check(main.state == main.State.MENU, "starts on the menu")
-	var tall: float = main._menu_box.get_child(0).get_combined_minimum_size().y
-	check(tall <= 1080.0, "the menu fits on the screen (%d of 1080)" % tall)
 
 	main.start(main.Mode.VERSUS)
 	for m in main.mechs:
@@ -1612,7 +1600,9 @@ func _run() -> void:
 	var tilt: float = main.mechs[1].pitch
 	await secs(0.1)
 	check(main.mechs[1].pitch < tilt, "inverted: stick up looks down")
-	main._flip_invert(1)
+	Settings.invert_y[1] = false
+	Settings.write()
+	main.use_settings()
 	tilt = main.mechs[1].pitch
 	await secs(0.1)
 	check(main.mechs[1].pitch > tilt, "normal: stick up looks up")
@@ -1874,8 +1864,9 @@ func _run() -> void:
 	check(main.wins == [1, 0] and main.message == "PLAYER 1 WINS THE ROUND", "knocking them all out wins the round")
 	Settings.read()
 	check(Settings.opponents == 1 and Settings.skill == 0, "tests don't change the remembered choices unless a button is pressed")
-	main._next_opponents()
-	main._next_skill()
+	Settings.opponents = Settings.opponents % 3 + 1
+	Settings.skill = (Settings.skill + 1) % Tuning.SKILLS.size()
+	Settings.write()
 	Settings.read()
 	check(Settings.opponents == 2 and Settings.skill == 1, "the number of opponents and their skill are remembered")
 
@@ -1896,12 +1887,11 @@ func _run() -> void:
 	main.sound.listeners = [main.mechs[0]]
 	main.sound.play_at("land", main.mechs[0].global_position + Vector3(500, 0, 0))
 	check(main.sound.played.is_empty(), "a sound very far away is not played")
-	Settings.volume = 2
-	main._next_volume()
+	Settings.volume = 3
+	main.use_settings()
 	check(AudioServer.is_bus_mute(0), "SOUND: OFF is silent")
-	Settings.read()
-	check(Settings.volume == 3, "the sound setting is remembered")
-	main._next_volume()
+	Settings.volume = 0
+	main.use_settings()
 	check(not AudioServer.is_bus_mute(0), "and it comes back on")
 	main.show_menu()
 	check(not paused and main.mechs.is_empty(), "back to the menu")

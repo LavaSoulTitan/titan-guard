@@ -1,5 +1,5 @@
 extends Node
-## Runs everything: the start menu, the split screen, the rounds and the pause screen.
+## Runs everything: the matches, the split screen, the rounds and who has which controller. The screens with buttons are in menu.gd.
 
 enum State { MENU, COUNTDOWN, FIGHT, ROUND_END, MATCH_END }
 enum Mode { VERSUS, COMPUTER, PRACTICE, TEAM }      # 2 players; 1 player against the computer; targets; 2 players against the computer
@@ -42,11 +42,7 @@ var _split: Control
 var _overlay: Control
 var _touch: TouchControls      # the tablet's on-screen controls, or null
 var _watch: ScreenWatch        # keeps the tablet from slowing down, or null
-var _menu: Control
-var _menu_box: Control
-var _buttons: VBoxContainer
-var _title: Label
-var _note: Label
+var menu := Menu.new()
 
 
 func _ready() -> void:
@@ -67,6 +63,7 @@ func _ready() -> void:
 # ---------- a match ----------
 
 func start(what: Mode) -> void:
+	menu.close()                  # first, so that its deck is gone before the match makes one
 	_clear()
 	mode = what
 	solo = mode in [Mode.COMPUTER, Mode.PRACTICE]
@@ -94,7 +91,7 @@ func start(what: Mode) -> void:
 	arena.broke.connect(blasts.wreck)
 	arena.broke.connect(func(at: Vector3, _size: Vector3, _push: Vector3): sound.play_at("crate_break", at))
 	for i in people:
-		_add_mech("PLAYER %d" % (i + 1), i, COLOURS[i], _paint(i), Settings.mech[i], Settings.left[i])
+		_add_mech("PLAYER %d" % (i + 1), i, COLOURS[i], paint_of(i), Settings.mech[i], Settings.left[i])
 	if solo:
 		mechs[0].cam = Tuning.CAM_SOLO
 	if mode == Mode.VERSUS:
@@ -124,7 +121,6 @@ func start(what: Mode) -> void:
 		views.append(v)
 	_back.visible = not views[0].whole
 	_layout()
-	_menu.visible = false
 	_set_paused(false)
 	_start_round()
 	if _watch:
@@ -132,8 +128,8 @@ func start(what: Mode) -> void:
 
 
 ## A player's mech wears its own paint. If both players pick the same mech, player 2 gets its second paint.
-func _paint(i: int) -> Color:
-	var twin: bool = i == 1 and not solo and Settings.mech[0] == Settings.mech[1]
+func paint_of(i: int, alone := solo) -> Color:
+	var twin: bool = i == 1 and not alone and Settings.mech[0] == Settings.mech[1]
 	return Mech.KINDS[Settings.mech[i]].paint[1 if twin else 0]
 
 
@@ -304,8 +300,8 @@ func _end_match() -> void:
 	state = State.MATCH_END
 	message = ""
 	_show_touch()
-	_show_buttons("%s THE MATCH!" % _winner_text(0 if wins[0] > wins[1] else 1), [
-		["PLAY AGAIN", start.bind(mode)], ["MAIN MENU", show_menu]])
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	menu.match_end("%s THE MATCH!" % _winner_text(0 if wins[0] > wins[1] else 1))
 
 
 ## Practice targets: one stands still, two walk from side to side. They never shoot.
@@ -375,25 +371,23 @@ func _on_pad(device: int, connected: bool) -> void:
 				if playing:
 					pause("%s: CONTROLLER SWITCHED OFF" % m.name)
 	_show_touch()
-	_note.text = _pad_note()
-	if Tablet.on and state == State.MENU:
-		show_menu()               # the two player buttons are only there with two controllers
+	menu.refresh()                # it says which controllers were found
 
 
 func _pad_in_use(device: int) -> bool:
 	return mechs.any(func(m): return m.input.pad == device)
 
 
-func _pad_note() -> String:
+func pad_note() -> String:
 	if Tablet.on:
-		return ["Two Xbox controllers switched on add buttons for 2 players.", "1 controller found: it plays instead of the touch controls."][pads.size()] if pads.size() < 2 else "2 controllers found."
+		return "Controller found: it plays instead of the touch controls." if pads.size() > 0 else ""
 	match pads.size():
-		0: return "No controllers found. Switch on two Xbox controllers to play with 2 players."
-		1: return "1 controller found. 2 players: player 1 uses the keyboard and mouse, player 2 the controller."
+		0: return "No controllers found. Switch on two to play with 2 players."
+		1: return "1 controller found. With 2 players it is player 2's, and player 1 has the keyboard and mouse."
 	return "2 controllers found: one each. The first one switched on is player 1."
 
 
-# ---------- menus and pause ----------
+# ---------- menu and pause ----------
 
 func _input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and not mechs.is_empty():
@@ -412,6 +406,9 @@ func _input(event: InputEvent) -> void:
 
 
 func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST and menu.visible:
+		menu.back()
+		return
 	# leaving the app, or the tablet's Back button
 	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_WM_GO_BACK_REQUEST] and state in [State.COUNTDOWN, State.FIGHT] and not paused:
 		pause()
@@ -419,11 +416,11 @@ func _notification(what: int) -> void:
 
 func pause(why := "PAUSED") -> void:
 	_set_paused(true)
-	_show_buttons(why, [["CARRY ON", resume], ["MAIN MENU", show_menu]], true)
+	menu.pause(why)
 
 
 func resume() -> void:
-	_menu.visible = false
+	menu.close()
 	_set_paused(false)
 
 
@@ -439,15 +436,8 @@ func show_menu() -> void:
 	state = State.MENU
 	message = ""
 	_show_touch()
-	var alone := Tablet.on and pads.size() < 2      # on the tablet's own screen there is one player
-	# each player's mech, and what it carries on its left side (until there is a garage)
-	var who := [[_mech_text.bind(0, true), _next_mech.bind(0), _left_text.bind(0, true), _next_left.bind(0)]] if alone else [
-		[_mech_text.bind(0), _next_mech.bind(0), _mech_text.bind(1), _next_mech.bind(1)],
-		[_left_text.bind(0), _next_left.bind(0), _left_text.bind(1), _next_left.bind(1)]]
-	var two := [] if alone else [["2P VERSUS", start.bind(Mode.VERSUS), "2P TEAM", start.bind(Mode.TEAM)]]
-	_show_buttons("TITAN GUARD", who + two + [["1 PLAYER", start.bind(Mode.COMPUTER)],
-		[_opponents_text, _next_opponents, _skill_text, _next_skill],      # side by side, or the menu gets taller than the screen
-		["PRACTICE", start.bind(Mode.PRACTICE)], ["QUIT", get_tree().quit]], true)
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	menu.home()
 
 
 func _clear() -> void:
@@ -465,193 +455,15 @@ func _clear() -> void:
 		_world = null
 
 
-## rows: ["TEXT", what it does] is a big button. [what it says, what changes it] (two
-## functions) is a small button for a choice, which stays on screen and shows the new choice.
-## Four functions are two such choices side by side, one for each player, and two big buttons fit side by side too.
-func _show_buttons(title: String, rows: Array, options := false) -> void:
-	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	_title.text = title
-	_note.text = _pad_note()
-	for b in _buttons.get_children():
-		_buttons.remove_child(b)
-		b.queue_free()
-	var first: Control = null      # the first big button
-	for r in rows:
-		if r[0] is Callable:
-			if r.size() == 4:
-				_pair(r[0], r[1], r[2], r[3])
-			else:
-				_choice(r[0], r[1])
-			continue
-		var to: Container = _buttons
-		if r.size() == 4:
-			to = HBoxContainer.new()
-			to.add_theme_constant_override("separation", 14)
-			_buttons.add_child(to)
-		for i in range(0, r.size(), 2):
-			var b := Button.new()
-			b.text = r[i]
-			b.custom_minimum_size = Vector2(223 if r.size() == 4 else 460, 70)
-			b.add_theme_font_size_override("font_size", 30)
-			b.pressed.connect(sound.play.bind("click"))
-			b.pressed.connect(r[i + 1], CONNECT_DEFERRED)
-			to.add_child(b)
-			if first == null:
-				first = b
-	if options:
-		var rows_for := 1 if (solo and state != State.MENU) or (Tablet.on and pads.size() < 2) else 2
-		if rows_for == 1:
-			_choice(_invert_text.bind(0, true), _flip_invert.bind(0))
-			_look_slider(0)
-			_choice(_help_text.bind(0, true), _next_help.bind(0))
-		else:                  # side by side, or the menu gets taller than the screen
-			_pair(_invert_text.bind(0), _flip_invert.bind(0), _invert_text.bind(1), _flip_invert.bind(1))
-			_look_slider(0)
-			_look_slider(1)
-			_pair(_help_text.bind(0), _next_help.bind(0), _help_text.bind(1), _next_help.bind(1))
-		var loud := func(): return "SOUND: " + Settings.VOLUMES[Settings.volume][0]
-		var effects := func(): return "EFFECTS: " + Blasts.LEVELS[Settings.effects].name
-		if Tablet.on:
-			_pair(loud, _next_volume, func(): return "PICTURE: " + Tablet.PICTURES[Settings.picture].name, _next_picture)
-			if state == State.MENU and pads.size() < 2:      # the speed test sits with what it measures
-				_pair(effects, _next_effects, func(): return "SPEED TEST", _speed_test)
-			else:
-				_choice(effects, _next_effects)
-		else:
-			_pair(loud, _next_volume, effects, _next_effects)
-	_menu.visible = true
-	first.grab_focus()
-
-
-## How high a small button is: on the tablet big enough for a finger, unless two controllers add more rows.
-func _row() -> int:
-	return 66 if Tablet.on and pads.size() < 2 else 50
-
-
-## Two choices side by side, one for each player.
-func _pair(says_1: Callable, change_1: Callable, says_2: Callable, change_2: Callable) -> void:
-	var pair := HBoxContainer.new()
-	pair.add_theme_constant_override("separation", 14)
-	_buttons.add_child(pair)
-	_choice(says_1, change_1, pair)
-	_choice(says_2, change_2, pair)
-
-
-func _choice(says: Callable, change: Callable, pair: Node = null) -> void:
-	var b := Button.new()
-	b.text = says.call()
-	b.custom_minimum_size = Vector2(223 if pair else 460, _row())
-	b.add_theme_font_size_override("font_size", 22)
-	b.pressed.connect(func():
-		change.call()
-		sound.play("click")
-		b.text = says.call())
-	(pair if pair else _buttons).add_child(b)
-
-
-## A bar that fills up, as big as a small button: left and right (or dragging it) change it.
-func _look_slider(i: int) -> void:
-	var s := HSlider.new()
-	s.min_value = Tuning.LOOK_MIN
-	s.max_value = Tuning.LOOK_MAX
-	s.step = Tuning.LOOK_STEP
-	s.value = Settings.look_speed[i]
-	s.custom_minimum_size = Vector2(460, _row())
-	for part in [["slider", Color("1a1d26")], ["grabber_area", Color("3a4a68")], ["grabber_area_highlight", Color("4a6494")]]:
-		var box := StyleBoxFlat.new()
-		box.bg_color = part[1]
-		box.set_corner_radius_all(3)
-		box.content_margin_top = _row() / 2.0
-		box.content_margin_bottom = _row() / 2.0
-		s.add_theme_stylebox_override(part[0], box)
-	var handle := GradientTexture2D.new()
-	handle.gradient = Gradient.new()
-	handle.gradient.colors = [Color("dfe6f2"), Color("dfe6f2")]
-	handle.width = 8
-	handle.height = _row()
-	for icon in ["grabber", "grabber_highlight", "grabber_disabled"]:
-		s.add_theme_icon_override(icon, handle)
-	var l := _label(s, 22)
-	l.set_anchors_preset(Control.PRESET_FULL_RECT)
-	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	l.add_theme_constant_override("outline_size", 6)
-	l.add_theme_color_override("font_outline_color", Color("0b0e16"))
-	l.text = _look_text(i)
-	s.value_changed.connect(func(v: float):
-		_set_look(i, v)
-		sound.play("click")
-		l.text = _look_text(i))
-	# the same outline as a highlighted button
-	s.focus_entered.connect(s.queue_redraw)
-	s.focus_exited.connect(s.queue_redraw)
-	s.draw.connect(func():
-		if s.has_focus():
-			s.draw_style_box(s.get_theme_stylebox("focus", "Button"), Rect2(Vector2.ZERO, s.size)))
-	_buttons.add_child(s)
-
-
-func _look_text(i: int) -> String:
-	return "PLAYER %d LOOK SENSITIVITY: %d%%" % [i + 1, roundi(Settings.look_speed[i] * 100.0)]
-
-
-func _set_look(i: int, v: float) -> void:
-	Settings.look_speed[i] = v
-	Settings.write()
-	if i < mechs.size():
-		mechs[i].input.look_speed = v
-
-
-func _help_text(i: int, alone := false) -> String:
-	return ("AIM ASSIST: " if alone else "P%d ASSIST: " % (i + 1)) + Tuning.AIM_HELPS[Settings.aim_help[i]].name
-
-
-func _next_help(i: int) -> void:
-	Settings.aim_help[i] = (Settings.aim_help[i] + 1) % Tuning.AIM_HELPS.size()
-	Settings.write()
-	if i < mechs.size() and (i == 0 or not solo):
-		mechs[i].input.aim_help = Settings.aim_help[i]
-
-
-func _mech_text(i: int, alone := false) -> String:
-	return ("MECH: " if alone else "P%d: " % (i + 1)) + Mech.KINDS[Settings.mech[i]].name
-
-
-func _next_mech(i: int) -> void:
-	Settings.mech[i] = (Settings.mech[i] + 1) % Mech.KINDS.size()
-	Settings.write()
-
-
-func _left_text(i: int, alone := false) -> String:
-	return ("LEFT: " if alone else "P%d LEFT: " % (i + 1)) + Mech.LEFTS[Settings.left[i]]
-
-
-func _next_left(i: int) -> void:
-	Settings.left[i] = (Settings.left[i] + 1) % Mech.LEFTS.size()
-	Settings.write()
-
-
-func _opponents_text() -> String:
-	return "AGAINST: %d MECH%s" % [Settings.opponents, "" if Settings.opponents == 1 else "S"]
-
-
-func _next_opponents() -> void:
-	Settings.opponents = Settings.opponents % 3 + 1
-	Settings.write()
-
-
-func _skill_text() -> String:
-	return "SKILL: " + Tuning.SKILLS[Settings.skill].name
-
-
-func _next_skill() -> void:
-	Settings.skill = (Settings.skill + 1) % Tuning.SKILLS.size()
-	Settings.write()
-
-
-func _next_volume() -> void:
-	Settings.volume = (Settings.volume + 1) % Settings.VOLUMES.size()
-	Settings.write()
+## A setting was changed: use it from now on, also in a match that is paused.
+func use_settings() -> void:
 	sound.set_volume()
+	for i in mini(people, mechs.size()):
+		mechs[i].input.invert_y = Settings.invert_y[i]
+		mechs[i].input.look_speed = Settings.look_speed[i]
+		mechs[i].input.aim_help = Settings.aim_help[i]
+	for v in views:
+		v.set_picture()
 
 
 ## Half a minute of a fight that plays itself, drawn in different ways, to find out what slows the tablet down.
@@ -660,30 +472,6 @@ func _speed_test() -> void:
 	var t := SpeedTest.new()
 	t.main = self
 	_overlay.add_child.call_deferred(t)
-
-
-## How much smoke and wreckage a blast throws out.
-func _next_effects() -> void:
-	Settings.effects = (Settings.effects + 1) % Blasts.choices()
-	Settings.write()
-
-
-func _next_picture() -> void:
-	Settings.picture = (Settings.picture + 1) % Tablet.PICTURES.size()
-	Settings.write()
-	for v in views:
-		v.set_picture()
-
-
-func _invert_text(i: int, alone := false) -> String:
-	return ("UP/DOWN AIM: " if alone else "P%d AIM: " % (i + 1)) + ("INVERTED" if Settings.invert_y[i] else "NORMAL")
-
-
-func _flip_invert(i: int) -> void:
-	Settings.invert_y[i] = not Settings.invert_y[i]
-	Settings.write()
-	if i < mechs.size():
-		mechs[i].input.invert_y = Settings.invert_y[i]
 
 
 func _build_ui() -> void:
@@ -713,43 +501,16 @@ func _build_ui() -> void:
 		add_child(_touch)
 		_watch = ScreenWatch.new()
 		add_child(_watch)
-	_menu = ColorRect.new()
-	_menu.color = Color(0.04, 0.05, 0.09, 0.82)
-	_menu.set_anchors_preset(Control.PRESET_FULL_RECT)
-	add_child(_menu)
-	var centre := CenterContainer.new()
-	_menu.add_child(centre)
-	_menu_box = centre
-	var col := VBoxContainer.new()
-	col.add_theme_constant_override("separation", 26)
-	centre.add_child(col)
-	_title = _label(col, 64)
-	_buttons = VBoxContainer.new()
-	_buttons.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	_buttons.add_theme_constant_override("separation", 9)
-	col.add_child(_buttons)
-	_note = _label(col, 22)
-	_label(col, 22).text = "Left thumb: move, push further to sprint     Right thumb: drag to aim, also while holding FIRE or ROCKET" if Tablet.on else "Left stick: move, click it to sprint     Right stick: aim     RT: blaster     LT: rocket     A: jump     LB / RB: dodge left / right     X: reload     START: pause\n" \
-		+ "WASD: move     Mouse: aim     Left button: blaster     Right button: rocket     Space: jump     Shift: sprint     Q / E: dodge     R: reload     Esc: pause     F11: full screen"
+	menu.main = self
+	menu.visible = false
+	add_child(menu)
 	_split.resized.connect(_layout)
 	_layout()
-
-
-func _label(to: Node, font_size: int) -> Label:
-	var l := Label.new()
-	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	l.add_theme_font_size_override("font_size", font_size)
-	to.add_child(l)
-	return l
 
 
 ## Side by side with a thin gap, or one view over the whole screen.
 func _layout() -> void:
 	var s := _split.size
-	# the menu is laid out for a 1080 high screen, then scaled (so it isn't tiny on a 4K one)
-	var k := maxf(s.y / 1080.0, 0.1)
-	_menu_box.scale = Vector2(k, k)
-	_menu_box.size = s / k
 	var gap := 4.0
 	for i in views.size():
 		var w := s.x if views.size() == 1 else floorf((s.x - gap) / 2.0)

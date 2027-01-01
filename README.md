@@ -34,8 +34,8 @@ Crouched, the mech is about a metre lower and slower, so shots at its head go ov
 Jumping, sprinting or dodging stands it up again.
 
 ## Pick a mech
-The two small buttons at the top of the main menu, **P1** and **P2**, show each player's mech. Highlight one and press
-A to change it. The choice is remembered. On the tablet's touch screen there is one button, **MECH**.
+Both players' mechs stand on the home screen. Choose **GARAGE** there to change them: **MECH** is which one, and
+**LEFT SIDE** is what it carries on its left. The choices are remembered. On the tablet's touch screen there is one mech.
 
 - **RUSTBACK** walks on two legs.
 - **TANKER** drives on two tank tracks. The tracks turn to the way it drives while its body keeps aiming, and when it
@@ -49,15 +49,19 @@ louder the harder it hits.
 Both have the same speed, jump, dodge, health and blaster, so a match between them is fair. If both players pick the
 same mech, player 2's is painted another colour.
 
-Up/down aiming is inverted (stick up looks down). Each player can change it on the main menu or the pause screen.
+## Settings
+Choose **SETTINGS** on the home screen or the pause screen. Left and right change a choice, A gives the next one, and B goes
+back. **SHOW THE CONTROLS** lists every button.
 
-**LOOK SENSITIVITY** on the same screens is a slider for each player: how fast the stick or the mouse turns the view.
+**UP / DOWN AIM** starts inverted (stick up looks down). Each player can change it.
+
+**LOOK SENSITIVITY** is a slider for each player: how fast the stick or the mouse turns the view.
 Highlight it and push left for slower or right for faster (10% to 200%, 100% is the normal speed), or drag it with the mouse.
 
-**AIM ASSIST** on the same screens is each player's own choice: OFF, LIGHT, STRONG or MAX. The crosshair slows down near an
+**AIM ASSIST** is each player's own choice: OFF, LIGHT, STRONG or MAX. The crosshair slows down near an
 opponent and is gently drawn to them. On MAX, near misses also curve in. It works with controllers and touch, not the mouse.
 
-**SOUND** on the same screens switches between loud, medium, quiet and off.
+**SOUND** switches between loud, medium, quiet and off.
 
 With one controller, player 2 has it and player 1 uses the keyboard and mouse.
 
@@ -65,10 +69,10 @@ With one controller, player 2 has it and player 1 uses the keyboard and mouse.
 `tools\build_android.ps1` makes the tablet app. It is played with touch:
 - **Left thumb:** move. The stick appears where the thumb lands; push well past its ring to sprint.
 - **Right thumb:** drag anywhere to aim. FIRE, ROCKET (or HAMMER), RELOAD, JUMP, CROUCH and the two DODGE arrows are buttons, and you can drag from them too.
-- The pause button is next to the clock. **PICTURE** on the menu or pause screen chooses FAST, MEDIUM or SHARP.
+- The pause button is next to the clock. **PICTURE** in the settings chooses FAST, MEDIUM or SHARP.
   **EFFECTS** starts on LOW there.
 
-A connected controller replaces the touch controls, and two controllers add 2P VERSUS and 2P TEAM.
+The tablet is for one player: 1 PLAYER and PRACTICE. A connected controller replaces the touch controls.
 
 ## Rules
 Best of 3 rounds, 90 seconds each, 200 health. Knock the other mech out, or have more
@@ -82,17 +86,17 @@ slowly and speeds up, so it can be dodged. Where it lands it does up to 30 damag
 none beyond 6.5 metres or behind cover, and it shoves every mech near it, yours too. Crates break after eight blaster shots or
 one rocket nearby, and are back next round.
 
-**LEFT** on the menu puts a hammer on the left arm in place of the rocket pod, for each player. LT raises it, then the
+**LEFT SIDE** in the garage puts a hammer on the left arm in place of the rocket pod, for each player. LT raises it, then the
 swing throws your mech about 4 metres forward and the blow lands straight ahead of it, on what is in front of the mech itself (not the
 crosshair) within about 7 metres: 45 damage, a hard shove, and one blow smashes a crate. You can see it coming, so a dodge gets clear. Hold LT to
 keep swinging.
 
-**EFFECTS** on the menu and pause screen chooses how much fire, smoke and wreckage a blast throws out: LOW, FULL or
+**EFFECTS** in the settings chooses how much fire, smoke and wreckage a blast throws out: LOW, FULL or
 MAX. MAX is for a PC with a strong graphics card: rockets leave thin lines of smoke, and blasts are a flash, a ring of dust and
 drifting smoke. The tablet has LOW and FULL.
 
 ## 2 players
-**2P VERSUS** is a match against each other. **2P TEAM** is both of you against the computer, with the same AGAINST and
+**2 PLAYERS** is a match against each other. **TEAM** is both of you against the computer, with the same AGAINST and
 SKILL choices as 1 PLAYER (below).
 - The computer's mechs share themselves out between you, and are tougher than against one player (360, 200 or 140 health
   each for 1, 2 or 3 of them).
