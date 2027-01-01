@@ -126,25 +126,39 @@ func pc() -> void:
 	await fits("the garage")
 	var bays: Array = menu._bays
 	var half: float = menu._box.size.x / 2.0
-	check(bays.size() == 2 and bays[0][1].text == "RUSTBACK" and menu._tags.is_empty(), "each player has a half of the garage, with the mech's name on it")
+	check(bays.size() == 2 and says("P1 MECH") == "RUSTBACK" and menu._tags.is_empty(), "each player has a half of the garage, with the mech's name above it")
 	var fit := true
 	var stand := true
+	var beside := true
 	var stood := []
 	for i in 2:
-		var rows: Control = bays[i][2]
+		var bay: Dictionary = bays[i]
 		var feet: Vector2 = menu._stage.feet(i) / menu._k()
 		stood.append(feet)
-		fit = fit and rows.position.x >= half * i and rows.position.x + rows.size.x <= half * (i + 1)
-		fit = fit and rows.position.y > bays[i][0].position.y + bays[i][0].size.y and rows.position.y + rows.size.y <= menu._col.position.y
-		stand = stand and feet.x > half * i + 200.0 and feet.x < half * (i + 1) - 200.0 and feet.y > 300.0 and feet.y < rows.position.y
-	check(fit, "each player's panels fit in their half, between the name and BACK")
-	check(stand, "each mech stands in its player's half, feet above the panels")
+		for b: Control in bay.values():
+			fit = fit and b.position.x >= half * i and b.position.x + b.size.x <= half * (i + 1) and b.position.y >= 0.0 and b.position.y + b.size.y <= menu._col.position.y
+		for a: Control in bay.values():
+			for b: Control in bay.values():
+				fit = fit and (a == b or not a.get_rect().intersects(b.get_rect()))
+		# the mech's right is on our left; the name is above it and the back below
+		beside = beside and bay.right.position.x + bay.right.size.x < feet.x - 150.0 and bay.left.position.x > feet.x + 150.0
+		beside = beside and bay.mech.position.y < bay.left.position.y and bay.back.position.y > feet.y and absf(bay.back.position.x + bay.back.size.x / 2.0 - feet.x) < 5.0
+		stand = stand and feet.x > half * i + 200.0 and feet.x < half * (i + 1) - 200.0 and feet.y > 300.0 and feet.y < menu._col.position.y
+	check(fit, "each player's selectors fit in their half, above DONE, and none covers another")
+	check(beside, "each selector is beside its part: the sides at the hips clear of the body, the back under the feet")
+	check(stand, "each mech stands in its player's half")
 	var st: MenuStage = menu._stage
 	var turns: Array = st.models.map(func(m): return wrapf(m.rotation.y - atan2(MenuStage.GARAGE_EYE.x - m.position.x, MenuStage.GARAGE_EYE.z - m.position.z), 0.0, TAU))
 	check(absf(stood[0].x - half * 0.5) < 60.0 and absf(stood[1].x - half * 1.5) < 60.0 and absf(turns[0] - turns[1]) < 0.001, "each mech is in the middle of its bay, and both are seen from the same angle")
 	check(st._bay != null and not st._arena.visible and st.camera.environment == st._bay.env and st._bay.env.volumetric_fog_enabled, "on PC they stand in the hangar, with haze in its lamps")
 	await press(JOY_BUTTON_A)
-	check(bays[0][1].text == "TANKER", "and the name follows the pick")
+	bays[0].back.grab_focus()
+	await frames(90)
+	var shown: float = wrapf(st.models[0].rotation.y - atan2(MenuStage.GARAGE_EYE.x - st.models[0].position.x, MenuStage.GARAGE_EYE.z - st.models[0].position.z), 0.0, TAU)
+	check(absf(angle_difference(shown, turns[0] + deg_to_rad(MenuStage.GARAGE_BACK))) < 0.05, "on BACK the mech turns round to show its back")
+	bays[0].mech.grab_focus()
+	await frames(90)
+	check(absf(angle_difference(st.models[0].rotation.y, st._facing(st.models[0], 0))) < 0.05 and not st._backs[0], "and turns to the front again afterwards")
 	check(Settings.mech == [1, 0] and says("P1 MECH") == "TANKER" and menu._stage.models[0].get_child(0) is TankerModel, "a press picks Tanker, and it stands on the deck at once")
 	menu.choices["P2 LEFT"].pressed.emit()
 	check(Settings.left == [0, 1] and menu._stage.models[1].get_child(0).hammer != null and says("P2 LEFT") == "HAMMER", "player 2 gets the hammer")
@@ -236,8 +250,8 @@ func tablet() -> void:
 	check(says("1 PLAYER SKILL") == Tuning.SKILLS[(1) % Tuning.SKILLS.size()].name, "a tap changes the skill")
 	menu._go(Menu.Page.GARAGE)
 	await fits("the tablet's garage")
-	check(not menu.choices.has("P2 MECH") and menu._bays.size() == 1 and menu._bays[0][2].position.x > menu._box.size.x / 2.0
-		and menu._stage.feet(0).x < menu.size.x / 2.0, "one player picks in the garage: the mech on the left, its panels on the right")
+	check(not menu.choices.has("P2 MECH") and menu._bays.size() == 1 and absf(menu._stage.feet(0).x - menu.size.x / 2.0) < 40.0
+		and menu._bays[0].left.position.x > menu._stage.feet(0).x / menu._k(), "one player picks in the garage: the mech in the middle, its selectors round it")
 	var air: Environment = menu._stage._bay.env
 	check(menu._stage.camera.environment == air and not (air.volumetric_fog_enabled or air.ssao_enabled or air.glow_enabled or air.ssr_enabled), "the tablet's garage is the plain studio, with nothing that costs it speed")
 	menu._go(Menu.Page.SETTINGS)

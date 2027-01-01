@@ -29,7 +29,7 @@ var _left_shade := TextureRect.new()
 var _box := Control.new()      # everything with words, 1080 high
 var _col: VBoxContainer
 var _tags: Array = []
-var _bays: Array = []          # the garage: [name and player, the mech's name, its rows] for each player
+var _bays: Array = []          # the garage: each player's selectors: mech, left, right, back
 var _split: ColorRect          # the line between two players' halves of the garage
 var _strip: Control
 var _bold: Font = load("res://fonts/chakra_petch_700.woff2")
@@ -156,43 +156,58 @@ func _home() -> void:
 	_buttons([["GARAGE", _go.bind(Page.GARAGE)], ["SETTINGS", _go.bind(Page.SETTINGS)], ["QUIT", get_tree().quit]])
 
 
-## Each player picks a mech and what it carries in each of its three places (the parent's pick E): the mech stands big on
-## that player's half of the screen and wears it at once, with a panel for each place under it. _layout puts them there.
+## Each player picks a mech and what it carries in each of its three places. The mech stands big in the middle of that
+## player's part of the screen and wears it at once, with a small selector beside each place (the parent, 2027-01-01,
+## after trying them stacked under the mech): the player's own and the mech's name above, the two sides at its hips, the
+## back under its feet. While the back is being chosen the mech turns round to show it. _put_bays puts them there.
 const BACKS := ["EMPTY"]       # nothing goes on the back yet
-const SLOT := 84.0             # how high one of those panels is
+const SLOT := 70.0             # how high a selector is
+const CHIP := 265.0            # and how wide
 func _garage() -> void:
 	for i in _people():
-		var head := PanelContainer.new()
-		head.mouse_filter = MOUSE_FILTER_IGNORE
-		head.add_theme_stylebox_override("panel", _style(CARD, Color("3d4f70"), 2, 24, 6))
-		_box.add_child(head)
-		var lines := VBoxContainer.new()
-		lines.add_theme_constant_override("separation", -12)
-		head.add_child(lines)
-		var called := _label(lines, "", 60)
-		called.add_theme_font_override("font", _bold)
-		_label(lines, "PLAYER %d" % (i + 1), 28, PLAYERS[i])
-		var rows := VBoxContainer.new()
-		rows.add_theme_constant_override("separation", 10)
-		_box.add_child(rows)
 		var p := "P%d " % (i + 1)
-		_slot(rows, "", "MECH", p + "MECH", Mech.KINDS.map(func(k): return k.name), func(): return Settings.mech, i)
-		_slot(rows, "LT", "LEFT SIDE", p + "LEFT", Mech.PARTS, func(): return Settings.left, i)
-		_slot(rows, "RT", "RIGHT SIDE", p + "RIGHT", Mech.PARTS, func(): return Settings.right, i)
-		_slot(rows, "", "BACK", p + "BACK", BACKS, func(): return [0, 0], i)
-		_bays.append([head, called, rows])
+		var bay := {}
+		bay.mech = _slot(_box, "", "PLAYER %d" % (i + 1), p + "MECH", Mech.KINDS.map(func(k): return k.name), func(): return Settings.mech, i, PLAYERS[i])
+		bay.left = _slot(_box, "LT", "LEFT SIDE", p + "LEFT", Mech.PARTS, func(): return Settings.left, i)
+		bay.right = _slot(_box, "RT", "RIGHT SIDE", p + "RIGHT", Mech.PARTS, func(): return Settings.right, i)
+		bay.back = _slot(_box, "", "BACK", p + "BACK", BACKS, func(): return [0, 0], i)
+		for b: Button in bay.values():
+			b.size_flags_horizontal = SIZE_FILL
+		bay.back.focus_entered.connect(_show_back.bind(i, true))
+		bay.back.focus_exited.connect(_show_back.bind(i, false))
+		_bays.append(bay)
 	if _people() == 2:
 		_split = ColorRect.new()
 		_split.color = Color("0b1220")
 		_split.mouse_filter = MOUSE_FILTER_IGNORE
 		_box.add_child(_split)
-	_name_bays()
-	_buttons([["BACK", back]])
+	_buttons([["DONE", back]])
 
 
-func _name_bays() -> void:
+func _show_back(i: int, on: bool) -> void:
+	if _stage:
+		_stage.show_back(i, on)
+
+
+## Each selector beside its part of the mech, wherever the mech is on this shape of screen.
+func _put_bays() -> void:
+	if not _stage or page != Page.GARAGE:
+		return
+	var k := _k()
 	for i in _bays.size():
-		_bays[i][1].text = Mech.KINDS[Settings.mech[i]].name
+		var bay: Dictionary = _bays[i]
+		var feet := _stage.on_screen(i, 0.0) / k
+		var hip := _stage.on_screen(i, 2.3) / k
+		for b: Button in bay.values():
+			b.size = Vector2(CHIP, SLOT)
+		bay.mech.size.x = CHIP + 70.0
+		bay.mech.position = Vector2(feet.x - bay.mech.size.x / 2.0, 18.0)
+		bay.right.position = Vector2(feet.x - 200.0 - CHIP, hip.y - SLOT / 2.0)       # the mech's right is on our left
+		bay.left.position = Vector2(feet.x + 200.0, hip.y - SLOT / 2.0)
+		bay.back.position = Vector2(feet.x - CHIP / 2.0, minf(feet.y + 30.0, _col.position.y - SLOT - 14.0))
+		var span := _box.size.x / _bays.size()      # each stays on its own player's part of the screen
+		for b: Button in bay.values():
+			b.position.x = clampf(b.position.x, span * i + 14.0, span * (i + 1) - 14.0 - b.size.x)
 
 
 func _settings() -> void:
@@ -424,15 +439,15 @@ func _row(to: Node, words: String, key: String, names: Array, read: Callable, ch
 
 
 ## A place on a mech in the garage: the button that uses it in a match, its name, and what is on it in big letters.
-func _slot(to: Node, badge: String, words: String, key: String, names: Array, list: Callable, i: int) -> void:
+func _slot(to: Node, badge: String, words: String, key: String, names: Array, list: Callable, i: int, colour := PALE) -> Button:
 	var b := _button(to, "", SLOT, 25, CARD)
 	var line := HBoxContainer.new()
 	line.mouse_filter = MOUSE_FILTER_IGNORE
-	line.add_theme_constant_override("separation", 18)
+	line.add_theme_constant_override("separation", 12)
 	b.add_child(line)
 	line.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	line.offset_left = 20
-	line.offset_right = -22
+	line.offset_left = 14
+	line.offset_right = -12
 	if badge != "" and main.pads.size() > 0:
 		var chip := PanelContainer.new()
 		chip.mouse_filter = MOUSE_FILTER_IGNORE
@@ -446,13 +461,14 @@ func _slot(to: Node, badge: String, words: String, key: String, names: Array, li
 	both.size_flags_vertical = SIZE_SHRINK_CENTER
 	both.add_theme_constant_override("separation", -8)
 	line.add_child(both)
-	_label(both, words, 21, PALE)
-	var value := _label(both, "", 33)
+	_label(both, words, 19, colour)
+	var value := _label(both, "", 29)
 	value.add_theme_font_override("font", _bold)
 	if names.size() > 1:
 		for arrow in ["‹", "›"]:
-			_label(line, arrow, 44, PALE).size_flags_vertical = SIZE_SHRINK_CENTER
-	_picker(b, key, value, names, func(): return int(list.call()[i]), func(v: int): list.call()[i] = v, Vector2(-120.0, -58.0))
+			_label(line, arrow, 40, PALE).size_flags_vertical = SIZE_SHRINK_CENTER
+	_picker(b, key, value, names, func(): return int(list.call()[i]), func(v: int): list.call()[i] = v, Vector2(-90.0, -40.0))
+	return b
 
 
 ## What makes a button a choice. A press or the right arrow gives the next one, left the one before; a tap or a click
@@ -507,7 +523,6 @@ func _changed() -> void:
 	for b in choices.values():
 		b.get_meta("say").call()
 	main.use_settings()
-	_name_bays()
 	if _stage:
 		_wear()
 		_put_tags()
@@ -681,17 +696,10 @@ func _layout() -> void:
 	if page == Page.GARAGE:        # BACK along the bottom, and each player's half above it
 		_col.size.x = 300.0
 		_col.position = Vector2((wide - 300.0) / 2.0, 1080.0 - HINT - tall.y - 10.0)
-		var half := wide / 2.0
-		var high := SLOT * 4.0 + 30.0
-		for i in _bays.size():
-			_bays[i][0].position = Vector2(half * i + 34.0, 28.0)
-			_bays[i][0].size = Vector2.ZERO
-			_bays[i][2].size = Vector2(half - 68.0, 0)
-			_bays[i][2].position = Vector2(half * i + 34.0, _col.position.y - 16.0 - high) if _bays.size() == 2 \
-				else Vector2(half + 34.0, (1080.0 - HINT - high) / 2.0)
 		if _split:
 			_split.size = Vector2(5, _col.position.y - 8.0)
-			_split.position = Vector2(half - 2.5, 0)
+			_split.position = Vector2(wide / 2.0 - 2.5, 0)
+		_put_bays.call_deferred()      # the picture behind gets its new size first
 	if _strip:
 		_strip.position = Vector2(0, 1080.0 - HINT)
 		_strip.size = Vector2(wide, HINT)

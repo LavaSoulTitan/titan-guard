@@ -34,9 +34,9 @@ Crouched, the mech is about a metre lower and slower, so shots at its head go ov
 Jumping, sprinting or dodging stands it up again.
 
 ## Pick a mech
-Both players' mechs stand on the home screen. Choose **GARAGE** there to change them: **MECH** is which one, and
+Both players' mechs stand on the home screen. Choose **GARAGE** there to change them. The selector above a mech picks which one, and
 **LEFT SIDE** and **RIGHT SIDE** are what it carries on each side: a blaster, a rocket pod, a hammer or a fist, in any
-pair, two the same if you like. Each trigger works its own side. **BACK** is empty for now. The choices are remembered. On the tablet's touch screen there is one mech.
+pair, two the same if you like. Each trigger works its own side. **BACK** is empty for now, and the mech turns round while you are on it. **DONE** leaves the garage. The choices are remembered. On the tablet's touch screen there is one mech.
 
 - **RUSTBACK** walks on two legs.
 - **TANKER** drives on two tank tracks. The tracks turn to the way it drives while its body keeps aiming, and when it

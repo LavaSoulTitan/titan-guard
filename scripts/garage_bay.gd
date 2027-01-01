@@ -15,6 +15,7 @@ uniform float rust = 0.4;
 uniform float metal = 0.5;
 uniform float plate = 3.0;
 uniform float wet = 0.0;
+uniform float tread = 0.0;      // metres between the raised bars of steel tread plate, or 0 for none
 varying vec3 wp;
 varying vec3 wn;
 void vertex() {
@@ -48,12 +49,25 @@ void fragment() {
 	ROUGHNESS = mix(clamp(0.5 + 0.45 * fine + r * 0.3, 0.0, 1.0), 0.05, puddle);
 	METALLIC = metal * (1.0 - r) * (1.0 - puddle);
 	float h = (mid * 0.6 + fine * 0.4) * (1.0 - puddle);
+	float deep = 0.12;
+	if (tread > 0.0 && wn.y > 0.5) {           // rows of short raised bars, every other one turned the other way
+		vec2 p = wp.xz / tread;
+		vec2 cell = floor(p);
+		vec2 f = fract(p) - 0.5;
+		float way = mod(cell.x + cell.y, 2.0) < 0.5 ? 0.7071 : -0.7071;
+		vec2 t = vec2(f.x * 0.7071 + f.y * way, f.y * 0.7071 - f.x * way);
+		float bar = smoothstep(0.46, 0.30, length(t * vec2(1.0, 3.4)));
+		h = h * 0.25 + bar;
+		deep = 0.5;
+		ALBEDO *= 0.75 + 0.55 * bar * (1.0 - r);          // the tops are scuffed bright, the gaps hold the dirt
+		ROUGHNESS = mix(ROUGHNESS, 0.28, bar * (1.0 - r));
+	}
 	vec3 dx = dFdx(VERTEX);
 	vec3 dy = dFdy(VERTEX);
 	vec3 r1 = cross(dy, NORMAL);
 	vec3 r2 = cross(NORMAL, dx);
 	float det = dot(dx, r1);
-	NORMAL = normalize(abs(det) * NORMAL - 0.12 * sign(det) * (dFdx(h) * r1 + dFdy(h) * r2));
+	NORMAL = normalize(abs(det) * NORMAL - deep * sign(det) * (dFdx(h) * r1 + dFdy(h) * r2));
 }"""
 
 var env := Environment.new()
@@ -123,6 +137,7 @@ func _hangar() -> void:
 	var dark := _worn("22262b", 0.5, 0.6, 0.0)
 	var steel := _worn("5a6066", 0.3, 0.8, 0.0)
 	var yellow := _worn("b98a1c", 0.5, 0.3, 0.0)
+	var deck := _worn("6a7076", 0.22, 0.9, 2.15, 0.0, 0.2)       # steel tread plate, for the turntables
 	_box(Vector3(0, -0.5, -4), Vector3(90, 1, 70), concrete)                       # the floor
 	_box(Vector3(0, 12, -14), Vector3(90, 26, 1), wall)                             # the back wall
 	_box(Vector3(0, 24.5, -4), Vector3(90, 1, 50), dark)                            # the roof
@@ -149,7 +164,7 @@ func _hangar() -> void:
 		number.position = Vector3(x, 17.2, -13.45)
 		add_child(number)
 		_round(Vector3(x, 0.05, 0), 4.6, 0.1, yellow)
-		_round(Vector3(x, 0.09, 0), 4.3, 0.1, steel)
+		_round(Vector3(x, 0.09, 0), 4.3, 0.1, deck)
 		# a service tower either side, cross-braced, with platforms, a rail and a work lamp
 		for hand: float in [-1.0, 1.0]:
 			var tx := x + hand * 4.9
@@ -201,8 +216,8 @@ func _hangar() -> void:
 		_box(Vector3(-30.0 + strip * 10.0, 23.7, -3.0), Vector3(5.0, 0.15, 0.5), tube)
 
 
-func _worn(colour: String, rust: float, metal: float, plate: float, wet := 0.0) -> ShaderMaterial:
-	var key := "%s %s %s %s %s" % [colour, rust, metal, plate, wet]
+func _worn(colour: String, rust: float, metal: float, plate: float, wet := 0.0, tread := 0.0) -> ShaderMaterial:
+	var key := "%s %s %s %s %s %s" % [colour, rust, metal, plate, wet, tread]
 	if not _mats.has(key):
 		var m := ShaderMaterial.new()
 		m.shader = _shader()
@@ -212,6 +227,7 @@ func _worn(colour: String, rust: float, metal: float, plate: float, wet := 0.0) 
 		m.set_shader_parameter("metal", metal)
 		m.set_shader_parameter("plate", plate)
 		m.set_shader_parameter("wet", wet)
+		m.set_shader_parameter("tread", tread)
 		_mats[key] = m
 	return _mats[key]
 
