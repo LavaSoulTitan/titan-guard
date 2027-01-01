@@ -54,7 +54,7 @@ const SUN := Vector2(-0.878, -0.549)      # how far a shadow reaches (x, z) for 
 ## The shadows of the cover and the wall, worked out once and laid on the deck as one flat shape.
 static func flat_shadows(arena: Arena) -> Node:
 	var boxes: Array = arena.standing().duplicate()
-	var h := Arena.HALF
+	var h := arena.half
 	for s in [-1.0, 1.0]:
 		boxes.append([Vector3(0, 0, s * (h.y + 0.5)), Vector3(h.x * 2.0 + 2.0, Arena.WALL_HIGH, 1)])
 		boxes.append([Vector3(s * (h.x + 0.5), 0, 0), Vector3(1, Arena.WALL_HIGH, h.y * 2.0 + 2.0)])
@@ -123,6 +123,7 @@ uniform float grain = 0.16;
 uniform bool mech = false;
 uniform int hidden_low = 0;       // the arena: which pieces are see-through now, one bit each
 uniform int hidden_high = 0;
+uniform int hidden_more = 0;      // a big arena has more than 60 pieces
 varying vec2 at;
 varying vec3 c;
 void vertex() {
@@ -131,7 +132,7 @@ void vertex() {
 	at = (b.y > b.x && b.y > b.z ? w.xz : (b.x > b.z ? w.zy : w.xy)) * grain;
 	c = pow(COLOR.rgb, vec3(1.8)) + 0.015;
 	int id = int(UV.x + 0.5);
-	if (id > 0 && ((id <= 30 ? hidden_low >> (id - 1) : hidden_high >> (id - 31)) & 1) == 1) { VERTEX = vec3(0.0); }
+	if (id > 0 && ((id <= 30 ? hidden_low >> (id - 1) : id <= 60 ? hidden_high >> (id - 31) : hidden_more >> (id - 61)) & 1) == 1) { VERTEX = vec3(0.0); }
 	if (mech) { c = mix(c, mix(body, vec3(1.0), glow), 1.0 - COLOR.a); }
 }
 void fragment() {
@@ -144,6 +145,7 @@ const FLOOR := """shader_type spatial;
 render_mode vertex_lighting, specular_disabled;
 uniform sampler2D noise : repeat_enable, filter_linear_mipmap;
 uniform vec2 half_size;
+uniform vec3 ring;
 varying vec2 w;
 void vertex() { w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xz; }
 float line(float d, float t) { return 1.0 - smoothstep(t, t + fwidth(d) * 1.3, abs(d)); }
@@ -154,14 +156,14 @@ void fragment() {
 	vec2 l = smoothstep(vec2(0.4945) - aa * 1.3, vec2(0.4945), f);
 	float t = 1.0 - 0.25 * smoothstep(0.3, 0.8, texture(noise, w * 0.045).r) - 0.25 * smoothstep(0.3, 0.8, texture(noise, w * 0.19).r);
 	vec3 a = vec3(0.125, 0.160, 0.185) * mix(0.62, 1.2, t);
-	float r = length(w);
+	float r = length(w - ring.xy);
 	float e = max(abs(w.x) - half_size.x, abs(w.y) - half_size.y) + 5.0;
 	vec3 yellow = vec3(0.75, 0.42, 0.026) * mix(0.5, 1.1, t);
-	a = mix(a, yellow, max(line(r - 9.0, 0.18), line(e, 0.16)) * 0.85);
+	a = mix(a, yellow, max(line(r - ring.z, 0.18), line(e, 0.16)) * 0.85);
 	float s = (w.x + w.y) * 0.28;
 	float stripe = smoothstep(0.0, fwidth(s) * 1.3 + 0.01, abs(fract(s) - 0.5) - 0.25);
 	a = mix(a, mix(vec3(0.02), yellow, stripe), step(0.6, e) * step(e, 2.4) * 0.8);
-	a = mix(a, vec3(0.6) * t, line(w.y, 0.12) * step(9.0, r) * step(e, 0.0) * 0.6);
+	a = mix(a, vec3(0.6) * t, line(w.y, 0.12) * step(ring.z, r) * step(e, 0.0) * 0.6);
 	ALBEDO = a * (1.0 - max(l.x, l.y) * 0.6);
 }"""
 
@@ -236,14 +238,18 @@ static func join_arena(arena: Arena, solid: Dictionary) -> Array:
 static func hide_pieces(all: MeshInstance3D, pieces: Array, hidden: Array) -> void:
 	var low := 0
 	var high := 0
+	var more := 0
 	for b in hidden:
 		var i := pieces.find(b)
-		if i >= 30:
+		if i >= 60:
+			more |= 1 << (i - 60)
+		elif i >= 30:
 			high |= 1 << (i - 30)
 		elif i >= 0:
 			low |= 1 << i
 	all.material_override.set_shader_parameter("hidden_low", low)
 	all.material_override.set_shader_parameter("hidden_high", high)
+	all.material_override.set_shader_parameter("hidden_more", more)
 
 
 static func paint() -> ShaderMaterial:

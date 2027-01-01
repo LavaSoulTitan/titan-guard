@@ -73,7 +73,7 @@ With one controller, player 2 has it and player 1 uses the keyboard and mouse.
 - The pause button is next to the clock. **PICTURE** in the settings chooses FAST, MEDIUM or SHARP.
   **EFFECTS** starts on LOW there.
 
-The tablet is for one player: 1 PLAYER and PRACTICE. A connected controller replaces the touch controls.
+The tablet is for one player: 1 PLAYER, CHALLENGE and PRACTICE. A connected controller replaces the touch controls.
 
 ## Rules
 Best of 3 rounds, 90 seconds each, 200 health. Knock the other mech out, or have more
@@ -123,5 +123,13 @@ out round you so the group doesn't fight as one clump. Most of them run away and
 skill level, then come back to snipe.
 
 A curve round the crosshair shows which side a shot that hit you came from (top = in front).
+
+**CHALLENGE** is a fight through a big arena to a boss, for one player or two together (on the tablet, one). In THREE DECKS:
+
+- Beat everything on a deck and its gate opens. Go through it, both of you, and the next deck starts.
+- Scrappers run up and claw, Gunners charge up and fire from a distance, Bruisers hit hard. WRECKER-01 waits on the landing pad
+  with its booster hammer: it strikes up close, and from further off it rams or fires rockets.
+- They all glow before they attack. That is the moment to dodge.
+- Clearing a deck repairs half your health and gets a teammate up again. If everyone is down, you start again at the last gate.
 
 **PRACTICE** has three targets that don't shoot back.

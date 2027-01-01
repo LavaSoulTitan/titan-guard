@@ -4,7 +4,7 @@ extends Control
 ## Up and down go through the buttons in the order they were made. Left and right change a choice, or move along a row of
 ## buttons. A chooses, B goes back. Everything is laid out for a 1080 high screen and then scaled.
 
-enum Page { HOME, GARAGE, SETTINGS, CONTROLS, PAUSE, END }
+enum Page { HOME, GARAGE, SETTINGS, CONTROLS, PAUSE, END, CHALLENGE }
 
 const GOLD := Color("ffc83d")
 const BLUE := Color("7cc4ff")
@@ -92,7 +92,7 @@ func refresh() -> void:
 func back() -> void:
 	match page:
 		Page.CONTROLS: _go(Page.SETTINGS)
-		Page.GARAGE, Page.SETTINGS: _go(_under)
+		Page.GARAGE, Page.SETTINGS, Page.CHALLENGE: _go(_under)
 		Page.PAUSE: main.resume()
 
 
@@ -119,6 +119,7 @@ func _go(to: Page) -> void:
 		Page.CONTROLS: _controls()
 		Page.PAUSE: _pause()
 		Page.END: _end()
+		Page.CHALLENGE: _challenge()
 	_hints()
 	_link()
 	_set_stage()
@@ -147,10 +148,11 @@ func _people() -> int:
 func _home() -> void:
 	_title("TITAN", "GUARD")
 	if _people() == 2:
-		_way("2 PLAYERS", "Against each other", main.Mode.VERSUS)
-		_way("TEAM", "2 players against the computer", main.Mode.TEAM, true)
-	_way("1 PLAYER", "Against the computer", main.Mode.COMPUTER, true)
-	_way("PRACTICE", "Targets that don't shoot", main.Mode.PRACTICE)
+		_way("2 PLAYERS", "Against each other", main.start.bind(main.Mode.VERSUS))
+		_way("TEAM", "2 players against the computer", main.start.bind(main.Mode.TEAM), true)
+	_way("1 PLAYER", "Against the computer", main.start.bind(main.Mode.COMPUTER), true)
+	_way("CHALLENGE", "Fight your way to a boss", _go.bind(Page.CHALLENGE))
+	_way("PRACTICE", "Targets that don't shoot", main.start.bind(main.Mode.PRACTICE))
 	_buttons([["GARAGE", _go.bind(Page.GARAGE)], ["SETTINGS", _go.bind(Page.SETTINGS)], ["QUIT", get_tree().quit]])
 
 
@@ -238,6 +240,18 @@ func _controls() -> void:
 		for c in 3:
 			_label(grid, rows[r][c], 28, GOLD if r == 0 else PALE if c == 0 else Color.WHITE)
 	_buttons([["BACK", back]])
+
+
+## The challenges there are. One so far.
+func _challenge() -> void:
+	_title("THREE DECKS")
+	var card := _card(_col, "", Color.WHITE)
+	for line in ["Beat everything on a deck and its gate opens.", "Clearing a deck repairs half your health.", "Shut down? You start again at the last gate.",
+			"On the landing pad waits WRECKER-01 and its booster hammer."]:
+		_label(card, line, 28)
+	if _people() == 2:
+		_row(_col, "PLAYERS", "CHALLENGERS", ["1 PLAYER", "2 PLAYERS"], func(): return Settings.challengers - 1, func(v): Settings.challengers = v + 1)
+	_buttons([["START", main.start.bind(main.Mode.CHALLENGE)], ["BACK", back]])
 
 
 func _pause() -> void:
@@ -357,7 +371,7 @@ func _buttons(them: Array) -> void:
 
 
 ## A way to play: a big button, with its choices under it.
-func _way(words: String, about: String, mode: int, against := false) -> void:
+func _way(words: String, about: String, go: Callable, against := false) -> void:
 	var b := _button(_col, words, 88, 36)
 	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	b.add_theme_font_override("font", _bold)
@@ -369,7 +383,7 @@ func _way(words: String, about: String, mode: int, against := false) -> void:
 	for look in ["normal", "hover", "pressed", "disabled", "hover_pressed"]:
 		b.get_theme_stylebox(look).content_margin_bottom = 40       # room for the line under it
 	b.pressed.connect(main.sound.play.bind("click"))
-	b.pressed.connect(main.start.bind(mode), CONNECT_DEFERRED)
+	b.pressed.connect(go, CONNECT_DEFERRED)
 	stops.append([b])
 	if against:
 		var inset := MarginContainer.new()
@@ -658,7 +672,7 @@ func _layout() -> void:
 	_shade.color = Color(0.04, 0.06, 0.11, 0.82)
 	if not _col:
 		return
-	var w := COLUMN if listed else 620.0 if page in [Page.PAUSE, Page.END] else minf(wide - EDGE * 2.0, 1600.0)
+	var w := COLUMN if listed else 620.0 if page in [Page.PAUSE, Page.END] else 1000.0 if page == Page.CHALLENGE else minf(wide - EDGE * 2.0, 1600.0)
 	var tall := _col.get_combined_minimum_size()
 	w = maxf(w, tall.x)
 	_col.size = Vector2(w, 0)

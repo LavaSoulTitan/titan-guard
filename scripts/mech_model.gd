@@ -393,6 +393,17 @@ func _hold(fall: float) -> void:
 			_forearm[i].rotation.x = lerpf(hold.y, _forearm[i].rotation.x, fall)
 
 
+var blows := [null, null]                  # other numbers for the next blow of a side (Tuning.melee), or null for its usual ones
+
+func blow(i: int) -> Dictionary:
+	return blows[i] if blows[i] != null else Tuning.melee(sides[i])
+
+
+## The arm at the top of a swing and at the end of it: upper arm and forearm, radians.
+func _swing_poses(i: int) -> Array:
+	return [ARM_UP, ARM_DOWN] if sides[i] == Mech.HAMMER else [FIST_BACK, FIST_OUT]
+
+
 var stops := [1.0, 1.0]                    # how far through the blow each arm got before it met something (0 to 1)
 
 ## Where the pieces of a side's hammer or fist are now, as measure() gives them: for mech.gd to see what a swing runs into.
@@ -408,12 +419,12 @@ func strike_at(i: int) -> Vector3:
 
 ## Move a side's arm for a swing that started `t` seconds ago (less than 0: no swing). Call it after pose.
 func swing_arm(i: int, t: float) -> void:
-	if t < 0.0 or not sides[i] in [Mech.HAMMER, Mech.FIST]:
+	if t < 0.0 or not Mech.strikes(sides[i]):
 		stops[i] = 1.0
 		return
-	var m := Tuning.melee(sides[i])
-	var up := ARM_UP if sides[i] == Mech.HAMMER else FIST_BACK
-	var down := ARM_DOWN if sides[i] == Mech.HAMMER else FIST_OUT
+	var m := blow(i)
+	var up: Vector2 = _swing_poses(i)[0]
+	var down: Vector2 = _swing_poses(i)[1]
 	var rest := Vector2(_arm[i].rotation.x, _forearm[i].rotation.x)
 	var to: Vector2
 	if t < m.windup:

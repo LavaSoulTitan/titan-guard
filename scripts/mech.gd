@@ -32,12 +32,19 @@ const HAMMER := 1
 const FIST := 2
 const BLASTER := 3
 const LEFTS := PARTS
+## What only a challenge's opponents carry, so the garage doesn't offer it (see FoeModel).
+const NOTHING := 9
+const CLAW := 10
+const SLAM := 11
+const BOOSTER := 12
 const WORDS := ["ROCKET", "HAMMER", "PUNCH", "FIRE"]     # what the touch button for each says
 const LEGS_TOP := 3.5              # legs and tracks are no taller than this, for another mech's parts above them
 const FAR_REACH := 3.6             # no part of any mech is further than this from its middle
 const RELOAD_TIP := 0.7                          # radians
 
 var pid := 0
+var foe := ""                      # one of a challenge's opponents (a row of FoeModel.ROWS) instead of one of KINDS
+var pace := 1.0                    # how fast it walks, as a part of a player's speed
 var kind := 0                      # a row of KINDS; set it before the mech goes into the game
 var sides := [ROCKETS, BLASTER]    # what the left and the right side carry; set it before the mech goes into the game
 var team := 0                      # shots from the same team do nothing
@@ -141,16 +148,42 @@ var _fall := 0.0
 var _floor_y := 0.0                # the height of the floor it last stood on
 
 
+## Its row of KINDS, or of FoeModel.ROWS.
+func row() -> Dictionary:
+	return KINDS[kind] if foe == "" else FoeModel.ROWS[foe]
+
+
+## Half the width of the shape that shots hit, and how tall that is standing up.
+func wide() -> float:
+	return row().radius
+
+
+func tall() -> float:
+	return row().get("tall", TALL)
+
+
+func far() -> float:
+	return row().get("far", FAR_REACH)
+
+
+static func strikes(part: int) -> bool:
+	return part in [HAMMER, FIST, CLAW, SLAM, BOOSTER]
+
+
 func _ready() -> void:
 	add_to_group(&"mechs")
 	collision_layer = Arena.MECH_LAYER
 	collision_mask = Arena.WORLD_LAYER | Arena.MECH_LAYER | Arena.FENCE_LAYER
-	_shape.radius = KINDS[kind].radius
-	_shape.height = TALL
+	_shape.radius = wide()
+	_shape.height = tall()
 	_shape_at.shape = _shape
-	_shape_at.position.y = TALL / 2.0
+	_shape_at.position.y = tall() / 2.0
 	add_child(_shape_at)
-	model = TankerModel.new() if kind == TANKER else MechModel.new()
+	if foe != "":
+		model = FoeModel.new()
+		model.who = foe
+	else:
+		model = TankerModel.new() if kind == TANKER else MechModel.new()
 	model.sides = sides.duplicate()
 	model.setup(paint)
 	add_child(model)
@@ -191,8 +224,8 @@ func reset(at: Vector3, look_at_point: Vector3) -> void:
 	tired = false
 	sprinting = false
 	ducking = false
-	_shape.height = TALL
-	_shape_at.position.y = TALL / 2.0
+	_shape.height = tall()
+	_shape_at.position.y = tall() / 2.0
 	dodging = false
 	_boost_wait = 0.0
 	_dodge_wait = 0.0
@@ -344,7 +377,7 @@ func _duck(free: bool) -> void:
 	if not free or input.jump or sprinting or dodging:
 		ducking = false
 	# what can be hit gets shorter with the mech (only while it is ducking: a landing doesn't count)
-	_shape.height = TALL - Tuning.DUCK * _low()
+	_shape.height = tall() - Tuning.DUCK * _low()
 	_shape_at.position.y = _shape.height / 2.0
 
 
@@ -356,7 +389,7 @@ func _low() -> float:
 func _top_speed() -> float:
 	if sprinting:
 		return Tuning.SPRINT_SPEED
-	return lerpf(Tuning.WALK_SPEED, Tuning.DUCK_SPEED, _low())
+	return lerpf(Tuning.WALK_SPEED, Tuning.DUCK_SPEED, _low()) * pace
 
 
 ## The middle of its body, where others aim.
@@ -366,7 +399,7 @@ func chest() -> Vector3:
 
 ## From its feet to the middle of its body when it stands.
 func chest_up() -> Vector3:
-	return Vector3(0, KINDS[kind].chest, 0)
+	return Vector3(0, row().chest, 0)
 
 
 ## A low, fast hop straight to the left or right, whichever way the stick points.
@@ -467,7 +500,7 @@ func _hull_push() -> Array:
 func _push_of(prints: Array, facing: float, step: float) -> Array:
 	var push := Vector2.ZERO
 	var squeezed := false
-	var among: Variant = arena.near(global_position, FAR_REACH) if arena else null
+	var among: Variant = arena.near(global_position, far()) if arena else null
 	if among != null:
 		var turn := Basis(Vector3.UP, facing)
 		for f: Array in prints:
@@ -502,7 +535,7 @@ func _shove(push: Vector2, delta: float, its: Vector3, what: String) -> void:
 	# never slower than it is going itself, or it would sink in further every tick
 	var step := Vector3(push.x, 0, push.y).limit_length(maxf(Tuning.FEET_PUSH, velocity.length() * 1.2) * delta)
 	var out := step.normalized()
-	_touch(out, (its - velocity).dot(out), global_position - out * KINDS[kind].radius, what)
+	_touch(out, (its - velocity).dot(out), global_position - out * wide(), what)
 	velocity -= out * minf(velocity.dot(out), 0.0)
 	var stopped := move_and_collide(step)
 	if push.length() > 0.05 and stopped and absf(stopped.get_normal().y) < 0.7 and stopped.get_remainder().length() > 0.01:
@@ -513,7 +546,7 @@ func _shove(push: Vector2, delta: float, its: Vector3, what: String) -> void:
 ## Each is [middle (x, z), half size, the way it faces, underside, top], in the world.
 func outline() -> Array:
 	var boxes := []
-	for part: Array in [[model.hull_print, deg_to_rad(yaw), TALL + 1.5], [model.footprints(_low()), _legs, LEGS_TOP]]:
+	for part: Array in [[model.hull_print, deg_to_rad(yaw), tall() + 1.5], [model.footprints(_low()), _legs, row().get("legs_top", LEGS_TOP)]]:
 		if part[0].is_empty():
 			continue
 		var lo := Vector2.INF
@@ -537,7 +570,7 @@ func _mech_push() -> Array:
 	var mine := []
 	var waiting := false
 	for other: Mech in get_tree().get_nodes_in_group(&"mechs"):
-		if other == self or global_position.distance_to(other.global_position) > FAR_REACH * 2.0:
+		if other == self or global_position.distance_to(other.global_position) > far() + other.far():
 			continue
 		if mine.is_empty():
 			mine = outline()
@@ -667,7 +700,7 @@ func _find_help(c: Transform3D, from: Vector3, on: Mech) -> void:
 			continue
 		var to := f.chest() - c.origin
 		# from the crosshair to the edge of the mech, in degrees
-		var gap := 0.0 if f == on else maxf(rad_to_deg((-c.basis.z).angle_to(to) - atan(KINDS[f.kind].radius / to.length())), 0.0)
+		var gap := 0.0 if f == on else maxf(rad_to_deg((-c.basis.z).angle_to(to) - atan(f.wide() / to.length())), 0.0)
 		var near := 1.0 - gap / cone
 		# never through cover: both the player and the gun must have a clear line to it
 		if near > _near and (f == on or (_clear(from, f) and _clear(gun_pivot(), f))):
@@ -759,10 +792,10 @@ func _hammer(i: int, delta: float, free: bool) -> void:
 	if not free:
 		swings[i] = -1.0
 		return
-	var m := Tuning.melee(sides[i])
+	var m := model.blow(i)
 	if swings[i] < 0.0:
 		var other: float = swings[1 - i]
-		var busy: bool = other >= 0.0 and other < Tuning.melee(sides[1 - i]).windup + Tuning.melee(sides[1 - i]).strike
+		var busy: bool = other >= 0.0 and other < model.blow(1 - i).windup + model.blow(1 - i).strike
 		if pulled(i) and not busy:
 			swings[i] = 0.0
 			_lunges[i] = false
@@ -790,7 +823,7 @@ func _hammer_met(hull: float, i := -1) -> bool:
 	if i < 0:
 		i = _melee_side()
 	var turn := Basis(Vector3.UP, hull)
-	var among: Variant = arena.near(global_position, FAR_REACH) if arena else null
+	var among: Variant = arena.near(global_position, far()) if arena else null
 	for f: Array in model.strike_print(i, hull):
 		var mid3 := global_position + turn * Vector3(f[0].x, 0, f[0].y)
 		var mid := Vector2(mid3.x, mid3.z)
@@ -798,7 +831,7 @@ func _hammer_met(hull: float, i := -1) -> bool:
 		if among != null and arena.push_out(mid, f[1], hull, under, 0.05, among).length() > 0.02:
 			return true
 		for other: Mech in get_tree().get_nodes_in_group(&"mechs"):
-			if other == self or not other.alive or global_position.distance_to(other.global_position) > FAR_REACH * 2.0:
+			if other == self or not other.alive or global_position.distance_to(other.global_position) > far() + other.far():
 				continue
 			for b: Array in other.outline():
 				if under < b[4] and under + 1.0 > b[3] and Arena.apart(mid, f[1], hull, b[0], b[1], b[2]).length() > 0.02:
@@ -809,7 +842,7 @@ func _hammer_met(hull: float, i := -1) -> bool:
 ## A hammer and a fist are solid: the arm stops where it met something, and the blow lands there and then. If it lands
 ## on nothing that a blow can hurt (a container, a wall), it rings off it.
 func _stop_hammer(i: int, hull: float) -> void:
-	var m := Tuning.melee(sides[i])
+	var m := model.blow(i)
 	var lo := 0.0
 	var hi: float = model.stops[i]
 	for k in 6:
@@ -865,8 +898,11 @@ func _restart(delta: float) -> void:
 		return
 	var helped := mates.any(func(m: Mech): return m.alive and m.global_position.distance_to(global_position) < Tuning.REBOOT_REACH)
 	reboot = clampf(reboot + (delta if helped else -delta) / Tuning.REBOOT_TIME, 0.0, 1.0)
-	if reboot < 1.0:
-		return
+	if reboot >= 1.0:
+		restart_now()
+
+
+func restart_now() -> void:
 	reboot = 0.0
 	alive = true
 	health = max_health * Tuning.REBOOT_HEALTH
@@ -947,10 +983,10 @@ func _pose(delta: float) -> void:
 	model.measure(hull, _legs)
 	if alive:
 		for i in 2:
-			if sides[i] == HAMMER or sides[i] == FIST:
+			if strikes(sides[i]):
 				# after measuring: cover doesn't shove the mech back for a swing, it stops the hammer
 				model.swing_arm(i, swings[i])
-				if swings[i] >= Tuning.melee(sides[i]).windup and _hammer_met(hull, i):
+				if swings[i] >= model.blow(i).windup and _hammer_met(hull, i):
 					_stop_hammer(i, hull)
 	for i in _parts.size():
 		_parts[i].global_transform = model.solid_at(i)

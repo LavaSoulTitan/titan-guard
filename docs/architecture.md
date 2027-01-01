@@ -14,6 +14,8 @@ Each script opens with a comment saying what it does; this file covers what span
 | blast.gd | what a blast and a broken crate look like; `Blasts.LEVELS` is the EFFECTS setting |
 | blast_max.gd | EFFECTS MAX (PC only): rocket trails and blasts as soft smoke and fire, drawn by its own shaders |
 | brain.gd | plays one mech for the computer, against one player or a team |
+| challenge.gd, three_decks.gd | a challenge: waves, gates, losing and winning; its arena, which extends Arena |
+| foe_brain.gd, foe_model.gd | a challenge's opponents: how they fight (extends Brain) and look (extends MechModel, built in code) |
 | arena.gd, deck.gd, mesh_maker.gd | where cover is and what stops a shot; what it looks like; joining shapes into one mesh |
 | player_input.gd, touch_controls.gd | one player's buttons (`scripted` lets tests press them); the tablet's on-screen ones |
 | player_view.gd | one player's camera and display |
@@ -37,6 +39,10 @@ Each script opens with a comment saying what it does; this file covers what span
   gets its second paint. The computer's mechs (`main.RIVALS`) and practice targets are repainted Rustbacks.
 - The walk is worked out while playing, not recorded: each foot is told where to be and the leg follows, so a foot on the floor
   never skids. Tanker's treads work the same way: each link moves by exactly how far the mech drove. Both are tested.
+- A challenge's opponents are a `Mech` with `foe` set: a row of `FoeModel.ROWS` takes the place of `KINDS`, so use `wide()`, `tall()` and
+  `far()`, never the constants. Their blows are in `Tuning.FOE_BLOWS`; `model.blows` swaps in other numbers for one blow. They are all
+  made before the fight and parked (not in the tree's physics, far below) between waves.
+- An arena's size is `arena.half`, not `Arena.HALF`, which is only the first arena's.
 - Parts outside a mech's hit column: `MechModel.solids()` and `solid_at()` describe them, and mech.gd makes bodies on
   `Arena.HIT_LAYER` that only shots see.
 - A mech walks as one round column, but its shoulders, arms, gun, legs and tracks reach past it. `MechModel.measure()`
