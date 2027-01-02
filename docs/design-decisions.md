@@ -83,7 +83,11 @@ The parent (2026-12-31) wants a two player team against the computer, and challe
   It is on show; winning and keeping it comes with the save.
 - **Not every mech gets the same upgrades** (the parent, 2027-01-01). Some are common, strength and weight limit them all, and some
   only suit one style of mech: fast and light, defensive, the healer, and out-and-out tanks; some for range, some for melee.
-- THREE DECKS is built flat and not played. Claude's choices, all guesses: clearing a deck repairs half a player's health and gets a
+- **THREE DECKS played well** (the parent, 2027-01-02) but "a little too easy and too short". It was then given about twice the
+  opponents, which hit harder and rest less, and a tougher boss. That version is not played.
+- **The boss is never alone** (the parent): two Scrappers land with WRECKER-01, and at half health it calls two Gunners and a Scrapper.
+  They shut down when it is beaten. Its hammer strikes face first, with the motors behind (the parent saw it upside down).
+- It is flat for now. Claude's choices: clearing a deck repairs half a player's health and gets a
   teammate up; everyone down starts again at the last gate, without limit or clock; two players meet one more Scrapper a wave
   and a tougher boss; opponents glow slowly before they attack and stop turning with the player, so a dodge beats every blow.
 - **The framework comes first, with the mechs and weapons there are now.** Get it feeling right, then add more mechs, items and

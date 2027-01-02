@@ -22,8 +22,8 @@ Delete a line when it is done, and record any decision in [design-decisions.md](
 - The garage's hangar (unplayed, PC): does it look gritty and real enough, are the mechs well lit, and does it stay smooth?
   Its haze and mirror puddles are not measured on the PC. The studio on the tablet is not measured either.
 - The home screen (unplayed): is it easy to find things with a controller, and with a finger? How long the tablet takes to show it.
-- THREE DECKS (unplayed): too easy, too hard, too short? Computer-played mechs, which aim better than people, clear it in about 95
-  seconds. Is the glow before an attack easy to see, is WRECKER-01 exciting, and is it clear where to go? The speed on the
+- THREE DECKS, longer and harder (unplayed): right now? Is the boss with its helpers too much at once? Computer-played mechs, which aim better than people, clear it in two and a
+  half to three minutes, up from one and a half. Is the glow before an attack easy to see, is WRECKER-01 exciting, and is it clear where to go? The speed on the
   tablet, and in split screen on the PC, is not measured.
 - Team mode (unplayed): too easy or too hard with 1, 2 and 3 opponents; whether 3 seconds, 40% health and no limit on
   restarts feel right; whether the ring is easy to follow; the restart sound; whether shoving each other is fun or annoying;

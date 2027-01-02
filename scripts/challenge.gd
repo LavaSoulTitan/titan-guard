@@ -12,12 +12,13 @@ enum Phase { FIGHT, GATE, LOST, WON }
 const S := FoeModel.SCRAPPER
 const GUN := FoeModel.GUNNER
 const BIG := FoeModel.BRUISER
-## Each deck's waves, after the first level of Mech Brawler.
+## Each deck's waves. They began as Mech Brawler's first level; more were added when that played as too short.
 const WAVES := [
-	[[S, S], [S, GUN, S]],
-	[[S, S, GUN], [BIG, S, GUN]],
-	[[FoeModel.WRECKER]],
+	[[S, S], [S, GUN, S], [S, S, GUN, GUN]],
+	[[S, S, GUN], [BIG, S, GUN], [GUN, GUN, S, S], [BIG, BIG, S]],
+	[[FoeModel.WRECKER, S, S]],
 ]
+const BOSS_HELP := [GUN, GUN, S]   # who drops in when the boss gets angry
 const TITLES := ["DECK 1", "DECK 2", "LANDING PAD"]
 const LOOKS := {S: [Color("b07cff"), Color("4a3a5c")], GUN: [Color("c65cff"), Color("5b3f63")], BIG: [Color("8f7bff"), Color("6a5a9c")],
 	FoeModel.WRECKER: [Color("ff6a4a"), Color("b02a24")]}       # the colour of its shots and bar, and its paint
@@ -42,9 +43,9 @@ func people() -> Array:
 	return main.mechs.slice(0, main.people)
 
 
-## Two players get one more Scrapper in every wave but the boss's.
+## Two players get one more Scrapper in every wave.
 func _wave(d: int, w: int) -> Array:
-	return WAVES[d][w] + ([S] if main.people > 1 and WAVES[d][w][0] != FoeModel.WRECKER else [])
+	return WAVES[d][w] + ([S] if main.people > 1 else [])
 
 
 ## Every opponent it will need at the same time, made before the fight so nothing stutters later.
@@ -52,7 +53,8 @@ func make_foes() -> void:
 	for d in WAVES.size():
 		for w in WAVES[d].size():
 			for which in LOOKS:
-				while _pool.get_or_add(which, []).size() < _wave(d, w).count(which):
+				var most := _wave(d, w).count(which) + (BOSS_HELP.count(which) if d == WAVES.size() - 1 else 0)
+				while _pool.get_or_add(which, []).size() < most:
 					_pool[which].append(_make(which))
 
 
@@ -122,7 +124,9 @@ func run(delta: float) -> void:
 			_drop(delta)
 			if boss and boss.get_meta("brain").angry and not _was_angry:
 				_was_angry = true
-				_say("WRECKER-01 IS ANGRY!", 2.0)
+				_say("WRECKER-01 CALLS FOR HELP!", 2.0)
+				for i in BOSS_HELP.size():
+					_coming.append([BOSS_HELP[i], 0.5 + i * 0.45])
 			if _coming.is_empty() and not _fighting().any(func(m): return true):
 				_wait -= delta
 				if _wait <= 0.0:
@@ -235,6 +239,9 @@ func down(m: Mech) -> void:
 		phase = Phase.WON
 		_wait = Tuning.ROUND_END_TIME
 		_say("WRECKER-01 IS BEATEN!", 99.0)
+		_coming.clear()
+		for helper in _fighting():       # its helpers shut down with it
+			helper.take_hit(helper.health, people()[0])
 		main.sound.play("round_won")
 
 

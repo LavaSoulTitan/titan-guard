@@ -38,7 +38,7 @@ var _waist := Vector3.ZERO         # where the hull turns
 var _hips := 1.0
 var _rest_arm := [Vector2.ZERO, Vector2.ZERO]
 var _swings := [ARM_UP, ARM_DOWN]
-var _ram_hold := Vector2(-1.15, -0.1)
+const RAM_HOLD := Vector2(-0.5, -2.1)       # the ram: the hammer up in front of the shoulder, its motors burning behind it
 var _sink := 0.5                   # how far the hull comes down when it is knocked out
 var _glow: StandardMaterial3D
 var _jets: Array = []              # the flames of the booster hammer
@@ -284,7 +284,7 @@ func _wrecker() -> void:
 		_arm.append(arm)
 		_forearm.append(fore)
 	_rest_arm = [Vector2(-0.15, -0.45), Vector2(0.15, -1.45)]
-	_swings = [Vector2(-2.7, -0.65), Vector2(-0.85, -0.15)]
+	_swings = [Vector2(-2.7, -0.65), Vector2(-0.9, -0.4)]
 	# the rocket pod, on a post behind its left shoulder
 	var at := Vector3(1.15, 4.05, -0.75)
 	_rod(hull, "dark", Vector3(at.x, 2.7, at.z), at, 0.22, 0.2)
@@ -301,11 +301,13 @@ func _wrecker() -> void:
 		_leg(i, Vector3(0.95 if i == 0 else -0.95, 3.6, 0), 1.7, 1.55, 0.5, 1.0, PI * i, {"up": "dark", "r": 0.5, "joint": "steel", "toes": "boot"})
 
 
-## Concept C of the hammer arms: a block with a steel face in front and two rocket motors behind, which fire as it swings.
+## Concept C of the hammer arms: a block with a steel face and two rocket motors on its back. The face leads
+## the blow and the motors push from behind, so on a hanging arm the face looks backwards.
 func _booster(fore: Node3D) -> void:
 	_rod(fore, "steel", Vector3(0, -1.5, 0), Vector3(0, -2.1, 0), 0.34, 0.34)
 	var h := _joint("Booster", fore, Vector3(0, -2.85, 0))
 	heads[1] = h
+	h.rotation.y = PI
 	_box_on(h, "dark", Vector3(1.7, 1.7, 1.9), Vector3.ZERO)
 	_box_on(h, "steel", Vector3(1.95, 1.95, 0.5), Vector3(0, 0, 1.1))
 	_box_on(h, "steel", Vector3(1.7, 1.7, 0.2), Vector3(0, 0, 1.42))
@@ -431,10 +433,12 @@ func swing_arm(i: int, t: float) -> void:
 		return
 	var m := blow(i)
 	if m.get("ram", false) and t >= 0.0 and t < m.windup + m.strike:
-		# a ram: drawn back low, then held out in front all the way
-		var out := smoothstep(0.0, 0.18, t - m.windup)
-		_arm[i].rotation.x = lerpf(0.75, _ram_hold.x, minf(out, stops[i]))
-		_forearm[i].rotation.x = lerpf(-1.9, _ram_hold.y, minf(out, stops[i]))
+		# a ram: the hammer held up while the motors drive it along, then brought down
+		var raised := smoothstep(0.0, m.windup * 0.5, t)
+		var out := minf(smoothstep(0.35, 0.9, (t - m.windup) / m.strike), stops[i])
+		var at: Vector2 = _rest_arm[i].lerp(RAM_HOLD, raised).lerp(_swings[1], out)
+		_arm[i].rotation.x = at.x
+		_forearm[i].rotation.x = at.y
 	_burn(smoothstep(m.windup * 0.6, m.windup, t) * (1.0 - smoothstep(0.0, 0.25, t - m.windup - m.strike)) if t >= 0.0 else 0.0)
 
 

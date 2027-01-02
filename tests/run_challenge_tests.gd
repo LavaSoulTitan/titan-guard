@@ -93,7 +93,7 @@ func _run() -> void:
 	var a: Mech = main.mechs[0]
 	check(main.solo and main.views.size() == 1 and main.people == 1, "one player has the whole screen")
 	check(not arena.gate_open(0) and not arena.gate_open(1), "both gates start shut")
-	check(c._fighting().is_empty() and c.left() == 5, "nobody is there yet; five to beat on deck 1")
+	check(c._fighting().is_empty() and c.left() == 9, "nobody is there yet; nine to beat on deck 1")
 	check(arena.near(a.position, 3.0) == null, "the player starts clear of the cover")
 	for d in 3:
 		arena.fight_on(d)
@@ -129,8 +129,8 @@ func _run() -> void:
 	begin(1)
 	a = main.mechs[0]
 	a.health = 60.0
-	for w in 2:
-		await secs(2.8)
+	for w in Challenge.WAVES[0].size():
+		await secs(3.6)
 		beat_all()
 	await secs(1.7)
 	check(c.phase == Challenge.Phase.GATE and arena._to[0] == 1.0 and c.goal() != null, "the last one is beaten: the gate opens and a marker shows the way")
@@ -205,6 +205,10 @@ func _run() -> void:
 	var boss: Mech = c.boss
 	check(boss != null and boss.is_on_floor() and boss.tall() > 1.6 * a.tall(), "WRECKER-01 lands on the pad, far bigger than a player")
 	check(boss.model.heads[1] != null and boss.sides == [Mech.ROCKETS, Mech.BOOSTER], "with its booster hammer")
+	check(c._fighting().size() == 3, "and two Scrappers beside it")
+	for m in c._fighting():
+		if m != boss:
+			m.take_hit(9999.0, a)
 	var brain: FoeBrain = boss.get_meta("brain")
 	put(a, ThreeDecks.PAD + Vector3(-18, 0, 0), boss.chest())
 	put(boss, ThreeDecks.PAD, a.chest())
@@ -230,9 +234,20 @@ func _run() -> void:
 	check(a.health == a.max_health and boss.position.distance_to(ThreeDecks.PAD) > 7.0, "one dodge to the side and it goes straight past (%.0f m)" % boss.position.distance_to(ThreeDecks.PAD))
 	boss.take_hit(boss.max_health * 0.51, a)
 	await secs(0.1)
-	check(brain.angry and "ANGRY" in c.message, "below half health it gets angry, and says so")
+	check(brain.angry and "HELP" in c.message, "below half health it gets angry and calls for help")
+	await secs(3.0)
+	check(c._fighting().size() == 4, "two Gunners and a Scrapper drop in")
+	put(boss, ThreeDecks.PAD, a.chest())
+	boss.health = 100.0
+	brain._pause = 99.0
+	brain._strike(Tuning.melee(Mech.BOOSTER))
+	await secs(Tuning.FOE_BLOWS[Mech.BOOSTER].windup * Tuning.BOSS_ANGER.windup + 0.1)
+	var head: Node3D = boss.model.heads[1]
+	var from := head.global_position
+	await secs(0.03)
+	check((head.global_position - from).normalized().dot(head.global_basis.z.normalized()) > 0.6, "its hammer goes face first, the motors pushing from behind")
 	boss.take_hit(9999.0, a)
-	check(c.phase == Challenge.Phase.WON, "beating it wins the challenge")
+	check(c.phase == Challenge.Phase.WON and c._fighting().is_empty(), "beating it wins the challenge, and its helpers shut down")
 	await secs(Tuning.ROUND_END_TIME + 0.2)
 	check(main.state == main.State.MATCH_END and main.menu.page == Menu.Page.END, "and ends it")
 	main.start(main.mode)
@@ -243,10 +258,10 @@ func _run() -> void:
 	a = main.mechs[0]
 	var b: Mech = main.mechs[1]
 	check(main.views.size() == 2 and a.mates == [b] and b.mates == [a] and a.team == b.team and a.foes == b.foes, "two players fight on the same side")
-	check(c.left() == 7, "with one more Scrapper in each wave")
+	check(c.left() == 12, "with one more Scrapper in each wave")
 	b.health = 0.0
 	b.alive = false
-	c.wave = 1
+	c.wave = Challenge.WAVES[0].size() - 1
 	c._wait = 0.0
 	await secs(0.1)
 	check(b.alive and b.health > 0.0 and c.phase == Challenge.Phase.GATE, "clearing the deck gets a teammate who was down up again")

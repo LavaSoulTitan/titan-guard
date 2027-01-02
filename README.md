@@ -128,7 +128,8 @@ A curve round the crosshair shows which side a shot that hit you came from (top 
 
 - Beat everything on a deck and its gate opens. Go through it, both of you, and the next deck starts.
 - Scrappers run up and claw, Gunners charge up and fire from a distance, Bruisers hit hard. WRECKER-01 waits on the landing pad
-  with its booster hammer: it strikes up close, and from further off it rams or fires rockets.
+  with its booster hammer and two Scrappers: it strikes up close, and from further off it rams or fires rockets. At half health it
+  calls for more help. Beat it and its helpers shut down too.
 - They all glow before they attack. That is the moment to dodge.
 - Clearing a deck repairs half your health and gets a teammate up again. If everyone is down, you start again at the last gate.
 
